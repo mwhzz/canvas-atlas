@@ -15,7 +15,7 @@ function useTool(k){
 }
 function drawBars(){
  document.body.dataset.tool=tool;
- $("pages").innerHTML=[["library","Library","posts"],["canvas","Canvas","connect"],["research","Research","book"]].map(([k,n,i])=>`<button class="${k===page?"on":""}" data-act="page" data-v="${k}" aria-pressed="${k===page}" title="${n}">${icon(i)}<span>${n}</span></button>`).join("");
+ $("pages").innerHTML=[["library","Library","posts"],["canvas","Canvas","connect"],["world","World","globe"],["research","Research","book"]].map(([k,n,i])=>`<button class="${k===page?"on":""}" data-act="page" data-v="${k}" aria-pressed="${k===page}" title="${n}">${icon(i)}<span>${n}</span></button>`).join("");
  $("boardBtn").innerHTML=`<span>${esc(db.name)}</span>${icon("down")}`;
  $("panelBtn").innerHTML=icon("side");
  if(page==="research"){const w=R().works,v=w.filter(x=>x.status==="verified").length;$("total").innerHTML=`<b class="orb"></b>${plural(w.length,"work")}, ${v} verified`}
@@ -23,7 +23,7 @@ function drawBars(){
  $("tools").innerHTML=TOOLS.map(t=>t?`<button class="${t[0]===tool?"on":""}" data-act="tool" data-v="${t[0]}" aria-label="${t[1]}" data-hint="${t[1]}" data-key="${t[2]}">${icon(t[0])}</button>`:"<hr>").join("");
  $("zoom").innerHTML=`<button class="ghost" data-act="zoomMenu" aria-haspopup="menu" aria-label="Zoom"><span id="pc">${Math.round(view.z*100)}%</span>${icon("down")}</button><hr><button class="ghost sq" data-act="undo" aria-label="Undo" title="Undo (Ctrl+Z)"${past.length?"":" disabled"}>${icon("undo")}</button><button class="ghost sq" data-act="redo" aria-label="Redo" title="Redo (Ctrl+Y)"${future.length?"":" disabled"}>${icon("redo")}</button>`;
 }
-function render(){drawBars();drawCanvas();page==="library"?drawLibrary():page==="research"?drawResearch():drawPanel()}
+function render(){drawBars();drawCanvas();page==="library"?drawLibrary():page==="research"?drawResearch():page==="world"?openWorld():drawPanel()}
 
 // Menu, toast and tooltip
 let menuFns=[];
@@ -46,7 +46,7 @@ const tipFor=e=>{const el=e.target.closest?.("[data-tip]"),t=$("tip");t.hidden=!
 addEventListener("pointerover",tipFor);addEventListener("focusin",tipFor);
 
 function loadSample(){change(()=>{const r=db.research;db=sampleBoard();db.research=r});layout();save();render();fit()}
-function newMenu(e){if(page==="research"&&!signed())return ACT.nGate({dataset:{v:"login"}});if(page==="research")return under(e,[...(R().draft&&rs.mode!=="edit"?[["Continue unfinished work",()=>{rs.mode="edit";drawResearch()}],0]:[]),...(rs.topic?[["Work in "+topicOf(rs.topic).name,()=>startWork(rs.topic)],...(staff()?[["Topic inside "+topicOf(rs.topic).name,()=>topicForm(rs.topic)]]:[])]:[]),...(staff()?[["Department",()=>topicForm(0)]]:rs.topic?[]:[["Open a topic to add work",()=>{}]])]);under(e,[["Post",()=>postForm()],["Company or person",()=>profileForm()],0,["Save faster",helpers]])}
+function newMenu(e){if(page==="research"&&!signed())return ACT.nGate({dataset:{v:"login"}});if(page==="research")return under(e,[...(R().draft&&rs.mode!=="edit"?[["Continue unfinished work",()=>{rs.mode="edit";drawResearch()}],0]:[]),...(rs.topic?[["Work in "+topicOf(rs.topic).name,()=>startWork(rs.topic)],...(staff()?[["Topic inside "+topicOf(rs.topic).name,()=>topicForm(rs.topic)]]:[])]:[]),...(staff()?[["Department",()=>topicForm(0)]]:rs.topic?[]:[["Open a topic to add work",()=>{}]])]);under(e,[...(page==="world"?[["Place on the map",()=>putting({})]]:[]),["Post",()=>postForm()],["Company or person",()=>profileForm()],0,["Save faster",helpers]])}
 const isDark=()=>document.documentElement.dataset.theme==="dark";
 function paintTheme(t){
  document.documentElement.dataset.theme=t;
@@ -133,6 +133,7 @@ addEventListener("keydown",e=>{
   else if(e.code==="Digit0"){e.preventDefault();zoomTo(1)}return}
  if(e.altKey)return;
  if(page==="research"){if(e.code==="KeyD"&&!e.repeat)toggleTheme();return}
+ if(page==="world"){if(e.code==="KeyD"&&!e.repeat)toggleTheme();return}
  if(page==="library"){if(e.repeat)return;if(e.code==="KeyD")toggleTheme();else if(e.code==="KeyP"){e.preventDefault();postForm()}else if(e.code==="KeyU"){e.preventDefault();profileForm()}else if(e.key==="Escape"&&lib.who)ACT.backLib();return}
  if(e.code==="Space"&&!e.target.closest("button,a")){e.preventDefault();if(!heldTool&&tool!=="hand"){heldTool=tool;tool="hand";drawBars()}return}
  if((e.key==="Delete"||e.key==="Backspace")&&sel){e.preventDefault();removeNode(sel);return}
@@ -146,6 +147,6 @@ paintTheme(document.documentElement.dataset.theme);
 matchMedia("(prefers-color-scheme:dark)").addEventListener("change",e=>{let s;try{s=localStorage.getItem("trendBookTheme")}catch(x){}if(!s)paintTheme(e.matches?"dark":"light")});
 try{const v=JSON.parse(localStorage.getItem(PREF));if(v&&[v.x,v.y,v.z].every(Number.isFinite)){view=v;hadView=true}}catch(e){}
 if(innerWidth<760)document.body.classList.add("no-side");
-try{const v=localStorage.getItem("canvasAtlasPage");page=["canvas","research"].includes(v)?v:"library"}catch(e){}
+try{const v=localStorage.getItem("canvasAtlasPage");page=["canvas","research","world"].includes(v)?v:"library"}catch(e){}
 const ready=new Promise(r=>addEventListener("DOMContentLoaded",r)).then(load).then(()=>netStart()).then(()=>{go(page);render();drawView();if(!hadView)fit();document.body.classList.add("ready");arrivals()});
 document.fonts?.ready.then(()=>document.querySelectorAll("textarea.in").forEach(grow));

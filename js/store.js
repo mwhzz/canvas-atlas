@@ -15,7 +15,7 @@ const safeUrl=u=>/^https?:\/\//i.test(u||"")?u:"";
 const isoToday=()=>new Date().toLocaleDateString("en-CA");
 let lastId=0;
 const uid=()=>lastId=Math.max(lastId+1,Date.now());
-const EMPTY=()=>({name:"My research board",profiles:[],posts:[],notes:[],links:[],research:{topics:[],works:[],draft:null}});
+const EMPTY=()=>({name:"My research board",profiles:[],posts:[],notes:[],links:[],places:[],research:{topics:[],works:[],draft:null}});
 
 // Storage
 let dbp;
@@ -85,7 +85,7 @@ function normalize(d){
   return o}).filter(n=>(!n.pid||pids.has(n.pid))&&(!n.who||byId.has(n.who)));
  const ids=new Set(notes.map(n=>n.id));
  const links=d.links.filter(Array.isArray).map(l=>[+l[0],+l[1]]).filter(l=>ids.has(l[0])&&ids.has(l[1]));
- return{name:str(d.name)||"My research board",profiles,posts,notes,links,research:cleanResearch(d.research)};
+ return{name:str(d.name)||"My research board",profiles,posts,notes,links,places:arr(d.places).filter(p=>p&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180).map(p=>({id:+p.id||uid(),name:str(p.name),note:str(p.note),lat:+p.lat,lon:+p.lon,color:/^#[0-9a-f]{6}$/i.test(p.color)?p.color:"#ff7a33",who:+p.who||0})),research:cleanResearch(d.research)};
 }
 
 let db=EMPTY(),past=[],future=[];
