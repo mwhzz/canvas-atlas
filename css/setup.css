@@ -23,3 +23,4 @@
 dialog footer .del{order:-1;margin-right:auto;margin-left:-17px}
 @media(max-width:759px){.uses1 button{padding:0 9px;gap:7px;font-size:13px;white-space:nowrap;overflow:hidden}.seg.sure{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));height:auto}.rows .h{grid-column:1/4}.rows .n{grid-column:1/4}dialog footer .del{order:3;flex:1 0 100%!important;margin:0}}
 @media(max-width:759px){.uses1 button{height:auto;min-height:42px;white-space:normal;text-align:left;line-height:1.250}.qf .two:has(.sug){grid-template-columns:minmax(0,1fr)}}
+.lang{flex:none}#hello .lang{float:right;margin:-4px 0 0}#hello .logo{display:inline-flex}html[lang=bn] body{line-height:1.550}html[lang=bn] h1,html[lang=bn] h2,html[lang=bn] #hello h1{letter-spacing:0;line-height:1.300}

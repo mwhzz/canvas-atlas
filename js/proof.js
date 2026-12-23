@@ -1,6 +1,6 @@
 // Evidence: the untouched original of every file, its fingerprint (SHA-256), and when it was saved.
 const sha256=async b=>globalThis.crypto?.subtle?[...new Uint8Array(await crypto.subtle.digest("SHA-256",await b.arrayBuffer()))].map(x=>x.toString(16).padStart(2,"0")).join(""):"";
-const stamp=n=>n?new Date(n).toLocaleString("en",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}):"",fbytes=n=>n>1048576?(n/1048576).toFixed(1)+" MB":Math.max(1,Math.round(n/1024))+" KB";
+const stamp=n=>n?new Date(n).toLocaleString(LOC(),{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}):"",fbytes=n=>n>1048576?(n/1048576).toFixed(1)+" MB":Math.max(1,Math.round(n/1024))+" KB";
 // Date, camera and position written into a JPEG by the camera.
 function exif(buf){
  try{const v=new DataView(buf);if(v.getUint16(0)!==0xffd8)return null;let p=2;while(p<v.byteLength-10){const m=v.getUint16(p),n=v.getUint16(p+2);if(m===0xffe1&&v.getUint32(p+4)===0x45786966)break;if((m&0xff00)!==0xff00||m===0xffda)return null;p+=2+n}

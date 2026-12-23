@@ -49,7 +49,7 @@ function drawCanvas(){
  drawLines();
  $("empty").hidden=db.notes.length>0;
  $("empty").innerHTML=db.posts.length?`<h1>Bring posts here to compare them.</h1><p>Your library has ${plural(db.posts.length,"post")}. Search it, then put the ones that matter on the canvas.</p><div><button class="solid" data-act="goLibrary">Open library</button><button class="soft" data-act="newPost">New post</button></div>`
-  :`<h1>See what people are talking about.</h1><p>Save a post, connect it to a topic, and compare. You can also paste a link anywhere here.</p><div><button class="solid" data-act="newPost">Save your first post</button><button class="soft" data-act="sample">Open a sample library</button></div>`;
+  :`<h1>See what people are talking about.</h1><p>Save a post, connect it to a topic, and compare. You can also paste a link anywhere here.</p><div><button class="solid" data-act="newPost">Save your first post</button><button class="soft" data-act="example">See examples</button></div>`;
 }
 function drawView(){
  space.style.transform=`translate(${view.x}px,${view.y}px) scale(${view.z})`;

@@ -166,3 +166,4 @@ dialog footer .again{order:-1;margin-right:auto;padding:0 11px;margin-left:-11px
 ::view-transition-new(root){animation:reveal .5s cubic-bezier(.3,.7,.2,1)}
 @keyframes reveal{from{clip-path:circle(0 at var(--tx) var(--ty))}to{clip-path:circle(150vmax at var(--tx) var(--ty))}}
 @media(max-width:759px){#brand{max-width:calc(100vw - 210px)}}
+#total:empty{display:none}.rep .rmore{width:100%;height:42px;background:#ffffff14;color:#fff}.rep .rmore:hover{background:#ffffff24}

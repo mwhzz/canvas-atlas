@@ -16,17 +16,21 @@ The first time you open it, choose what you do. The app shows only what that wor
 
 It does not collect data from other sites for you. You save what you find.
 
-Not sure where to start? Open **Example projects** from the Case page. There are eight, from a fake job network to a brigade staff exercise. Every person, company and event in them is made up.
+In a case, **Patterns** shows when, where and in what order things keep happening, and says when it could just be chance. Long lists stay folded, so you see what matters first.
 
-![Library showing saved posts as they look on TikTok, Facebook, X and YouTube, with filters on the left](docs/library.png)
+The whole app works in English and Bangla (বাংলা). Switch in Settings.
 
-![Canvas with posts connected to topics and a research brief on the right](docs/screenshot.png)
+Not sure where to start? Open **Example projects** from the Case page. There are eight real ones, with real pictures, film and sound: the Cuban missile crisis, the ship stuck in the Suez Canal, robberies on ships near Chattogram, and more. Their sources are listed in [js/real/README.md](js/real/README.md).
 
-![Map of research topics showing which have verified work](docs/research.png)
+![Saved pictures and reports from the Cuban missile crisis, with filters on the left](docs/library.png)
 
-![Four explanations compared, with evidence for and against each one](docs/compare.png)
+![Patterns found in 41 real ship robberies: most happened between 21:00 and 05:00](docs/patterns.png)
 
-![Map with named areas, two routes and report counts from an invented exercise](docs/areas.png)
+![People and pictures connected on a canvas, with a short summary on the right](docs/screenshot.png)
+
+![Two explanations of the Hindenburg fire compared, with evidence for and against](docs/compare.png)
+
+![Map of Cuba with the places from the case](docs/world.png)
 
 ## Use it
 

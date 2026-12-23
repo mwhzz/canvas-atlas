@@ -9,7 +9,9 @@ function num(v){
  const m=/^\s*([\d.,]+)\s*([kmb]?)/i.exec(String(v??"").replace(/[০-৯]/g,c=>c.charCodeAt(0)-0x9e6));if(!m)return 0;
  return Math.round((parseFloat(m[1].replace(/,/g,""))||0)*({k:1e3,m:1e6,b:1e9}[m[2].toLowerCase()]||1));
 }
-const score=p=>num(p.like)+num(p.com)+num(p.share);
+const likes=p=>num(p.like)+num(p.com)+num(p.share);
+// When no post here has likes, comments or shares, posts are compared by views.
+const byViews=()=>{const X=index();return X.views??=!db.posts.some(likes)&&db.posts.some(p=>num(p.views)>0)},score=p=>byViews()?num(p.views):likes(p),MEAS=()=>byViews()?"views":"engagement";
 const compact=new Intl.NumberFormat("en",{notation:"compact",maximumFractionDigits:1}),short=n=>compact.format(n);
 const safeUrl=u=>/^https?:\/\//i.test(u||"")?u:"";
 const isoToday=()=>new Date().toLocaleDateString("en-CA");
@@ -48,7 +50,9 @@ async function mediaUrl(id){
  return urls.get(id);
 }
 const img=(m,alt="")=>`<img data-m="${m.id}" alt="${esc(alt)}" draggable="false"${urls.has(m.id)?` src="${urls.get(m.id)}"`:""}>`;
-const hydrate=root=>root.querySelectorAll("img[data-m]:not([src])").forEach(async i=>{const u=await mediaUrl(+i.dataset.m);if(u)i.src=u});
+const PLAYS=f=>/^(audio|video)\//.test(f.type||"");
+const players=p=>(p.files||[]).filter(PLAYS).map(f=>{const v=f.type[0]==="v";return`<figure class="play">${v?"<video":"<audio"} controls preload="metadata" playsinline data-play="${f.id}" aria-label="${esc(f.name)}"></${v?"video":"audio"}>${v?"":`<figcaption dir="auto">${esc(f.name)}</figcaption>`}</figure>`}).join("");
+const hydrate=root=>{root.querySelectorAll("[data-play]:not([src])").forEach(async v=>{const u=await mediaUrl(+v.dataset.play);if(u)v.src=u;else v.replaceWith("This file is not on this device")});hydrate1(root)},hydrate1=root=>root.querySelectorAll("img[data-m]:not([src])").forEach(async i=>{const u=await mediaUrl(+i.dataset.m);if(u)i.src=u});
 const mediaRefs=d=>[...d.posts.flatMap(p=>[...p.media,...(p.files||[])]),...d.profiles.flatMap(p=>p.avatar?[p.avatar]:[]),...d.notes.flatMap(n=>n.kind==="board"?n.items:[]),...fileRefs(d.research)];
 // An outline of a picture: its average colours in 8 by 8 squares. Copies that were resized or saved again keep nearly the
 // same one. The averages are worked out here, because one big resize skips pixels and gives another answer for each size.

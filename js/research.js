@@ -160,7 +160,7 @@ const mapKey=()=>"m"+rs.topic;
 function drawResearch(){
  const el=$("research"),top=el.scrollTop,where1=[rs.mode,rs.topic,rs.work,rs.view].join();
  if(gated())return void(el.innerHTML=gateHTML(),el.querySelector("[autofocus]")?.focus());
- if(!net&&!R().topics.length)return void(el.innerHTML=`<div class="zero first"><h1>One place for everything your college finds out.</h1><p>Start with a department, open topics inside it as deep as you need, and collect papers, videos and built projects under each one.</p><div><button class="solid" data-act="rSub" data-id="0">Add a department</button><button class="soft" data-act="rSample">Open the drone example</button></div></div>`);
+ if(!net&&!R().topics.length)return void(el.innerHTML=`<div class="zero first"><h1>One place for everything your college finds out.</h1><p>Start with a department, open topics inside it as deep as you need, and collect papers, videos and built projects under each one.</p><div><button class="solid" data-act="rSub" data-id="0">Add a department</button><button class="soft" data-act="rPapers">See an example</button></div></div>`);
  const o=(k,l,first)=>`<select data-rf="${k}" aria-label="${first}"><option value="">${first}</option>${l.map(([v,n])=>`<option value="${esc(v)}"${String(v)===String(rs.f[k])?" selected":""}>${esc(n)}</option>`).join("")}</select>`,W=R().works,same=l=>uniq(l).sort().map(x=>[x,x]);
  el.innerHTML=`<div class="rlay"><div class="rtop"><label class="big">${icon("search")}<input id="rq" type="search" placeholder="Search topics, papers, people, any language" aria-label="Search research" autocomplete="off" value="${esc(rs.q)}"></label>
  <div class="rfil">${o("root",kids(0).map(t=>[t.id,t.name]),"All departments")}${o("kind",["file","video","object","image","table"].map(k=>[k,BLOCKS[k][0]]),"Any material")}${o("status",[["verified","Verified"],["published","Not verified"]],"Verified or not")}${o("batch",same(W.map(w=>w.batch)),"Any batch")}${o("lang",same(W.map(w=>w.lang)),"Any language")}</div></div>
@@ -246,6 +246,7 @@ Object.assign(ACT,{
  rUnverify(e){const id=gid(e);mut("work.unverify",{id},()=>Object.assign(workOf(id),{status:"published",teacher:"",when:""}),"Verification removed")},
  rAsk(e){const id=gid(e);ask({title:"What should change?",label:"Note to the students",ok:"Send"},v=>mut("work.ask",{id,text:v},()=>Object.assign(workOf(id),{note:v})))},
  rPlay(e){const u=e.dataset.u;if(location.protocol==="file:")return void open(u,"_blank","noopener");e.outerHTML=`<iframe class="yt1" src="https://www.youtube-nocookie.com/embed/${ytId(u)}?autoplay=1" title="Video" allow="autoplay; encrypted-media; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`},
+ rPapers(){getDemos().then(()=>openDemo("papers")).catch(()=>toast("The example could not be opened"))},
  rSample(){change(()=>{db.research=sampleResearch()});rs.topic=0;rs.view="map";rs.mode="browse";drawResearch()}
 });
 const rEl=$("research");let rt=0;

@@ -19,7 +19,7 @@ function drawBars(){
  $("boardBtn").innerHTML=`<span>${esc(db.name)}</span>${icon("down")}`;
  $("panelBtn").innerHTML=icon("side");$("setBtn").innerHTML=icon("gear");
  if(page==="research"){const w=R().works,v=w.filter(x=>x.status==="verified").length;$("total").innerHTML=`<b class="orb"></b>${plural(w.length,"work")}, ${v} verified`}
- else $("total").innerHTML=`<b class="orb"></b>${short(db.posts.reduce((a,p)=>a+score(p),0))} engagement`;
+ else{const n=db.posts.reduce((a,p)=>a+score(p),0);$("total").innerHTML=n?`<b class="orb"></b>${short(n)} ${MEAS()}`:""}
  $("tools").innerHTML=TOOLS.map(t=>t?`<button class="${t[0]===tool?"on":""}" data-act="tool" data-v="${t[0]}" aria-label="${t[1]}" data-hint="${t[1]}" data-key="${t[2]}">${icon(t[0])}</button>`:"<hr>").join("");
  $("zoom").innerHTML=`<button class="ghost" data-act="zoomMenu" aria-haspopup="menu" aria-label="Zoom"><span id="pc">${Math.round(view.z*100)}%</span>${icon("down")}</button><hr><button class="ghost sq" data-act="undo" aria-label="Undo" title="Undo (Ctrl+Z)"${past.length?"":" disabled"}>${icon("undo")}</button><button class="ghost sq" data-act="redo" aria-label="Redo" title="Redo (Ctrl+Y)"${future.length?"":" disabled"}>${icon("redo")}</button>`;
 }
@@ -67,6 +67,7 @@ const ACT={
  page:e=>{if(e.dataset.v==="research"&&page==="research"){rs.topic=0;rs.mode="browse"}if(e.dataset.v==="library"&&page==="library")lib.who=0;go(e.dataset.v)},goLibrary:()=>openLibrary(),libMode(e){lib.mode=e.dataset.v;lib.shown=48;drawLibrary()},
  facet(e){const l=lib.f[e.dataset.k],i=l.indexOf(e.dataset.v);i<0?l.push(e.dataset.v):l.splice(i,1);lib.shown=48;results()},facetAll(e){lib.open[e.dataset.k]=true;results()},
  clearLib(){lib.q="";lib.f=noFilters();drawLibrary()},showMore(){lib.shown+=48;drawLibrary()},showRail(){document.body.classList.toggle("rail-on")},
+ repMore(){report.all=!report.all;drawPanel()},
  sortMenu:e=>under(e,Object.entries(SORTS).filter(([k])=>k!=="top"||has("numbers")).map(([k,n])=>[n,()=>{lib.sort=k;results()},k===lib.sort?"cur":""])),
  putAll(){const l=sorted(found().list),n=l.slice(0,40).map(x=>x.id);if(l.length>40)toast("Adding the first 40");isPosts()?putOnCanvas(n,"topic"):putOnCanvas([],"who",n)},
  openProfile(e){if(dlg.open)dlg.close();openProfile(+e.dataset.id)},backLib(){lib.who=0;go("library")},platTab(e){lib.plat=e.dataset.v;drawLibrary()},

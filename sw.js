@@ -5,7 +5,7 @@ self.addEventListener("install",e=>e.waitUntil((async()=>{
  const html=await page.clone().text();await c.put(base,page);
  const l=[...html.matchAll(/(?:src|href)="((?:js|css)\/[^"]+)"/g)].map(m=>m[1]);await c.addAll([...l,"manifest.json","docs/icon-192.png"].map(u=>new Request(new URL(u,base),{cache:"no-cache"})));
  const more=new Set;for(const u of l.filter(u=>u.endsWith(".css"))){const at=new URL(u,base),t=await(await c.match(at)).text();for(const m of t.matchAll(/url\(["']?([^"')]+)["']?\)/g))if(!m[1].startsWith("data:"))more.add(new URL(m[1],at).href)}
- more.add(new URL("js/demos.js",base).href);const w=await c.match(new URL("js/world.js",base));if(w)for(const m of(await w.text()).matchAll(/["'`](js\/[\w-]+\.js)["'`]/g))more.add(new URL(m[1],base).href);
+ for(const u of["js/demos.js","js/bangla.js"])more.add(new URL(u,base).href);const w=await c.match(new URL("js/world.js",base));if(w)for(const m of(await w.text()).matchAll(/["'`](js\/[\w-]+\.js)["'`]/g))more.add(new URL(m[1],base).href);
  await c.addAll([...more]);await self.skipWaiting();
 })()));
 self.addEventListener("activate",e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith("canvas-atlas-")&&k!==BOX)await caches.delete(k);await self.clients.claim()})()));

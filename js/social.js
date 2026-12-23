@@ -42,7 +42,7 @@ const TONES=["#0f5c4d","#b4451a","#3d4fa8","#8a2f62","#5b6b1f","#1f6f94","#6a4aa
 const avatar=(w,c="")=>`<span class="av ${c}" style="--a:${w?.type==="unit"&&w.color?w.color:TONES[[...(w?.name||"?")].reduce((a,x)=>(a*31+x.codePointAt(0))%9973,7)%TONES.length]}">${w?.avatar?img(w.avatar):w?.type&&!isPoster(w)?icon(TYPE_ICON[w.type]):esc([...(w?.name||"?").trim()][0]?.toUpperCase()||"?")}</span>`;
 const rich=t=>esc(t).replace(/(^|\s)([#@][\p{L}\p{M}\p{N}_.]+)/gu,'$1<span class="hash">$2</span>');
 function when(s,how){
- const n=dayNo(s);if(n===null)return"";const d=new Date(n*DAY),f=o=>d.toLocaleDateString("en",{timeZone:"UTC",...o}),old=d.getUTCFullYear()!==new Date().getFullYear(),y=old?{year:"numeric"}:{};
+ const n=dayNo(s);if(n===null)return"";const d=new Date(n*DAY),f=o=>d.toLocaleDateString(LOC(),{timeZone:"UTC",...o}),old=d.getUTCFullYear()!==new Date().getFullYear(),y=old?{year:"numeric"}:{};
  if(how==="ago"||how==="tiny"){const a=Math.max(0,today()-n),[v,w]=a<1?[0,""]:a<7?[a,"day"]:a<30?[Math.floor(a/7),"week"]:a<365?[Math.floor(a/30),"month"]:[Math.floor(a/365),"year"];
   if(how==="tiny")return v?v+({month:"mo",year:"y",week:"w",day:"d"}[w]):"Today";return v?`${v} ${w}${v>1?"s":""} ago`:"Today"}
  return f({month:how==="long"?"long":"short",day:"numeric",...y,...(how==="full"?{month:"long",year:"numeric"}:{})});
@@ -89,7 +89,7 @@ const DRAW={
   <div class="s-act"><span>${si("like")}Like</span><span>${si("talk")}Comment</span><span>${si("re")}Repost</span><span>${si("plane")}Send</span></div>`,
  web:(p,w)=>`<div class="s-top">${avatar(w)}<div><b>${esc(w.name)}</b><small>${p.link?esc(host(p.link).split("/")[0]):"Website"}${p.date?" · "+when(p.date):""}</small></div>${dots(p)}</div>${pics(p)}
   ${p.title?`<h3>${esc(p.title)}</h3>`:""}${p.text?`<p class="s-text">${rich(p.text)}</p>`:""}
-  <div class="s-act"><span>${si("heart")}${n0(p.like)||0}</span><span>${si("talk")}${n0(p.com)||0}</span><span>${si("arrow")}${n0(p.share)||0}</span></div>`
+  ${likes(p)?`<div class="s-act"><span>${si("heart")}${n0(p.like)||0}</span><span>${si("talk")}${n0(p.com)||0}</span><span>${si("arrow")}${n0(p.share)||0}</span></div>`:""}`
 };
 // A report has no likes. It shows when, where and how good it is.
 DRAW.report=(p,w)=>`<div class="s-top">${avatar(w)}<div><b>${esc(w.name)}</b><small>${p.date?has("staff")?dtg(p.date,p.time):when(p.date)+(p.time?" "+p.time:""):"Report"}</small></div>${dots(p)}</div>${p.title?`<h3>${esc(p.title)}</h3>`:""}${p.text?`<p class="s-text">${rich(p.text)}</p>`:""}${pics(p)}<div class="s-rep">${p.lat!=null?`<small>${posText(p)}</small>`:""}</div>`;

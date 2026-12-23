@@ -1,12 +1,13 @@
 // Dialogs for adding and editing.
 const dlg=$("dlg");
+const hush=()=>dlg.querySelectorAll("audio,video").forEach(m=>m.pause());
 function openDialog(html,submit,cls=""){
- dlg.className=cls;dlg.onfiles=null;dlg.innerHTML=`<form method="dialog" novalidate>${html}</form>`;hydrate(dlg);
+ hush(); dlg.className=cls;dlg.onfiles=null;dlg.innerHTML=`<form method="dialog" novalidate>${html}</form>`;hydrate(dlg);
  dlg.querySelector("form").onsubmit=e=>{e.preventDefault();const again=e.submitter?.dataset.again;if(submit(Object.fromEntries(new FormData(e.target)))!==false){dlg.close();if(again)postForm(0,{who:last.who,topic:last.topic,platform:last.platform,auto:true})}};
  if(!dlg.open)dlg.showModal();
 }
 dlg.addEventListener("input",()=>{const e=dlg.querySelector(".err");if(e)e.hidden=true});
-dlg.addEventListener("close",()=>{if(!dlg.open)at=null});
+dlg.addEventListener("close",()=>{if(!dlg.open){at=null;hush()}});
 dlg.addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();dlg.querySelector("footer .solid")?.click()}});
 dlg.addEventListener("click",e=>{if(e.target===dlg&&dlg.className==="post-dlg"||e.target.closest("[data-close]"))dlg.close()});
 const FOOT=(ok,extra="")=>`<footer><button type="button" class="soft" data-close>Cancel</button><button class="solid">${ok}</button>${extra}</footer>`;
