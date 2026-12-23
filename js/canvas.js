@@ -1,0 +1,182 @@
+// The canvas: nodes, wires, pan, zoom, drag and connect.
+const W=236,PORT=19;
+let view={x:110,y:90,z:1},tool="select",sel=null,from=null;
+const stage=$("stage"),space=$("space");
+const nodeOf=id=>db.notes.find(n=>n.id===id);
+const elOf=id=>document.querySelector(`.node[data-id="${id}"]`);
+const colorOf=n=>n.topic?wire(n.topic):n.pid?wire(db.posts.find(p=>p.id===n.pid)?.topic):n.kind==="links"?"#f2c230":n.kind==="board"?"#7a6cf0":"#9a9a9a";
+const host=u=>u.replace(/^https?:\/\/(www\.)?/i,"");
+
+function nodeHTML(n){
+ let ic,title,inner;
+ if(n.pid){
+  const p=db.posts.find(x=>x.id===n.pid);if(!p)return"";
+  ic="post";title=p.name;
+  inner=`<div class="in clamp">${esc(p.text)||'<span class="mute">No text</span>'}</div>
+  <div class="tags">${p.topic?`<span><b class="dot"></b>${esc(p.topic)}</span>`:""}${p.area?`<span>${esc(p.area)}</span>`:""}</div>
+  <div class="stats"><span title="Likes">${icon("like")}${short(num(p.like))}</span><span title="Comments">${icon("comment")}${short(num(p.com))}</span><span title="Shares">${icon("share")}${short(num(p.share))}</span></div>`;
+ }else if(n.topic){
+  const l=db.posts.filter(p=>p.topic===n.topic).sort((a,b)=>score(b)-score(a));
+  ic="topic";title="Topic";
+  inner=`<div class="tint"><b>${esc(n.topic)}</b><span>${short(l.reduce((a,p)=>a+score(p),0))}</span></div>
+  ${l.slice(0,4).map((p,i)=>`<div class="line"><small>${i+1}.</small><span>${esc(p.name)}</span><small>${short(score(p))}</small></div>`).join("")||'<div class="in mute">No posts on this topic yet.</div>'}
+  <div class="btns"><button class="soft" data-act="postIn">Add post</button><button class="solid" data-act="viewTopic">View posts</button></div>`;
+ }else if(n.kind==="links"){
+  ic="links";title="Link reference";
+  inner=n.items.map((u,i)=>`<div class="line link">${icon("links")}<a href="${esc(u)}" target="_blank" rel="noopener" title="${esc(u)}">${esc(host(u))}</a><button data-act="dropItem" data-i="${i}" aria-label="Remove link">${icon("close")}</button></div>`).join("")+`<input class="add" placeholder="Paste a link, press Enter" aria-label="Add a link">`;
+ }else if(n.kind==="board"){
+  ic="board";title="Moodboard";
+  inner=`${n.items.length?`<div class="pics">${n.items.map((s,i)=>`<figure><img src="${s}" alt="Image ${i+1}" draggable="false"><button data-act="dropItem" data-i="${i}" aria-label="Remove image">${icon("close")}</button></figure>`).join("")}</div>`:""}
+  <div class="btns"><button class="line-btn" data-act="addImage">${icon("plus")}Add image</button></div>`;
+ }else{
+  ic="note";title="Note";inner=`<textarea class="in" rows="3" placeholder="Write a note" aria-label="Note">${esc(n.text)}</textarea>`;
+ }
+ return `<article class="node${n.id===sel?" sel":""}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px;--c:${colorOf(n)}">
+ <header>${icon(ic)}<span>${esc(title)}</span><button data-act="nodeMenu" aria-label="Options for ${esc(title)}" aria-haspopup="menu">${icon("more")}</button></header>${inner}<i class="p in-p"></i><i class="p out-p" title="Drag to connect"></i></article>`;
+}
+const grow=t=>{t.style.height="auto";t.style.height=t.scrollHeight+"px"};
+const curve=(x1,y1,x2,y2)=>{const m=Math.max(46,Math.abs(x2-x1)/2);return`M${x1} ${y1}C${x1+m} ${y1} ${x2-m} ${y2} ${x2} ${y2}`};
+function drawLines(temp=""){
+ $("lines").innerHTML=db.links.map((l,i)=>{let a=nodeOf(l[0]),b=nodeOf(l[1]);if(!a||!b)return"";const c=colorOf(a);if(a.x>b.x)[a,b]=[b,a];
+  const d=curve(a.x+W,a.y+PORT,b.x,b.y+PORT);return`<path class="wire" stroke="${c}" d="${d}"/><path class="hit" data-link="${i}" d="${d}"/>`}).join("")+temp;
+ const on=new Set(db.links.flat());document.querySelectorAll(".node").forEach(e=>e.classList.toggle("wired",on.has(+e.dataset.id)));
+}
+function drawCanvas(){
+ $("nodes").innerHTML=db.notes.map(nodeHTML).join("");
+ document.querySelectorAll("textarea.in").forEach(grow);
+ drawLines();
+ $("empty").hidden=db.notes.length>0;
+ $("empty").innerHTML=db.posts.length?`<h1>Your canvas is clear.</h1><p>Your ${db.posts.length} saved posts are in the panel. Lay them out by topic to start connecting them.</p><div><button class="solid" data-act="arrange">Arrange by topic</button></div>`
+  :`<h1>See what people are talking about.</h1><p>Save a post you noticed, tag its topic and district, then connect the dots.</p><div><button class="solid" data-act="newPost">Add your first post</button><button class="soft" data-act="sample">Open a sample board</button></div>`;
+}
+function drawView(){
+ space.style.transform=`translate(${view.x}px,${view.y}px) scale(${view.z})`;
+ const g=22*view.z*(view.z<.6?2:1);stage.style.backgroundSize=`${g}px ${g}px`;stage.style.backgroundPosition=`${view.x}px ${view.y}px`;
+ if($("pc"))$("pc").textContent=Math.round(view.z*100)+"%";
+ clearTimeout(drawView.t);drawView.t=setTimeout(()=>{try{localStorage.setItem(PREF,JSON.stringify(view))}catch(e){}},300);
+}
+function glide(){space.classList.add("glide");clearTimeout(glide.t);glide.t=setTimeout(()=>space.classList.remove("glide"),420)}
+function zoomTo(z,cx,cy){
+ const r=stage.getBoundingClientRect();cx=(cx??r.left+r.width/2)-r.left;cy=(cy??r.top+r.height/2)-r.top;
+ z=Math.max(.25,Math.min(2,z));view.x=cx-(cx-view.x)*z/view.z;view.y=cy-(cy-view.y)*z/view.z;view.z=z;drawView();
+}
+// Area of the stage that is not covered by the toolbar or the panel.
+function clear(){
+ const s=stage.getBoundingClientRect(),m=innerWidth<760,p=!m&&!document.body.classList.contains("no-side")?$("side").offsetWidth+24:20;
+ return{l:m?16:90,t:78,r:s.width-p,b:s.height-(m?84:40)};
+}
+function fit(){
+ if(!db.notes.length)return;
+ const b=db.notes.map(n=>[n.x,n.y,n.x+W,n.y+(elOf(n.id)?.offsetHeight||160)]),c=clear();
+ const x=Math.min(...b.map(v=>v[0])),y=Math.min(...b.map(v=>v[1])),w=Math.max(...b.map(v=>v[2]))-x,h=Math.max(...b.map(v=>v[3]))-y;
+ view.z=Math.max(.25,Math.min(1,(c.r-c.l)/w,(c.b-c.t)/h));
+ view.x=c.l+(c.r-c.l-w*view.z)/2-x*view.z;view.y=c.t+(c.b-c.t-h*view.z)/2-y*view.z;glide();drawView();
+}
+function focusNode(id){
+ const n=nodeOf(id),c=clear();if(!n)return;view.z=Math.max(view.z,.9);
+ view.x=(c.l+c.r)/2-(n.x+W/2)*view.z;view.y=(c.t+c.b)/2-(n.y+90)*view.z;glide();drawView();pick(id);
+}
+function pick(id){sel=id;document.querySelectorAll(".node").forEach(e=>e.classList.toggle("sel",+e.dataset.id===id))}
+// Free place closest to the middle of what is on screen.
+function spot(){
+ const c=clear();let x=Math.round(((c.l+c.r)/2-view.x)/view.z-W/2),y=Math.round(((c.t+c.b)/2-view.y)/view.z-100);
+ const boxes=db.notes.map(n=>[n.x,n.y,elOf(n.id)?.offsetHeight||190]),free=(a,b)=>!boxes.some(([l,t,h])=>a<l+W+20&&a+W+20>l&&b<t+h+20&&b+210>t);
+ const tries=[];for(let i=-12;i<=12;i++)for(let j=-12;j<=12;j++)tries.push([x+i*90,y+j*70]);
+ tries.sort((a,b)=>Math.hypot(a[0]-x,a[1]-y)-Math.hypot(b[0]-x,b[1]-y));
+ const t=tries.find(t=>free(...t));return t?{x:t[0],y:t[1]}:{x:x+28,y:y+28};
+}
+function place(o){const n={id:uid(),...spot(),...o};db.notes.push(n);sel=n.id;return n}
+const linked=(a,b)=>db.links.some(l=>l.includes(a)&&l.includes(b));
+function connect(a,b){if(a===b)return;if(linked(a,b))return toast("Those two are already connected");change(()=>db.links.push([a,b]))}
+function removeNode(id){change(()=>{db.notes=db.notes.filter(n=>n.id!==id);db.links=db.links.filter(l=>!l.includes(id));if(sel===id)sel=null});toast("Removed from canvas",["Undo",undo])}
+
+// Each topic sits left of its posts. Groups fill the shortest column; other cards go on the far right.
+function layout(){
+ const H=n=>elOf(n.id)?.offsetHeight||170,done=new Set(),GAP=28,SIDE=330;
+ const groups=[...topics(),""].map(t=>({root:db.notes.find(n=>n.topic===t&&t),list:db.notes.filter(n=>n.pid&&(db.posts.find(p=>p.id===n.pid)?.topic||"")===t)})).filter(g=>g.root||g.list.length);
+ const cols=Array.from({length:Math.ceil(Math.sqrt(groups.length))},()=>({y:0,w:0,items:[]}));
+ groups.forEach(g=>{
+  const k=Math.ceil(g.list.length/6),ys=Array.from({length:k},(_,i)=>i%2*90),col=cols.reduce((a,b)=>b.y<a.y?b:a),put=(n,x,y)=>{col.items.push([n,x,col.y+y]);done.add(n.id)};
+  g.list.forEach((n,i)=>{const q=i%k;put(n,(g.root?SIDE:0)+q*(W+50),ys[q]);ys[q]+=H(n)+GAP});
+  let h=Math.max(0,...ys);if(g.root){const r=H(g.root);put(g.root,0,Math.round(Math.max(0,(h-GAP-r)/2)));h=Math.max(h,r+GAP)}
+  col.w=Math.max(col.w,g.list.length?(g.root?SIDE:0)+k*(W+50)-50:W);col.y+=h+44;
+ });
+ let x=0;cols.forEach(col=>{col.items.forEach(([n,dx,y])=>{n.x=x+dx;n.y=y});x+=col.w+100});
+ let y=0;db.notes.filter(n=>!done.has(n.id)).forEach(n=>{n.x=x;n.y=y;y+=H(n)+GAP});
+}
+function arrange(){
+ if(!db.posts.length&&!db.notes.length)return toast("Add a post first, then arrange");
+ remember();
+ topics().forEach(t=>{if(!db.notes.some(n=>n.topic===t))db.notes.push({id:uid(),topic:t,x:0,y:0})});
+ db.posts.forEach(p=>{
+  let n=db.notes.find(n=>n.pid===p.id);if(!n)db.notes.push(n={id:uid(),pid:p.id,x:0,y:0});
+  const r=p.topic&&db.notes.find(n=>n.topic===p.topic);if(r&&!linked(r.id,n.id))db.links.push([r.id,n.id])});
+ render();layout();save();render();fit();toast("Arranged by topic",["Undo",undo]);
+}
+
+// Pointer input. One pointer pans or drags, two pinch.
+const pts=new Map();let drag=null,pinch=null;
+stage.addEventListener("pointerdown",e=>{
+ hideMenu();
+ if(e.target.closest("button,a,input,#empty"))return;
+ const el=e.target.closest(".node"),id=el&&+el.dataset.id;
+ if(e.target.closest("textarea")&&tool!=="hand"&&e.button===0){pick(id);return}
+ if(document.activeElement!==document.body)document.activeElement.blur();
+ pts.set(e.pointerId,[e.clientX,e.clientY]);
+ if(pts.size===2){if(drag?.type==="node"&&drag.moved)endNode();if(drag?.type==="wire")drawLines();drag=null;const[a,b]=[...pts.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),z:view.z,m:[(a[0]+b[0])/2,(a[1]+b[1])/2]};return}
+ const base={sx:e.clientX,sy:e.clientY,moved:false};
+ if(e.button===1||tool==="hand"||(!el&&e.button===0)){if(e.button===1)e.preventDefault();drag={...base,type:"pan",x:view.x,y:view.y,link:e.target.dataset.link,bare:!el};stage.classList.add("grab")}
+ else if(e.button!==0)return;
+ else if(e.target.closest(".out-p"))drag={...base,type:"wire",id};
+ else if(tool==="connect"){if(from&&from!==id){const f=from;from=null;connect(f,id)}else{from=id;pick(id);toast("Now choose the card to connect to")}}
+ else{pick(id);const n=nodeOf(id);drag={...base,type:"node",n,el,x:n.x,y:n.y,before:JSON.stringify(db)}}
+});
+function endNode(){remember(drag.before);save();drawBars();drag.el.classList.remove("lift")}
+addEventListener("pointermove",e=>{
+ if(!pts.has(e.pointerId))return;pts.set(e.pointerId,[e.clientX,e.clientY]);
+ if(pinch&&pts.size===2){const[a,b]=[...pts.values()],m=[(a[0]+b[0])/2,(a[1]+b[1])/2];view.x+=m[0]-pinch.m[0];view.y+=m[1]-pinch.m[1];pinch.m=m;zoomTo(pinch.z*Math.hypot(a[0]-b[0],a[1]-b[1])/pinch.d,...m);return}
+ if(!drag)return;const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;
+ if(!drag.moved&&Math.hypot(dx,dy)<4)return;drag.moved=true;
+ if(drag.type==="pan"){view.x=drag.x+dx;view.y=drag.y+dy;drawView()}
+ else if(drag.type==="node"){const n=drag.n;n.x=Math.round(drag.x+dx/view.z);n.y=Math.round(drag.y+dy/view.z);drag.el.style.left=n.x+"px";drag.el.style.top=n.y+"px";drag.el.classList.add("lift");drawLines()}
+ else{const r=stage.getBoundingClientRect(),n=nodeOf(drag.id);drawLines(`<path class="wire temp" stroke="${colorOf(n)}" d="${curve(n.x+W,n.y+PORT,(e.clientX-r.left-view.x)/view.z,(e.clientY-r.top-view.y)/view.z)}"/>`)}
+});
+function lift(e){
+ if(!pts.delete(e.pointerId))return;stage.classList.remove("grab");
+ if(pinch){if(pts.size<2)pinch=null;return}
+ const d=drag;if(!d)return;
+ if(d.type==="node"&&d.moved)endNode();
+ if(d.type==="wire"){drawLines();const t=document.elementFromPoint(e.clientX,e.clientY)?.closest(".node");if(d.moved&&t&&e.type==="pointerup")connect(d.id,+t.dataset.id)}
+ if(d.type==="pan"&&!d.moved&&d.bare){pick(null);from=null;
+  if(d.link!=null)showMenu(e.clientX,e.clientY,[["Remove connection",()=>change(()=>db.links.splice(+d.link,1)),"bad"]])}
+ drag=null;
+}
+addEventListener("pointerup",lift);addEventListener("pointercancel",lift);
+stage.addEventListener("wheel",e=>{
+ e.preventDefault();hideMenu();
+ if(e.ctrlKey||e.metaKey)zoomTo(view.z*Math.exp(-Math.max(-60,Math.min(60,e.deltaY))*.006),e.clientX,e.clientY);
+ else{const k=e.deltaMode?18:1;view.x-=(e.shiftKey?e.deltaY:e.deltaX)*k;view.y-=(e.shiftKey?0:e.deltaY)*k;drawView()}
+},{passive:false});
+stage.addEventListener("dblclick",e=>{const el=e.target.closest(".node"),n=el&&nodeOf(+el.dataset.id);if(n?.pid&&!e.target.closest("button,a"))postForm(n.pid)});
+
+// Notes save as you type and count as one undo step.
+let noteBefore=null;
+$("nodes").addEventListener("focusin",e=>{if(e.target.matches("textarea"))noteBefore=JSON.stringify(db)});
+$("nodes").addEventListener("input",e=>{if(!e.target.matches("textarea"))return;
+ if(noteBefore){remember(noteBefore);noteBefore=null;drawBars()}
+ grow(e.target);nodeOf(+e.target.closest(".node").dataset.id).text=e.target.value;save()});
+$("nodes").addEventListener("keydown",e=>{
+ if(!e.target.matches("input.add")||e.key!=="Enter")return;
+ let u=e.target.value.trim();if(!u)return;if(!/^https?:\/\//i.test(u))u="https://"+u;
+ try{new URL(u)}catch(x){return toast("That does not look like a link")}
+ const id=+e.target.closest(".node").dataset.id;change(()=>nodeOf(id).items.push(u));elOf(id).querySelector("input").focus();
+});
+
+// Images are shrunk before saving so the board fits in browser storage.
+async function addImages(files,id){
+ const out=[];
+ for(const f of files)try{const b=await createImageBitmap(f),k=Math.min(1,480/Math.max(b.width,b.height)),c=document.createElement("canvas");
+  c.width=Math.max(1,b.width*k);c.height=Math.max(1,b.height*k);const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(b,0,0,c.width,c.height);out.push(c.toDataURL("image/jpeg",.78))}
+ catch(e){toast(`Could not read ${f.name||"that image"}`)}
+ if(out.length)change(()=>{const n=nodeOf(id);n?.kind==="board"?n.items.push(...out):place({kind:"board",items:out})});
+}
