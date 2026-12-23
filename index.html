@@ -14,6 +14,7 @@ document.documentElement.dataset.theme=t==="dark"||t==="light"?t:matchMedia("(pr
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/library.css">
 <link rel="stylesheet" href="css/social.css">
+<link rel="stylesheet" href="css/research.css">
 </head>
 <body>
 <div id="stage" role="region" aria-label="Canvas">
@@ -22,6 +23,7 @@ document.documentElement.dataset.theme=t==="dark"||t==="light"?t:matchMedia("(pr
 </div>
 
 <main id="library" hidden></main>
+<main id="research" hidden></main>
 
 <div class="bar pill" id="brand">
   <span class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16.500l5-6 3.500 3.500L20 6"/></svg>Canvas Atlas</span>
@@ -51,6 +53,7 @@ document.documentElement.dataset.theme=t==="dark"||t==="light"?t:matchMedia("(pr
 <div id="tip" hidden></div>
 <div id="toast" role="status" hidden></div>
 <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+<input type="file" id="anyFile" hidden>
 <input type="file" id="imageFile" accept="image/*" multiple hidden>
 
 <script src="js/data.js"></script>
@@ -62,5 +65,7 @@ document.documentElement.dataset.theme=t==="dark"||t==="light"?t:matchMedia("(pr
 <script src="js/forms.js"></script>
 <script src="js/capture.js"></script>
 <script src="js/app.js"></script>
+<script src="js/research-sample.js"></script>
+<script src="js/research.js"></script>
 </body>
 </html>

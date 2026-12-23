@@ -58,7 +58,7 @@ function arrivals(){
  try{if(location.hash.startsWith("#add="))o=JSON.parse(decodeURIComponent(location.hash.slice(5)))}catch(e){toast("That page could not be read. Paste its link here instead.")}
  const q=new URLSearchParams(location.search),shared=[q.get("url"),q.get("text")].filter(Boolean).join("\n");
  if(o||shared||location.hash.startsWith("#add="))history.replaceState(null,"",location.pathname);
- if(dlg.open)dlg.close();
+ if(dlg.open)dlg.close();if((o||shared)&&page==="research")go("library");
  if(o)ingestPage(o);else if(shared)ingest(uniq(shared.split("\n")).join("\n"));
 }
 addEventListener("hashchange",()=>{if(location.hash.startsWith("#add="))arrivals()});
@@ -79,6 +79,8 @@ if(/^https?:$/.test(location.protocol)){const l=document.createElement("link");l
 // Links and text dragged in from another window.
 addEventListener("dragover",e=>{if(!dlg.open)e.preventDefault()});
 addEventListener("drop",e=>{
- if(e.defaultPrevented||dlg.open)return;const f=[...e.dataTransfer.files].filter(f=>f.type.startsWith("image/")),t=e.dataTransfer.getData("text/uri-list")||e.dataTransfer.getData("text/plain");
+ if(e.defaultPrevented||dlg.open)return;
+ if(page==="research"){e.preventDefault();const a=[...e.dataTransfer.files];takeIn(a,a.length?"":e.dataTransfer.getData("text/uri-list")||e.dataTransfer.getData("text/plain"));return}
+ const f=[...e.dataTransfer.files].filter(f=>f.type.startsWith("image/")),t=e.dataTransfer.getData("text/uri-list")||e.dataTransfer.getData("text/plain");
  if(!f.length&&!t)return;e.preventDefault();if(f.length)shrinkAll(f).then(media=>media.length&&postForm(0,{media}));else if(!t.startsWith("javascript:"))ingest(t);
 });

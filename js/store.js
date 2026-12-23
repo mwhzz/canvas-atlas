@@ -15,7 +15,7 @@ const safeUrl=u=>/^https?:\/\//i.test(u||"")?u:"";
 const isoToday=()=>new Date().toLocaleDateString("en-CA");
 let lastId=0;
 const uid=()=>lastId=Math.max(lastId+1,Date.now());
-const EMPTY=()=>({name:"My research board",profiles:[],posts:[],notes:[],links:[]});
+const EMPTY=()=>({name:"My research board",profiles:[],posts:[],notes:[],links:[],research:{topics:[],works:[],draft:null}});
 
 // Storage
 let dbp;
@@ -36,6 +36,7 @@ addEventListener("pagehide",flush);document.addEventListener("visibilitychange",
 
 // Images. A reference is {id,w,h}; the picture itself is a Blob.
 const urls=new Map();
+const DATA_ANY=/^data:[\w.+-]*\/?[\w.+-]*(;[\w=.+-]+)*;base64,[\w+/=]*$/;
 const DATA_IMG=/^data:image\/(jpeg|png|webp|gif);base64,[\w+/=]+$/;
 function dataBlob(s){const[h,b]=s.split(","),t=atob(b),a=new Uint8Array(t.length);for(let i=0;i<t.length;i++)a[i]=t.charCodeAt(i);return new Blob([a],{type:h.slice(5,h.indexOf(";"))})}
 function putMedia(blob,w=1,h=1,id=uid()){if(!urls.has(id))urls.set(id,URL.createObjectURL(blob));idb("media","readwrite",o=>o.put(blob,id)).catch(failed);return{id,w,h}}
@@ -45,7 +46,7 @@ async function mediaUrl(id){
 }
 const img=(m,alt="")=>`<img data-m="${m.id}" alt="${esc(alt)}" draggable="false"${urls.has(m.id)?` src="${urls.get(m.id)}"`:""}>`;
 const hydrate=root=>root.querySelectorAll("img[data-m]:not([src])").forEach(async i=>{const u=await mediaUrl(+i.dataset.m);if(u)i.src=u});
-const mediaRefs=d=>[...d.posts.flatMap(p=>p.media),...d.profiles.flatMap(p=>p.avatar?[p.avatar]:[]),...d.notes.flatMap(n=>n.kind==="board"?n.items:[])];
+const mediaRefs=d=>[...d.posts.flatMap(p=>p.media),...d.profiles.flatMap(p=>p.avatar?[p.avatar]:[]),...d.notes.flatMap(n=>n.kind==="board"?n.items:[]),...fileRefs(d.research)];
 async function shrink(file,max=1100){
  const b=await createImageBitmap(file),k=Math.min(1,max/Math.max(b.width,b.height)),c=document.createElement("canvas");
  c.width=Math.max(1,Math.round(b.width*k));c.height=Math.max(1,Math.round(b.height*k));const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(b,0,0,c.width,c.height);
@@ -57,7 +58,7 @@ async function shrinkAll(files,max){const out=[];for(const f of files)try{out.pu
 // Boards from before profiles existed get one profile per page name.
 function normalize(d){
  if(!d||![d.posts,d.notes,d.links].every(Array.isArray))throw new Error("Not a board");
- Object.entries(d.media||{}).forEach(([id,s])=>{if(+id&&DATA_IMG.test(s))putMedia(dataBlob(s),1,1,+id)});
+ Object.entries(d.media||{}).forEach(([id,s])=>{if(!+id||typeof s!=="string")return;if(DATA_IMG.test(s))putMedia(dataBlob(s),1,1,+id);else if(DATA_ANY.test(s))idb("media","readwrite",o=>o.put(dataBlob(s),+id)).catch(failed)});
  const str=v=>String(v??""),arr=v=>Array.isArray(v)?v:[];
  const ref=m=>typeof m==="string"?(DATA_IMG.test(m)?putMedia(dataBlob(m)):null):m&&+m.id?{id:+m.id,w:+m.w||1,h:+m.h||1}:null;
  const plat=v=>PLAT[v]?v:"web";
@@ -83,7 +84,7 @@ function normalize(d){
   return o}).filter(n=>(!n.pid||pids.has(n.pid))&&(!n.who||byId.has(n.who)));
  const ids=new Set(notes.map(n=>n.id));
  const links=d.links.filter(Array.isArray).map(l=>[+l[0],+l[1]]).filter(l=>ids.has(l[0])&&ids.has(l[1]));
- return{name:str(d.name)||"My research board",profiles,posts,notes,links};
+ return{name:str(d.name)||"My research board",profiles,posts,notes,links,research:cleanResearch(d.research)};
 }
 
 let db=EMPTY(),past=[],future=[];
@@ -132,9 +133,9 @@ const WIRES=["#ff8a3d","#25c4b0","#e84fa0","#4aa8f5","#7a6cf0","#7fb52b","#f2c23
 const wire=t=>{const i=index().topic.get(t);return i===undefined?"#9a9a9a":WIRES[i%WIRES.length]};
 
 async function backup(){
- const media={};
- for(const m of mediaRefs(db)){const b=await idb("media","readonly",o=>o.get(m.id)).catch(()=>null);if(b)media[m.id]=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)})}
+ const media={};let big=0;
+ for(const m of mediaRefs(db)){if(m.size>3e7){big++;continue}const b=await idb("media","readonly",o=>o.get(m.id)).catch(()=>null);if(b)media[m.id]=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)})}
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({...db,media})],{type:"application/json"}));
  a.download=`canvas-atlas-${isoToday()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
- toast("Backup downloaded");
+ toast(big?`Backup downloaded without ${big} large file${big>1?"s":""}. Keep those separately.`:"Backup downloaded");
 }

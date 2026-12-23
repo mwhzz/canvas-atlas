@@ -1,16 +1,22 @@
 # Canvas Atlas
 
-A research library for social media. Create a profile for any company or person, save their posts from each platform, search everything, and compare it on a canvas.
+A research library with two parts.
+
+**Social media:** create a profile for any company or person, save their posts from each platform, search everything, and compare it on a canvas.
+
+**College research:** open topics inside topics, then collect papers, videos and built projects under each one. Anyone can publish, and teachers mark work as verified.
 
 ![Library showing saved posts as they look on TikTok, Facebook, X and YouTube, with filters on the left](docs/library.png)
 
 ![Canvas with posts connected to topics and a research brief on the right](docs/screenshot.png)
 
+![Map of research topics showing which have verified work](docs/research.png)
+
 ## Use it
 
 **[Open the live app](https://mwhzz.github.io/canvas-atlas/)**, or download the repo and open `index.html`. There is nothing to install.
 
-Your library is saved in your browser. Use **Backup** to keep a copy.
+Your library is saved in your browser. There is no login yet, so the teacher view is only a preview. Use **Backup** to keep a copy.
 
 ## License
 
