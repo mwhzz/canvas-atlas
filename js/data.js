@@ -8,6 +8,7 @@ const ICONS={
  hand:'<path d="M8 12.500V6a1.500 1.500 0 013 0v5m0-6.500a1.500 1.500 0 013 0V11m0-5a1.500 1.500 0 013 0v7m0-3.500a1.500 1.500 0 013 0V15a6 6 0 01-6 6h-1.500a6 6 0 01-4.700-2.300L4.300 15a1.600 1.600 0 012.500-2L8 14.300"/>',
  post:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h5"/>',
  note:'<path d="M5 6h14M5 10.500h9M5 15h14M5 19.500h6"/>',
+ profile:'<circle cx="12" cy="8.500" r="4"/><path d="M4.500 20c.8-4 3.800-6 7.500-6s6.700 2 7.500 6"/>',
  topic:'<path d="M9.500 4L7.500 20M16.500 4l-2 16M4.500 9h16M3.500 15h16"/>',
  links:'<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c5 5 5 12 0 17M12 3.500c-5 5-5 12 0 17"/>',
  board:'<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9.500" r="1.500"/><path d="M4.500 17l4.500-4 3 2.500 4-4.500 4 4"/>',
@@ -32,27 +33,45 @@ const ICONS={
 };
 const icon=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
 
-// A made-up board so the app can be explored before adding real posts.
+// Made-up companies and people, so the app can be explored before adding real ones.
 function sampleBoard(){
  const day=n=>{const d=new Date();d.setDate(d.getDate()-n);return d.toLocaleDateString("en-CA")};
- const P=[
-  ["Rannaghor Weekly","শীতের পিঠা নিয়ে নতুন সিরিজ শুরু। ভাপা, চিতই আর পাটিসাপটার রেসিপি এক পোস্টে।","Winter pitha","Dhaka",1,4200,610,980],
-  ["Pitha Para","Live from a village pitha fair. People are asking for the date of the next one.","Winter pitha","Tangail",3,2600,420,510],
-  ["North Kitchen Notes","Date molasses price comparison across three local markets.","Winter pitha","Rajshahi",5,1500,380,290],
-  ["Roadside Riders","Two-day bike route to the tea gardens, with fuel cost and stay details.","Weekend travel","Sylhet",2,3100,270,640],
-  ["Slow Boat Stories","Sunrise reel from the haor. Best watch time of the month so far.","Weekend travel","Sunamganj",6,2200,140,430],
-  ["Sea Side Diary","Off-season hotel deals. Comments are mostly about family rooms.","Weekend travel","Cox's Bazar",8,1300,350,160],
-  ["Tant Ghor","Handloom shawl styling in one minute. High share rate from students.","Local fashion","Narayanganj",4,1900,180,520],
-  ["Campus Closet","Thrift winter jackets under 800 taka, sorted by size.","Local fashion","Chattogram",9,1100,240,210]];
- const posts=P.map(([name,text,topic,area,d,like,com,share],i)=>({id:i+1,name,text,topic,area,date:day(d),like,com,share,link:""}));
- const swatch=(a,b,c)=>{const v=document.createElement("canvas");v.width=v.height=200;const g=v.getContext("2d");
-  const l=g.createLinearGradient(0,0,200,200);l.addColorStop(0,a);l.addColorStop(1,b);g.fillStyle=l;g.fillRect(0,0,200,200);
-  g.fillStyle=c;g.beginPath();g.arc(130,120,54,0,7);g.fill();return v.toDataURL("image/jpeg",.8)};
- const notes=[{id:101,topic:"Winter pitha",x:0,y:0},{id:102,topic:"Weekend travel",x:0,y:0},{id:103,topic:"Local fashion",x:0,y:0},
-  ...posts.map(p=>({id:200+p.id,pid:p.id,x:0,y:0})),
-  {id:301,text:"Next step: make one pitha reel and one travel carousel. Post both on Thursday evening and compare shares.",x:0,y:0},
-  {id:302,kind:"links",items:["https://example.com/pitha-fair","https://example.com/tea-garden-route"],x:0,y:0},
-  {id:303,kind:"board",items:[swatch("#07342d","#1f7a5c","#ff7a33"),swatch("#ff7a33","#7d2208","#ffd9bf"),swatch("#ffd9bf","#ff9d66","#3a1608"),swatch("#14201d","#07342d","#e9f3d0")],x:0,y:0}];
- const links=[...posts.map(p=>[{"Winter pitha":101,"Weekend travel":102,"Local fashion":103}[p.topic],200+p.id]),[204,301],[205,302],[206,303]];
- return{name:"Sample board",posts,notes,links};
+ // Draws a simple garment on a backdrop.
+ const art=(shape,a,b,c,w=800,h=800)=>{
+  const v=document.createElement("canvas");v.width=w;v.height=h;const x=v.getContext("2d"),k=Math.min(w,h)/400;
+  const l=x.createLinearGradient(0,0,w,h);l.addColorStop(0,a);l.addColorStop(1,b);x.fillStyle=l;x.fillRect(0,0,w,h);
+  x.fillStyle="#ffffff1c";x.beginPath();x.arc(w*.5,h*.52,175*k,0,7);x.fill();x.translate(w/2-200*k,h/2-200*k);x.scale(k,k);
+  const p=new Path2D({shirt:"M150 90l-70 35-35 90 45 20 22-45v130h176V190l22 45 45-20-35-90-70-35c-12 26-88 26-100 0z",coat:"M155 70l-65 35-35 180 42 10 20-90v150h75V120l8 30 8-30v235h75V205l20 90 42-10-35-180-65-35-45 40z",drape:"M120 70c60 30 110 25 165-5l25 60c-20 60-10 130 15 215-90 25-170 25-255 0 45-90 60-165 50-270z",bag:"M95 160h210l22 170H73zM145 160c0-90 110-90 110 0h-18c0-62-74-62-74 0z",shoe:"M70 235c40 10 70-20 85-60 35 45 90 70 165 80 22 5 25 30 22 50H72z"}[shape]);
+  x.shadowColor="#0005";x.shadowBlur=24;x.shadowOffsetY=12;x.fillStyle=c;x.fill(p);x.shadowColor="transparent";x.save();x.clip(p);x.strokeStyle="#ffffff38";x.lineWidth=5;for(let i=-400;i<800;i+=26){x.beginPath();x.moveTo(i,0);x.lineTo(i+(shape==="drape"?160:0),400);x.stroke()}x.restore();
+  return putMedia(dataBlob(v.toDataURL("image/jpeg",.86)),w,h)};
+ const A=(platform,handle,followers)=>({platform,handle,url:"",followers});
+ const profiles=[
+  [1,"Tantika Studio","company","Fashion brand","Bangladesh","Handloom clothing from Tangail weavers.",[A("facebook","tantikastudio",184000),A("instagram","tantika.studio",62400),A("youtube","tantikastudio",21800)]],
+  [2,"Nodi & Thread","company","Fashion brand","Bangladesh","Street and winter wear made in Dhaka.",[A("facebook","nodiandthread",96000),A("tiktok","nodiandthread",143000)]],
+  [3,"Mehrin Alo","person","Fashion designer","Bangladesh","Designs jamdani for everyday use.",[A("instagram","mehrin.alo",38700),A("x","mehrinalo",9200),A("linkedin","mehrin-alo",5400)]],
+  [4,"Rangrez House","company","Fashion brand","India","Block print label from Jaipur.",[A("instagram","rangrezhouse",211000),A("youtube","rangrezhouse",87000),A("facebook","rangrezhouse",130000)]],
+  [5,"Kabir Sethi","person","Fashion designer","India","Menswear and textile reuse.",[A("x","kabirsethi",27600),A("linkedin","kabir-sethi",18300)]],
+  [6,"Thread Report","company","Fashion media","India","Weekly notes on South Asian fashion.",[A("youtube","threadreport",312000),A("x","threadreport",45100)]]
+ ].map(([id,name,type,field,country,bio,accounts])=>({id,name,type,field,country,bio,avatar:null,accounts}));
+ let id=100;const posts=[];
+ const P=(profile,platform,topic,d,text,like,com,share,o={})=>posts.push({id:++id,profile,platform,topic,date:day(d),title:"",text,like,com,share,views:0,area:"",link:"",media:[],comments:[],...o})&&id;
+ const C=(name,text,like)=>({id:++id+1000,name,text,like});
+ P(1,"facebook","Handloom revival",1,"শীতের নতুন তাঁতের শাল চলে এসেছে। প্রতিটি শাল বুনতে সময় লাগে তিন দিন। #তাঁত #শীত",4200,610,980,{area:"Tangail",media:[art("drape","#e9d8bd","#b98a5a","#7c1f2b",1000,750)],comments:[C("Sadia R.","দাম কত? ঢাকার বাইরে ডেলিভারি হবে?",84),C("Imran H.","The maroon one is beautiful.",31)]});
+ P(3,"instagram","Handloom revival",2,"Jamdani, but for a normal Tuesday. Light enough for the office. #jamdani #slowfashion",3100,142,265,{area:"Dhaka",media:[art("shirt","#dfe9e2","#8fb3a3","#0f5c4d")],comments:[C("nusrat.k","Finally something I can wear to work",57)]});
+ P(4,"instagram","Handloom revival",3,"Forty blocks, six colours, one bedspread turned jacket. #blockprint",8700,320,1100,{media:[art("coat","#f7d9c4","#e58a5b","#2a3f77")]});
+ P(2,"tiktok","Winter streetwear",1,"3 ways to wear one oversized jacket #winterfit #dhakastreet",18400,702,2300,{area:"Dhaka",views:264000,media:[art("coat","#1b2a4a","#0b0f1c","#ff7a33",720,1280)]});
+ P(5,"x","Winter streetwear",2,"Everyone is making puffers. Nobody is making a good wool overshirt under 3,000. That is the gap this winter.",2400,188,410,{views:96000,comments:[C("Arjun M.","Would buy two today.",40)]});
+ P(6,"youtube","Winter streetwear",4,"We visited five markets in Dhaka and Delhi to see what young buyers are wearing.",12600,934,0,{title:"What South Asia is wearing this winter: 5 street markets compared",views:418000,media:[art("coat","#ffb27a","#c2410c","#14201d",1280,720)]});
+ P(3,"linkedin","Sustainable materials",5,"We replaced plastic buttons with coconut shell in one small batch. Cost went up 4%. Returns went down. Sharing the numbers in the comments.",870,96,54,{media:[art("shirt","#e7ecd6","#a9b77a","#5b4327",1200,700)]});
+ P(1,"youtube","Handloom revival",6,"Inside a Tangail weaving room, from yarn to finished saree.",5300,288,0,{title:"How a Tangail saree is made in 12 days",views:91000,media:[art("drape","#0f5c4d","#062b24","#f2c14e",1280,720)]});
+ P(2,"facebook","Winter streetwear",7,"হুডি রিস্টক! সাইজ M থেকে XXL। ইনবক্সে অর্ডার করুন।",2900,1240,310,{area:"Dhaka",media:[art("shirt","#d9dbe3","#9aa0b4","#23262f"),art("coat","#f0e2d0","#cda97f","#5a2d1a")]});
+ P(5,"linkedin","Sustainable materials",8,"Cutting-room waste is about 15% of the fabric we pay for. We now turn ours into bags. Happy to share the pattern files.",1900,143,220,{media:[art("bag","#dbe6ee","#8aa9bd","#1f4a63",1200,800)]});
+ P(3,"x","Handloom revival",9,"Weavers are not a “craft story”. They are a supply chain. Pay on time.",1300,77,390,{views:41000});
+ P(4,"facebook","Sustainable materials",11,"Natural indigo vat number 12 is ready. Studio visits open every Saturday.",3600,210,340,{media:[art("shoe","#cfd8ea","#6f86b8","#1d2f63",1000,700)]});
+ const notes=[{id:9001,topic:"Handloom revival"},{id:9002,topic:"Winter streetwear"}].map(n=>({x:0,y:0,...n}));
+ // Cards on the canvas: two posts for each of the two topics, plus notes.
+ const pick=[["Handloom revival","facebook"],["Handloom revival","instagram"],["Winter streetwear","youtube"],["Winter streetwear","x"]].map(([t,k])=>posts.find(p=>p.topic===t&&p.platform===k));
+ const cards=pick.map((p,i)=>({id:9100+i,pid:p.id,x:0,y:0}));
+ return{name:"Sample library",profiles,posts,notes:[...notes,...cards,{id:9201,text:"Idea: comments ask about price and delivery first. Put both in the first line of our next post.",x:0,y:0},{id:9202,kind:"links",items:["https://example.com/handloom-report","https://example.com/winter-buyers"],x:0,y:0}],
+  links:[[9001,9100],[9001,9101],[9002,9102],[9002,9103],[9102,9201],[9103,9202]]};
 }

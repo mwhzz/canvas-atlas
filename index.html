@@ -12,15 +12,20 @@
 document.documentElement.dataset.theme=t==="dark"||t==="light"?t:matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light"})();
 </script>
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/library.css">
+<link rel="stylesheet" href="css/social.css">
 </head>
 <body>
-<main id="stage" aria-label="Canvas">
+<div id="stage" role="region" aria-label="Canvas">
   <div id="space"><svg id="lines"></svg><div id="nodes"></div></div>
   <div id="empty" hidden></div>
-</main>
+</div>
+
+<main id="library" hidden></main>
 
 <div class="bar pill" id="brand">
   <span class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16.500l5-6 3.500 3.500L20 6"/></svg>Canvas Atlas</span>
+  <div id="pages" class="seg"></div>
   <button id="boardBtn" class="ghost" data-act="boardMenu" aria-haspopup="menu"></button>
 </div>
 <div class="bar" id="actions">
@@ -29,7 +34,7 @@ document.documentElement.dataset.theme=t==="dark"||t==="light"?t:matchMedia("(pr
     <button class="ghost sq" data-act="theme" id="themeBtn"></button>
     <button class="ghost sq" data-act="togglePanel" id="panelBtn" aria-label="Show or hide panel" title="Show or hide panel"></button>
     <button class="soft hide-s" data-act="backup">Backup</button>
-    <button class="solid" data-act="newPost">New post</button>
+    <button class="solid" data-act="newMenu" aria-haspopup="menu">New</button>
   </div>
 </div>
 
@@ -49,9 +54,12 @@ document.documentElement.dataset.theme=t==="dark"||t==="light"?t:matchMedia("(pr
 <input type="file" id="imageFile" accept="image/*" multiple hidden>
 
 <script src="js/data.js"></script>
+<script src="js/social.js"></script>
 <script src="js/store.js"></script>
 <script src="js/canvas.js"></script>
 <script src="js/panel.js"></script>
+<script src="js/library.js"></script>
+<script src="js/forms.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

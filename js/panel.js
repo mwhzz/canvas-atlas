@@ -1,10 +1,11 @@
 // Right panel: report, posts and district map.
-let tab="report",range=0,flt={q:"",t:"",a:""};
+let tab="report",range=0,flt={q:"",t:"",p:"",a:""};
 const RANGES=[[0,"All time"],[7,"Last 7 days"],[30,"Last 30 days"],[90,"Last 90 days"]];
 const DAY=864e5,dayNo=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(s);return m?Math.floor(Date.UTC(m[1],m[2]-1,m[3])/DAY):null};
 const today=()=>dayNo(new Date().toLocaleDateString("en-CA"));
 const dayName=n=>new Date(n*DAY).toLocaleDateString("en",{day:"numeric",month:"short",timeZone:"UTC"});
-const inRange=()=>range?db.posts.filter(p=>{const d=dayNo(p.date);return d!==null&&d>today()-range&&d<=today()}):db.posts;
+const where=l=>Object.values(l.reduce((o,p)=>{const c=profOf(p.profile)?.country;if(c){o[c]??={name:c,n:0,s:0};o[c].n++;o[c].s+=score(p)}return o},Object.create(null))).sort((a,b)=>b.s-a.s);
+const inRange=()=>{const t=today();return range?db.posts.filter(p=>{const d=dayNo(p.date);return d!==null&&d>t-range&&d<=t}):db.posts};
 const group=(l,k)=>Object.entries(l.reduce((o,p)=>{if(p[k]){o[p[k]]??={n:0,s:0};o[p[k]].n++;o[p[k]].s+=score(p)}return o},Object.create(null))).map(([name,v])=>({name,...v})).sort((a,b)=>b.s-a.s||b.n-a.n);
 const plural=(n,w)=>`${n} ${w}${n===1?"":"s"}`;
 const opts=(l,v,first)=>`<option value="">${first}</option>`+l.map(x=>`<option${x===v?" selected":""}>${esc(x)}</option>`).join("");
@@ -18,23 +19,43 @@ function chart(l){
  return`<div class="bars">${b.map(q=>{const lab=q.a===q.z?dayName(q.a):`${dayName(q.a)} to ${dayName(q.z)}`,t=`${lab}: ${short(q.s)} engagement, ${plural(q.n,"post")}`;
   return`<div tabindex="0" role="img" aria-label="${t}" data-tip="${t}"><span style="height:${q.s?Math.max(3,q.s/max*100):0}%"></span></div>`}).join("")}</div><div class="axis"><span>${dayName(first)}</span><span>${dayName(end)}</span></div>`;
 }
+// Engagement of posts from the last n days against the n days before, by topic.
+function movement(n){
+ const t=today(),o={};
+ db.posts.forEach(p=>{const d=dayNo(p.date);if(!p.topic||d===null||d>t||d<=t-2*n)return;const r=o[p.topic]??={name:p.topic,now:0,was:0,n:0};if(d>t-n){r.now+=score(p);r.n++}else r.was+=score(p)});
+ return Object.values(o).filter(r=>r.now>r.was).sort((a,b)=>(b.now-b.was)-(a.now-a.was));
+}
+// Day 0 of the calendar count was a Thursday.
+const WEEK=["Thursday","Friday","Saturday","Sunday","Monday","Tuesday","Wednesday"];
+// Averages by platform, weekday and format. A group needs two posts before it is compared.
+function patterns(l){
+ const avg=f=>{const o={};l.forEach(p=>{const k=f(p);if(k){o[k]??={k,n:0,s:0};o[k].n++;o[k].s+=score(p)}});const g=Object.values(o).filter(x=>x.n>1).map(x=>({...x,a:x.s/x.n})).sort((a,b)=>b.a-a.a);return g.length>1&&g[0].a>g[1].a?g[0]:null};
+ const video=p=>/^(youtube|tiktok)$/.test(p.platform)||/\/(reel|reels|watch|videos?)\b/i.test(p.link);
+ return[["Best platform",avg(p=>PLAT[p.platform].n)],["Best day",avg(p=>{const d=dayNo(p.date);return d===null?"":WEEK[d%7]})],["Best format",avg(p=>video(p)?"Video":p.media.length>1?"Several images":p.media.length?"One image":"Text only")]].filter(x=>x[1]);
+}
 function report(){
- const l=inRange(),t=group(l,"topic"),a=group(l,"area"),sum=l.reduce((x,p)=>x+score(p),0),best=[...l].sort((x,y)=>score(y)-score(x)).slice(0,3),lead=t[0];
- const head=!l.length?(db.posts.length?"Nothing saved in this <em>time range</em>":"Your report starts with <em>one post</em>"):lead?`<em>${esc(lead.name)}</em> is leading the conversation`:"Tag your posts to reveal <em>the trend</em>";
- const sub=!l.length?(db.posts.length?"Choose a longer range above.":"Add a post and this page writes itself."):lead&&sum?`${Math.round(lead.s/sum*100)}% of all engagement you tracked, from ${plural(lead.n,"post")}.`:"Topics turn saved posts into a ranking.";
- return`<div class="rep"><div class="rep-nav"><b class="orb"></b>${esc(db.name)}<span>${RANGES.find(r=>r[0]===range)[1]}</span></div>
- <section class="hero"><span class="chip">${plural(l.length,"post")} from ${plural(a.length,"district")}</span><h2>${head}</h2><p>${sub}</p>
- ${l.length?`<div class="paper"><h3>Engagement by post date</h3><dl><div><dt>Total</dt><dd>${short(sum)}</dd></div><div><dt>Per post</dt><dd>${short(Math.round(sum/l.length))}</dd></div><div><dt>Topics</dt><dd>${t.length}</dd></div></dl>${chart(l)}</div>`:`<button class="orange" data-act="${db.posts.length?"allTime":"newPost"}">${db.posts.length?"Show all time":"New post"}</button>`}
- ${a.length?`<div class="places"><small>Top districts</small><div>${a.slice(0,4).map(x=>`<button data-act="viewArea" data-v="${esc(x.name)}">${esc(x.name)}</button>`).join("")}</div></div>`:""}</section>
- ${t.length?`<section><h2>What people respond to</h2><div class="rank">${t.slice(0,6).map(x=>`<button data-act="viewTopicName" data-v="${esc(x.name)}"><span>${esc(x.name)}</span><small>${short(x.s)}</small><i><b style="width:${lead.s?Math.max(2,x.s/lead.s*100):0}%"></b></i></button>`).join("")}</div></section>`:""}
- ${best.length?`<section><h2>Strongest posts</h2><div class="best">${best.map(p=>`<button data-act="locate" data-id="${p.id}"><b>${short(score(p))}</b><strong>${esc(p.name)}</strong><span>${esc(p.text)}</span></button>`).join("")}</div></section>`:""}</div>`;
+ const l=inRange(),t=group(l,"topic"),sum=l.reduce((x,p)=>x+score(p),0),lead=t[0],best=[...l].sort((x,y)=>score(y)-score(x)).slice(0,4),span=range||7,up=movement(span).slice(0,3),pat=patterns(l);
+ const who=Object.values(l.reduce((o,p)=>{o[p.profile]??={id:p.profile,n:0,s:0};o[p.profile].n++;o[p.profile].s+=score(p);return o},{})).sort((a,b)=>b.s-a.s).slice(0,5);
+ const said=l.flatMap(p=>p.comments.map(c=>({...c,p}))).sort((a,b)=>b.like-a.like).slice(0,3),loose=l.filter(p=>!p.topic),bare=db.profiles.filter(w=>!index().of.get(w.id).length),pf=group(l,"platform"),wh=where(l);
+ const nav=`<div class="rep-nav"><b class="orb"></b>${esc(db.name)}<span>${plural(l.length,"post")}, ${short(sum)} engagement</span></div>`;
+ if(!l.length)return`<div class="rep">${nav}<section class="hero"><h2>${db.posts.length?"Nothing saved in this <em>time range</em>":"Your brief starts with <em>one post</em>"}</h2><p>${db.posts.length?"Choose a longer range above.":"Save a few posts and this shows what is rising, who is ahead and what to study."}</p><button class="orange" data-act="${db.posts.length?"allTime":"newPost"}">${db.posts.length?"Show all time":"Save a post"}</button></section></div>`;
+ const sec=(h,note,body)=>`<section><h3>${h}${note?`<small>${note}</small>`:""}</h3>${body}</section>`;
+ const rank=(l,act,name)=>`<div class="rank">${l.map(x=>`<button data-act="${act}" data-v="${esc(x.name)}"><span>${name(x)}</span><small>${short(x.s)}</small><i><b style="width:${l[0].s?Math.max(2,x.s/l[0].s*100):0}%"></b></i></button>`).join("")}</div>`;
+ return`<div class="rep">${nav}
+ ${lead?`<button class="hero" data-act="topicLib" data-v="${esc(lead.name)}"><small>Biggest topic</small><h2>${esc(lead.name)}</h2><p>${short(lead.s)} engagement from ${plural(lead.n,"post")}${sum?`, ${Math.round(lead.s/sum*100)}% of the total`:""}</p></button>`:""}
+ ${loose.length||bare.length?`<div class="todo">${loose.length?`<button data-act="editPost" data-id="${loose[0].id}"><span>${plural(loose.length,"post")} without a topic</span><b>Add topic</b></button>`:""}${bare.length?`<button data-act="openProfile" data-id="${bare[0].id}"><span>${plural(bare.length,"profile")} without posts</span><b>Open</b></button>`:""}</div>`:""}
+ ${up.length?sec("Rising",`last ${span} days against the ${span} before`,`<div class="rise">${up.map(r=>`<button data-act="topicLib" data-v="${esc(r.name)}"><span>${esc(r.name)}</span><small>${plural(r.n,"new post")}</small><b>${!r.was?"New":r.now/r.was>=10?`${Math.round(r.now/r.was)}×`:`+${Math.round((r.now-r.was)/r.was*100)}%`}</b></button>`).join("")}</div>`):""}
+ ${sec("Posts to study","highest engagement",`<div class="study">${best.map(p=>{const f=acct(p).followers,pic=thumb(p);return`<button data-act="openPost" data-id="${p.id}"><span class="th">${pic||avatar(profOf(p.profile))}${logo(p.platform)}</span><span><strong>${esc(p.title||p.text||"No text")}</strong><small>${esc(nameOf(p))}${f&&score(p)?`, ${(score(p)/f*100).toFixed(score(p)/f<.1?1:0)}% of followers`:""}</small></span><b>${short(score(p))}</b></button>`}).join("")}</div>`)}
+ ${sec("Who is ahead","",`<div class="ahead">${who.map((x,i)=>{const w=profOf(x.id);return w?`<button data-act="openProfile" data-id="${w.id}"><small>${i+1}</small>${avatar(w)}<span><strong>${esc(w.name)}</strong><small>${byline(w)}</small></span><b>${short(x.s)}</b></button>`:""}).join("")}</div>`)}
+ ${pat.length?sec("What works","average engagement per post",`<div class="works">${pat.map(([n,x])=>`<div><small>${n}</small><strong>${esc(x.k)}</strong><small>${short(Math.round(x.a))} over ${plural(x.n,"post")}</small></div>`).join("")}</div>`):""}
+ ${said.length?sec("What people say","from saved comments",`<div class="said">${said.map(c=>`<button data-act="openPost" data-id="${c.p.id}"><q>${esc(c.text)}</q><small>${esc(c.name)}, on ${esc(nameOf(c.p))}</small></button>`).join("")}</div>`):""}
+ ${sec("Over time","engagement by post date",chart(l))}
+ ${t.length>1?sec("Topics","",rank(t.slice(0,8),"topicLib",x=>esc(x.name))):""}${pf.length>1?sec("Platforms","",rank(pf,"platLib",x=>logo(x.name)+" "+PLAT[x.name].n)):""}${wh.length>1?sec("Countries","",rank(wh.slice(0,8),"countryLib",x=>esc(x.name))):""}</div>`;
 }
 function listHTML(){
- const q=flt.q.toLowerCase(),l=inRange().filter(p=>(!flt.t||p.topic===flt.t)&&(!flt.a||p.area===flt.a)&&(p.name+" "+p.text+" "+p.topic+" "+p.area).toLowerCase().includes(q)).sort((a,b)=>b.date.localeCompare(a.date));
- return`<p class="count">${plural(l.length,"post")}</p>`+l.map(p=>`<article class="card" style="--c:${wire(p.topic)}"><header><b>${esc(p.name)}</b><small>${dayNo(p.date)!==null?dayName(dayNo(p.date)):""}</small></header>${p.text?`<p>${esc(p.text)}</p>`:""}
- <div class="tags">${p.topic?`<span><b class="dot"></b>${esc(p.topic)}</span>`:""}${p.area?`<span>${esc(p.area)}</span>`:""}<span>${short(score(p))} engagement</span></div>
- <footer><button class="soft" data-act="locate" data-id="${p.id}">${db.notes.some(n=>n.pid===p.id)?"Find on canvas":"Add to canvas"}</button><button class="soft" data-act="editPost" data-id="${p.id}">Edit</button>${safeUrl(p.link)?`<a class="soft" href="${esc(p.link)}" target="_blank" rel="noopener">Open ${icon("out")}</a>`:""}<button class="ghost bad" data-act="deletePost" data-id="${p.id}">Delete</button></footer></article>`).join("")
- +(l.length?"":`<div class="none">${db.posts.length?'No posts match. <button class="soft" data-act="clearFilters">Clear filters</button>':'Saved posts appear here. <button class="soft" data-act="newPost">New post</button>'}</div>`);
+ const w=words(flt.q),l=inRange().filter(p=>(!flt.t||p.topic===flt.t)&&(!flt.p||p.platform===flt.p)&&(!flt.a||p.area===flt.a)&&hits(p.id,w)).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id),on=index().on;
+ return`<p class="count">${plural(l.length,"post")}${flt.a?` in ${esc(flt.a)}`:""}${flt.a?' <button class="soft" data-act="clearFilters">Show all</button>':""}</p>`+l.slice(0,80).map(p=>`<article class="pick-row"><button data-act="openPost" data-id="${p.id}">${avatar(profOf(p.profile))}${logo(p.platform)}<span><b>${esc(nameOf(p))}</b><small>${esc(p.title||p.text)||"No text"}</small></span></button><button class="${on.has(p.id)?"ghost":"soft"}" data-act="locate" data-id="${p.id}">${on.has(p.id)?"Find":"Add"}</button></article>`).join("")
+ +(l.length>80?'<button class="soft next" data-act="goLibrary">See all in library</button>':"")+(l.length?"":`<div class="none">${db.posts.length?'No posts match. <button class="soft" data-act="clearFilters">Clear filters</button>':'Saved posts appear here. <button class="soft" data-act="newPost">New post</button>'}</div>`);
 }
 function mapHTML(){
  const a=group(inRange(),"area").sort((x,y)=>y.n-x.n||y.s-x.s),by=Object.fromEntries(a.map(x=>[x.name,x])),top=new Set(a.slice(0,5).map(x=>x.name));
@@ -43,19 +64,19 @@ function mapHTML(){
  const rad=d=>Math.min(20,7+by[d[0]].n*2),used=DISTRICTS.filter(d=>by[d[0]]).map(d=>{const[x,y]=pos(d),r=rad(d);return[x-r,y-r,x+r,y+r]});
  const labels=()=>DISTRICTS.filter(d=>top.has(d[0])).map(d=>{const[x,y]=pos(d),r=rad(d),w=d[0].length*7.500;
   for(const[l,t]of[[x+r+5,y-8],[x-r-5-w,y-8],[x-w/2,y-r-19],[x-w/2,y+r+3]]){const q=[l,t,l+w,t+16];if(l<0||q[2]>450||used.some(u=>q[0]<u[2]&&q[2]>u[0]&&q[1]<u[3]&&q[3]>u[1]))continue;used.push(q);return`<text x="${l+w/2}" y="${t+12.500}" text-anchor="middle">${esc(d[0])}</text>`}return""}).join("");
- return`<h2 class="t">Where it is happening</h2><p class="count">Larger dots have more posts. Choose one to see them. Positions are approximate.</p>
+ return`<h2 class="t">Bangladesh by district</h2><p class="count">Larger dots have more posts. Choose one to see them. Positions are approximate.</p>
  <svg id="map" viewBox="0 0 450 535" role="group" aria-label="Posts by district">${draw.map(d=>{const v=by[d[0]],[x,y]=pos(d),r=v?Math.min(20,7+v.n*2):3.500,t=`${d[0]}: ${plural(v?.n||0,"post")}${v?`, ${short(v.s)} engagement`:""}`;
  return`<g data-act="viewArea" data-v="${esc(d[0])}" data-tip="${esc(t)}"${v?` tabindex="0" role="button" aria-label="${esc(t)}"`:""} class="${v?"has":""}"><circle class="hitc" cx="${x}" cy="${y}" r="${Math.max(r,11)}"/><circle cx="${x}" cy="${y}" r="${r}"/></g>`}).join("")}${labels()}</svg>
- ${a.slice(0,8).map(x=>`<button class="line place" data-act="viewArea" data-v="${esc(x.name)}"><span>${esc(x.name)}</span><small>${plural(x.n,"post")}</small><b>${short(x.s)}</b></button>`).join("")||'<div class="none">Add a district to a post to light up the map.</div>'}`;
+ ${a.slice(0,8).map(x=>`<button class="line place" data-act="viewArea" data-v="${esc(x.name)}"><span>${esc(x.name)}</span><small>${plural(x.n,"post")}</small><b>${short(x.s)}</b></button>`).join("")||'<div class="none">Posts from Bangladesh profiles can have a district. Add one to light up the map.</div>'}`;
 }
 function drawPanel(){
  const top=$("body").scrollTop,same=drawPanel.last===tab;drawPanel.last=tab;
- $("sideBar").innerHTML=`<div>${[["report","Report"],["posts","Posts"],["map","Map"]].map(([k,n])=>`<button class="sq ${k===tab?"solid":"ghost"}" data-act="tab" data-v="${k}" aria-label="${n}" aria-pressed="${k===tab}" title="${n}">${icon(k)}</button>`).join("")}</div>
+ $("sideBar").innerHTML=`<div>${[["report","Brief"],["posts","Posts"],["map","Map"]].map(([k,n])=>`<button class="sq ${k===tab?"solid":"ghost"}" data-act="tab" data-v="${k}" aria-label="${n}" aria-pressed="${k===tab}" title="${n}">${icon(k)}</button>`).join("")}</div>
  <button class="ghost out" data-act="rangeMenu" aria-haspopup="menu">${RANGES.find(r=>r[0]===range)[1]}${icon("down")}</button>
  <div><button class="ghost sq hide-s" data-act="widen" aria-label="Resize panel" title="Resize panel">${icon("wide")}</button><button class="ghost sq" data-act="togglePanel" aria-label="Close panel" title="Close panel">${icon("close")}</button></div>`;
  $("body").className=tab;
- $("body").innerHTML=tab==="report"?report():tab==="map"?mapHTML():`<label class="find">${icon("search")}<input id="q" placeholder="Search posts" aria-label="Search posts" value="${esc(flt.q)}"></label><div class="two"><select id="ft" aria-label="Topic">${opts(topics(),flt.t,"All topics")}</select><select id="fa" aria-label="District">${opts(areas().sort(),flt.a,"All districts")}</select></div><div id="res">${listHTML()}</div>`;
+ $("body").innerHTML=tab==="report"?report():tab==="map"?mapHTML():`<label class="find">${icon("search")}<input id="q" placeholder="Search posts" aria-label="Search posts" value="${esc(flt.q)}"></label><div class="two"><select id="ft" aria-label="Topic">${opts(topics(),flt.t,"All topics")}</select><select id="fp" aria-label="Platform"><option value="">All platforms</option>${uniq(db.posts.map(p=>p.platform)).map(k=>`<option value="${k}"${k===flt.p?" selected":""}>${PLAT[k].n}</option>`).join("")}</select></div><div id="res">${listHTML()}</div>`;hydrate($("body"));
  $("body").scrollTop=same?top:0;
 }
-$("body").addEventListener("input",e=>{const k={q:"q",ft:"t",fa:"a"}[e.target.id];if(k){flt[k]=e.target.value;$("res").innerHTML=listHTML()}});
-function showPosts(f){flt={q:"",t:"",a:"",...f};tab="posts";document.body.classList.remove("no-side");drawBars();drawPanel()}
+$("body").addEventListener("input",e=>{const k={q:"q",ft:"t",fp:"p"}[e.target.id];if(k){flt[k]=e.target.value;$("res").innerHTML=listHTML();hydrate($("res"))}});
+function showPosts(f){flt={q:"",t:"",p:"",a:"",...f};tab="posts";document.body.classList.remove("no-side");drawBars();drawPanel()}

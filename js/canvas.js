@@ -1,53 +1,55 @@
 // The canvas: nodes, wires, pan, zoom, drag and connect.
-const W=236,PORT=19;
+const wOf=n=>n.pid?(postOf(n.pid)?.platform==="tiktok"?250:304):n.who?256:236;
+const portOf=n=>n.pid||n.who?32:19;
 let view={x:110,y:90,z:1},tool="select",sel=null,from=null;
 const stage=$("stage"),space=$("space");
 const nodeOf=id=>db.notes.find(n=>n.id===id);
 const elOf=id=>document.querySelector(`.node[data-id="${id}"]`);
-const colorOf=n=>n.topic?wire(n.topic):n.pid?wire(db.posts.find(p=>p.id===n.pid)?.topic):n.kind==="links"?"#f2c230":n.kind==="board"?"#7a6cf0":"#9a9a9a";
+const colorOf=n=>n.topic?wire(n.topic):n.pid?wire(postOf(n.pid)?.topic):n.who?"#4aa8f5":n.kind==="links"?"#f2c230":n.kind==="board"?"#7a6cf0":"#9a9a9a";
 const host=u=>u.replace(/^https?:\/\/(www\.)?/i,"");
 
 function nodeHTML(n){
  let ic,title,inner;
- if(n.pid){
-  const p=db.posts.find(x=>x.id===n.pid);if(!p)return"";
-  ic="post";title=p.name;
-  inner=`<div class="in clamp">${esc(p.text)||'<span class="mute">No text</span>'}</div>
-  <div class="tags">${p.topic?`<span><b class="dot"></b>${esc(p.topic)}</span>`:""}${p.area?`<span>${esc(p.area)}</span>`:""}</div>
-  <div class="stats"><span title="Likes">${icon("like")}${short(num(p.like))}</span><span title="Comments">${icon("comment")}${short(num(p.com))}</span><span title="Shares">${icon("share")}${short(num(p.share))}</span></div>`;
- }else if(n.topic){
+ const shell=(cls,body)=>`<article class="node ${cls}${n.id===sel?" sel":""}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px;width:${wOf(n)}px;--c:${colorOf(n)};--port:${portOf(n)}px">${body}<i class="p in-p"></i><i class="p out-p" title="Drag to connect"></i></article>`;
+ if(n.pid){const p=postOf(n.pid);return p?shell("n-post",social(p)):""}
+ if(n.who){
+  const w=profOf(n.who);if(!w)return"";const l=index().of.get(w.id)||[];
+  return shell("n-who",`<div class="nw">${avatar(w,"big")}<div><b>${esc(w.name)}</b><small>${byline(w)}</small></div><button class="pm" data-act="nodeMenu" aria-label="Options for ${esc(w.name)}" aria-haspopup="menu">${icon("more")}</button></div>
+  ${w.accounts.map(a=>`<div class="line">${logo(a.platform)}<span>${esc(a.handle?"@"+a.handle:PLAT[a.platform].n)}</span><small>${a.followers?short(a.followers):""}</small></div>`).join("")}
+  <div class="btns"><button class="soft" data-act="postFor" data-id="${w.id}">Add post</button><button class="solid" data-act="openProfile" data-id="${w.id}">${plural(l.length,"post")}</button></div>`);
+ }
+ if(n.topic){
   const l=db.posts.filter(p=>p.topic===n.topic).sort((a,b)=>score(b)-score(a));
   ic="topic";title="Topic";
   inner=`<div class="tint"><b>${esc(n.topic)}</b><span>${short(l.reduce((a,p)=>a+score(p),0))}</span></div>
-  ${l.slice(0,4).map((p,i)=>`<div class="line"><small>${i+1}.</small><span>${esc(p.name)}</span><small>${short(score(p))}</small></div>`).join("")||'<div class="in mute">No posts on this topic yet.</div>'}
+  ${l.slice(0,4).map((p,i)=>`<div class="line">${logo(p.platform)}<span>${esc(nameOf(p))}</span><small>${short(score(p))}</small></div>`).join("")||'<div class="in mute">No posts on this topic yet.</div>'}
   <div class="btns"><button class="soft" data-act="postIn">Add post</button><button class="solid" data-act="viewTopic">View posts</button></div>`;
  }else if(n.kind==="links"){
   ic="links";title="Link reference";
   inner=n.items.map((u,i)=>`<div class="line link">${icon("links")}<a href="${esc(u)}" target="_blank" rel="noopener" title="${esc(u)}">${esc(host(u))}</a><button data-act="dropItem" data-i="${i}" aria-label="Remove link">${icon("close")}</button></div>`).join("")+`<input class="add" placeholder="Paste a link, press Enter" aria-label="Add a link">`;
  }else if(n.kind==="board"){
   ic="board";title="Moodboard";
-  inner=`${n.items.length?`<div class="pics">${n.items.map((s,i)=>`<figure><img src="${s}" alt="Image ${i+1}" draggable="false"><button data-act="dropItem" data-i="${i}" aria-label="Remove image">${icon("close")}</button></figure>`).join("")}</div>`:""}
+  inner=`${n.items.length?`<div class="pics">${n.items.map((s,i)=>`<figure>${img(s,`Image ${i+1}`)}<button data-act="dropItem" data-i="${i}" aria-label="Remove image">${icon("close")}</button></figure>`).join("")}</div>`:""}
   <div class="btns"><button class="line-btn" data-act="addImage">${icon("plus")}Add image</button></div>`;
  }else{
   ic="note";title="Note";inner=`<textarea class="in" rows="3" placeholder="Write a note" aria-label="Note">${esc(n.text)}</textarea>`;
  }
- return `<article class="node${n.id===sel?" sel":""}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px;--c:${colorOf(n)}">
- <header>${icon(ic)}<span>${esc(title)}</span><button data-act="nodeMenu" aria-label="Options for ${esc(title)}" aria-haspopup="menu">${icon("more")}</button></header>${inner}<i class="p in-p"></i><i class="p out-p" title="Drag to connect"></i></article>`;
+ return shell("",`<header>${icon(ic)}<span>${esc(title)}</span><button data-act="nodeMenu" aria-label="Options for ${esc(title)}" aria-haspopup="menu">${icon("more")}</button></header>${inner}`);
 }
 const grow=t=>{t.style.height="auto";t.style.height=t.scrollHeight+"px"};
 const curve=(x1,y1,x2,y2)=>{const m=Math.max(46,Math.abs(x2-x1)/2);return`M${x1} ${y1}C${x1+m} ${y1} ${x2-m} ${y2} ${x2} ${y2}`};
 function drawLines(temp=""){
  $("lines").innerHTML=db.links.map((l,i)=>{let a=nodeOf(l[0]),b=nodeOf(l[1]);if(!a||!b)return"";const c=colorOf(a);if(a.x>b.x)[a,b]=[b,a];
-  const d=curve(a.x+W,a.y+PORT,b.x,b.y+PORT);return`<path class="wire" stroke="${c}" d="${d}"/><path class="hit" data-link="${i}" d="${d}"/>`}).join("")+temp;
+  const d=curve(a.x+wOf(a),a.y+portOf(a),b.x,b.y+portOf(b));return`<path class="wire" stroke="${c}" d="${d}"/><path class="hit" data-link="${i}" d="${d}"/>`}).join("")+temp;
  const on=new Set(db.links.flat());document.querySelectorAll(".node").forEach(e=>e.classList.toggle("wired",on.has(+e.dataset.id)));
 }
 function drawCanvas(){
  $("nodes").innerHTML=db.notes.map(nodeHTML).join("");
- document.querySelectorAll("textarea.in").forEach(grow);
+ document.querySelectorAll("textarea.in").forEach(grow);hydrate($("nodes"));
  drawLines();
  $("empty").hidden=db.notes.length>0;
- $("empty").innerHTML=db.posts.length?`<h1>Your canvas is clear.</h1><p>Your ${db.posts.length} saved posts are in the panel. Lay them out by topic to start connecting them.</p><div><button class="solid" data-act="arrange">Arrange by topic</button></div>`
-  :`<h1>See what people are talking about.</h1><p>Save a post you noticed, tag its topic and district, then connect the dots. You can also paste a link anywhere here.</p><div><button class="solid" data-act="newPost">Add your first post</button><button class="soft" data-act="sample">Open a sample board</button></div>`;
+ $("empty").innerHTML=db.posts.length?`<h1>Bring posts here to compare them.</h1><p>Your library has ${plural(db.posts.length,"post")}. Search it, then put the ones that matter on the canvas.</p><div><button class="solid" data-act="goLibrary">Open library</button><button class="soft" data-act="newPost">New post</button></div>`
+  :`<h1>See what people are talking about.</h1><p>Save a post, connect it to a topic, and compare. You can also paste a link anywhere here.</p><div><button class="solid" data-act="newPost">Save your first post</button><button class="soft" data-act="sample">Open a sample library</button></div>`;
 }
 function drawView(){
  space.style.transform=`translate(${view.x}px,${view.y}px) scale(${view.z})`;
@@ -65,22 +67,22 @@ function clear(){
  const s=stage.getBoundingClientRect(),m=innerWidth<760,p=!m&&!document.body.classList.contains("no-side")?$("side").offsetWidth+24:20;
  return{l:m?16:90,t:78,r:s.width-p,b:s.height-(m?84:40)};
 }
-function fit(){
- if(!db.notes.length)return;
- const b=db.notes.map(n=>[n.x,n.y,n.x+W,n.y+(elOf(n.id)?.offsetHeight||160)]),c=clear();
+function fit(list){
+ const l=Array.isArray(list)&&list.length?list:db.notes;if(!l.length)return;
+ const b=l.map(n=>[n.x,n.y,n.x+wOf(n),n.y+(elOf(n.id)?.offsetHeight||160)]),c=clear();
  const x=Math.min(...b.map(v=>v[0])),y=Math.min(...b.map(v=>v[1])),w=Math.max(...b.map(v=>v[2]))-x,h=Math.max(...b.map(v=>v[3]))-y;
  view.z=Math.max(.25,Math.min(1,(c.r-c.l)/w,(c.b-c.t)/h));
  view.x=c.l+(c.r-c.l-w*view.z)/2-x*view.z;view.y=c.t+(c.b-c.t-h*view.z)/2-y*view.z;glide();drawView();
 }
 function focusNode(id){
  const n=nodeOf(id),c=clear();if(!n)return;view.z=Math.max(view.z,.9);
- view.x=(c.l+c.r)/2-(n.x+W/2)*view.z;view.y=(c.t+c.b)/2-(n.y+90)*view.z;glide();drawView();pick(id);
+ view.x=(c.l+c.r)/2-(n.x+wOf(n)/2)*view.z;view.y=(c.t+c.b)/2-(n.y+(elOf(id)?.offsetHeight||180)/2)*view.z;glide();drawView();pick(id);
 }
 function pick(id){sel=id;document.querySelectorAll(".node").forEach(e=>e.classList.toggle("sel",+e.dataset.id===id))}
 // Free place closest to the middle of what is on screen.
 function spot(){
- const c=clear();let x=Math.round(((c.l+c.r)/2-view.x)/view.z-W/2),y=Math.round(((c.t+c.b)/2-view.y)/view.z-100);
- const boxes=db.notes.map(n=>[n.x,n.y,elOf(n.id)?.offsetHeight||190]),free=(a,b)=>!boxes.some(([l,t,h])=>a<l+W+20&&a+W+20>l&&b<t+h+20&&b+210>t);
+ const c=clear();let x=Math.round(((c.l+c.r)/2-view.x)/view.z-150),y=Math.round(((c.t+c.b)/2-view.y)/view.z-160);
+ const boxes=db.notes.map(n=>[n.x,n.y,elOf(n.id)?.offsetHeight||300,wOf(n)]),free=(a,b)=>!boxes.some(([l,t,h,w])=>a<l+w+24&&a+328>l&&b<t+h+24&&b+400>t);
  const tries=[];for(let i=-12;i<=12;i++)for(let j=-12;j<=12;j++)tries.push([x+i*90,y+j*70]);
  tries.sort((a,b)=>Math.hypot(a[0]-x,a[1]-y)-Math.hypot(b[0]-x,b[1]-y));
  const t=tries.find(t=>free(...t));return t?{x:t[0],y:t[1]}:{x:x+28,y:y+28};
@@ -93,9 +95,9 @@ function place(o){
  return n;
 }
 function addMenu(cx,cy,from){
- const r=stage.getBoundingClientRect(),p={x:Math.round((cx-r.left-view.x)/view.z)-(from?0:W/2),y:Math.round((cy-r.top-view.y)/view.z)-PORT,from},t=from&&nodeOf(from).topic;
- const go=k=>()=>{at=p;if(k==="post")postForm(0,t?{topic:t}:{});else useTool(k);if(!dlg.open)at=null};
- showMenu(cx,cy,[["New post",go("post")],["Note",go("note")],["Topic",go("topic")],["Links",go("links")],["Moodboard",go("board")]]);
+ const r=stage.getBoundingClientRect(),p={x:Math.round((cx-r.left-view.x)/view.z)-(from?0:118),y:Math.round((cy-r.top-view.y)/view.z)-26,from},src=from&&nodeOf(from);
+ const go=k=>()=>{at=p;if(k==="post")postForm(0,src?.topic?{topic:src.topic}:src?.who?{who:profOf(src.who).name}:{});else useTool(k);if(!dlg.open)at=null};
+ showMenu(cx,cy,[["New post",go("post")],["Note",go("note")],["Profile",go("profile")],["Topic",go("topic")],["Links",go("links")],["Moodboard",go("board")]]);
 }
 // Pan only when a card is partly out of sight.
 function reveal(id){
@@ -106,28 +108,39 @@ const linked=(a,b)=>db.links.some(l=>l.includes(a)&&l.includes(b));
 function connect(a,b){if(a===b)return;if(linked(a,b))return toast("Those two are already connected");change(()=>db.links.push([a,b]))}
 function removeNode(id){change(()=>{db.notes=db.notes.filter(n=>n.id!==id);db.links=db.links.filter(l=>!l.includes(id));if(sel===id)sel=null});toast("Removed from canvas",["Undo",undo])}
 
-// Each topic sits left of its posts. Groups fill the shortest column; other cards go on the far right.
-function layout(){
- const H=n=>elOf(n.id)?.offsetHeight||170,done=new Set(),GAP=28,SIDE=330;
- const groups=[...topics(),""].map(t=>({root:db.notes.find(n=>n.topic===t&&t),list:db.notes.filter(n=>n.pid&&(db.posts.find(p=>p.id===n.pid)?.topic||"")===t)})).filter(g=>g.root||g.list.length);
+// A post joins its topic card and its profile card when they are on the canvas.
+function joinRoots(n){
+ const p=postOf(n.pid);db.notes.filter(r=>r.topic&&r.topic===p.topic||r.who===p.profile).forEach(r=>{if(!linked(r.id,n.id))db.links.push([r.id,n.id])});
+}
+// Each root (topic or profile) sits left of its posts. Groups fill the shortest column; other cards go on the far right.
+function layout(by="topic",notes=db.notes,ox=0,oy=0){
+ const H=n=>elOf(n.id)?.offsetHeight||300,done=new Set(),GAP=32,CW=360,key=n=>{const p=postOf(n.pid);return by==="who"?p.profile:p.topic},roots=notes.filter(n=>n[by]),posts=notes.filter(n=>n.pid);
+ const groups=uniq([...roots.map(r=>r[by]),...posts.map(key)]).concat("").map(k=>({root:k&&roots.find(r=>r[by]===k),list:posts.filter(n=>(key(n)||"")===k)})).filter(g=>g.root||g.list.length);
  const cols=Array.from({length:Math.ceil(Math.sqrt(groups.length))},()=>({y:0,w:0,items:[]}));
  groups.forEach(g=>{
-  const k=Math.ceil(g.list.length/6),ys=Array.from({length:k},(_,i)=>i%2*90),col=cols.reduce((a,b)=>b.y<a.y?b:a),put=(n,x,y)=>{col.items.push([n,x,col.y+y]);done.add(n.id)};
-  g.list.forEach((n,i)=>{const q=i%k;put(n,(g.root?SIDE:0)+q*(W+50),ys[q]);ys[q]+=H(n)+GAP});
+  const side=g.root?wOf(g.root)+90:0,k=g.list.length>2?Math.min(4,Math.ceil(g.list.length/2)):1,ys=Array.from({length:k},(_,i)=>i%2*70),col=cols.reduce((a,b)=>b.y<a.y?b:a),put=(n,x,y)=>{col.items.push([n,x,col.y+y]);done.add(n.id)};
+  g.list.forEach(n=>{const q=ys.indexOf(Math.min(...ys));put(n,side+q*CW,ys[q]);ys[q]+=H(n)+GAP});
   let h=Math.max(0,...ys);if(g.root){const r=H(g.root);put(g.root,0,Math.round(Math.max(0,(h-GAP-r)/2)));h=Math.max(h,r+GAP)}
-  col.w=Math.max(col.w,g.list.length?(g.root?SIDE:0)+k*(W+50)-50:W);col.y+=h+44;
+  col.w=Math.max(col.w,g.list.length?side+k*CW-56:wOf(g.root));col.y+=h+50;
  });
- let x=0;cols.forEach(col=>{col.items.forEach(([n,dx,y])=>{n.x=x+dx;n.y=y});x+=col.w+100});
- let y=0;db.notes.filter(n=>!done.has(n.id)).forEach(n=>{n.x=x;n.y=y;y+=H(n)+GAP});
+ let x=ox;cols.forEach(col=>{col.items.forEach(([n,dx,y])=>{n.x=x+dx;n.y=oy+y});x+=col.w+110});
+ let y=oy;notes.filter(n=>!done.has(n.id)).forEach(n=>{n.x=x;n.y=y;y+=H(n)+GAP});
 }
-function arrange(){
- if(!db.posts.length&&!db.notes.length)return toast("Add a post first, then arrange");
+function addRoots(by,posts){
+ uniq(posts.map(n=>{const p=postOf(n.pid);return by==="who"?p.profile:p.topic})).forEach(k=>{if(!db.notes.some(n=>n[by]===k))db.notes.push({id:uid(),[by]:k,x:0,y:0})});posts.forEach(joinRoots);
+}
+function arrange(by="topic"){
+ if(!db.notes.length)return toast("Put something on the canvas first");
+ remember();addRoots(by,db.notes.filter(n=>n.pid));idx=null;render();layout(by);save();render();fit();toast(by==="who"?"Arranged by profile":"Arranged by topic",["Undo",undo]);
+}
+// Adds library items as a tidy group beside what is already there.
+function putOnCanvas(ids,by,extra=[]){
+ const have=new Set(db.notes.map(n=>n.pid||n.who)),old=db.notes.length?Math.max(...db.notes.map(n=>n.x+wOf(n)))+140:0,top=db.notes.length?Math.min(...db.notes.map(n=>n.y)):0,before=new Set(db.notes.map(n=>n.id));
  remember();
- topics().forEach(t=>{if(!db.notes.some(n=>n.topic===t))db.notes.push({id:uid(),topic:t,x:0,y:0})});
- db.posts.forEach(p=>{
-  let n=db.notes.find(n=>n.pid===p.id);if(!n)db.notes.push(n={id:uid(),pid:p.id,x:0,y:0});
-  const r=p.topic&&db.notes.find(n=>n.topic===p.topic);if(r&&!linked(r.id,n.id))db.links.push([r.id,n.id])});
- render();layout();save();render();fit();toast("Arranged by topic",["Undo",undo]);
+ const fresh=ids.filter(i=>!have.has(i)).map(pid=>({id:uid(),pid,x:0,y:0}));db.notes.push(...fresh);extra.filter(i=>!have.has(i)).forEach(who=>db.notes.push({id:uid(),who,x:0,y:0}));
+ addRoots(by,fresh);const mine=db.notes.filter(n=>!before.has(n.id));
+ if(!mine.length){past.pop();go("canvas");const l=db.notes.filter(n=>ids.includes(n.pid)||extra.includes(n.who));fit(l);return toast("Already on the canvas")}
+ idx=null;go("canvas");render();layout(by,mine,old,top);save();render();fit(mine);toast(`${plural(mine.length,"card")} added`,["Undo",undo]);
 }
 
 // Pointer input. One pointer pans or drags, two pinch.
@@ -155,7 +168,7 @@ addEventListener("pointermove",e=>{
  if(!drag.moved&&Math.hypot(dx,dy)<4)return;drag.moved=true;
  if(drag.type==="pan"){view.x=drag.x+dx;view.y=drag.y+dy;drawView()}
  else if(drag.type==="node"){const n=drag.n;n.x=Math.round(drag.x+dx/view.z);n.y=Math.round(drag.y+dy/view.z);drag.el.style.left=n.x+"px";drag.el.style.top=n.y+"px";drag.el.classList.add("lift");drawLines()}
- else{const r=stage.getBoundingClientRect(),n=nodeOf(drag.id);drawLines(`<path class="wire temp" stroke="${colorOf(n)}" d="${curve(n.x+W,n.y+PORT,(e.clientX-r.left-view.x)/view.z,(e.clientY-r.top-view.y)/view.z)}"/>`)}
+ else{const r=stage.getBoundingClientRect(),n=nodeOf(drag.id);drawLines(`<path class="wire temp" stroke="${colorOf(n)}" d="${curve(n.x+wOf(n),n.y+portOf(n),(e.clientX-r.left-view.x)/view.z,(e.clientY-r.top-view.y)/view.z)}"/>`)}
 });
 function lift(e){
  if(!pts.delete(e.pointerId))return;stage.classList.remove("grab");
@@ -173,7 +186,8 @@ stage.addEventListener("wheel",e=>{
  if(e.ctrlKey||e.metaKey)zoomTo(view.z*Math.exp(-Math.max(-60,Math.min(60,e.deltaY))*.006),e.clientX,e.clientY);
  else{const k=e.deltaMode?18:1;view.x-=(e.shiftKey?e.deltaY:e.deltaX)*k;view.y-=(e.shiftKey?0:e.deltaY)*k;drawView()}
 },{passive:false});
-stage.addEventListener("dblclick",e=>{const el=e.target.closest(".node"),n=el&&nodeOf(+el.dataset.id);if(n?.pid&&!e.target.closest("button,a"))postForm(n.pid);
+stage.addEventListener("dblclick",e=>{const el=e.target.closest(".node"),n=el&&nodeOf(+el.dataset.id);if(n?.pid&&!e.target.closest("button,a"))openPost(n.pid);
+ else if(n?.who&&!e.target.closest("button,a"))openProfile(n.who);
  else if(!el&&!e.target.closest("#empty,.hit"))addMenu(e.clientX,e.clientY)});
 
 // Notes save as you type and count as one undo step.
@@ -189,11 +203,6 @@ $("nodes").addEventListener("keydown",e=>{
  const id=+e.target.closest(".node").dataset.id;change(()=>nodeOf(id).items.push(u));elOf(id).querySelector("input").focus();
 });
 
-// Images are shrunk before saving so the board fits in browser storage.
 async function addImages(files,id){
- const out=[];
- for(const f of files)try{const b=await createImageBitmap(f),k=Math.min(1,480/Math.max(b.width,b.height)),c=document.createElement("canvas");
-  c.width=Math.max(1,b.width*k);c.height=Math.max(1,b.height*k);const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(b,0,0,c.width,c.height);out.push(c.toDataURL("image/jpeg",.78))}
- catch(e){toast(`Could not read ${f.name||"that image"}`)}
- if(out.length)change(()=>{const n=nodeOf(id);n?.kind==="board"?n.items.push(...out):place({kind:"board",items:out})});
+ const out=await shrinkAll(files,700);if(out.length)change(()=>{const n=nodeOf(id);n?.kind==="board"?n.items.push(...out):place({kind:"board",items:out})});
 }
