@@ -65,7 +65,7 @@ function profilePage(w){
 function drawLibrary(){
  const el=$("library"),top=el.scrollTop,w=lib.who&&profOf(lib.who),key=w?"w"+w.id+lib.plat:"list";if(!w)lib.who=0;
  if(w)profilePage(w);
- else if(!db.profiles.length)el.innerHTML=`<div class="zero first"><h1>Collect who is saying what, and where.</h1><p>Create a profile for a company or person, add their social accounts, then save the posts worth studying.</p><div><button class="solid" data-act="newProfile">Create a profile</button><button class="soft" data-act="sample">Open a sample library</button></div></div>`;
+ else if(!db.profiles.length)el.innerHTML=`<div class="zero first"><h1>Collect who is saying what, and where.</h1><p>Paste a post link anywhere on this page. The profile, platform and topic are filled in for you where possible.</p><div><button class="solid" data-act="newPost">Save a post</button><button class="soft" data-act="newProfile">Create a profile</button><button class="soft" data-act="sample">Open a sample library</button></div></div>`;
  else{
   if(!$("lq"))el.innerHTML=`<div class="lib"><label class="big">${icon("search")}<input id="lq" type="search" placeholder="Search people, companies, posts, comments" aria-label="Search the library" autocomplete="off"><kbd class="hide-s">/</kbd></label><aside id="rail" aria-label="Filters"></aside><section id="libMain"><div id="libHead"></div><div id="libBody" aria-live="polite"></div></section></div>`;
   if($("lq").value!==lib.q)$("lq").value=lib.q;results();

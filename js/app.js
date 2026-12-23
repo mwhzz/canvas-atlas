@@ -45,7 +45,7 @@ const tipFor=e=>{const el=e.target.closest?.("[data-tip]"),t=$("tip");t.hidden=!
 addEventListener("pointerover",tipFor);addEventListener("focusin",tipFor);
 
 function loadSample(){change(()=>db=sampleBoard());layout();save();render();fit()}
-function newMenu(e){under(e,[["Post",()=>postForm()],["Company or person",()=>profileForm()]])}
+function newMenu(e){under(e,[["Post",()=>postForm()],["Company or person",()=>profileForm()],0,["Save faster",helpers]])}
 const isDark=()=>document.documentElement.dataset.theme==="dark";
 function paintTheme(t){
  document.documentElement.dataset.theme=t;
@@ -111,14 +111,12 @@ $("restoreFile").onchange=async e=>{
   sure("Restore this backup?",`It has ${plural(d.posts.length,"post")} and replaces what is on your board now.`,"Restore",()=>{change(()=>{db=d;sel=null;lib.who=0});fit();toast("Backup restored",["Undo",undo])})}
  catch(x){toast("This file is not a Canvas Atlas backup")}
 };
-addEventListener("paste",e=>{const f=[...e.clipboardData.files].filter(f=>f.type.startsWith("image/"));if(dlg.open){if(f.length&&dlg.onfiles){e.preventDefault();dlg.onfiles(f)}return}if(f.length){e.preventDefault();page==="canvas"?addImages(f,sel):shrinkAll(f).then(media=>postForm(0,{media}));return}
+addEventListener("paste",e=>{const f=[...e.clipboardData.files].filter(f=>f.type.startsWith("image/"));if(dlg.open){if(f.length&&dlg.onfiles){e.preventDefault();dlg.onfiles(f)}return}if(f.length){e.preventDefault();page==="canvas"?addImages(f,sel):shrinkAll(f).then(media=>media.length&&postForm(0,{media}));return}
  if(e.target.closest?.("input,textarea,select"))return;
  const t=e.clipboardData.getData("text/plain").trim();if(!t)return;e.preventDefault();hideMenu();
- const l=/^https?:\/\/\S+$/i.test(t)?parseLink(t):null,who=page==="library"&&lib.who?{who:profOf(lib.who).name}:{};
- if(l?.isProfile){const w=byHandle(l);w?openProfile(w.id):profileForm(0,{name:l.handle,accounts:[{platform:l.platform,handle:l.handle,url:l.profileUrl,followers:0}]})}
- else postForm(0,l?{link:t,...who}:{text:t,...who})});
+ ingest(t)});
 stage.addEventListener("dragover",e=>e.preventDefault());
-stage.addEventListener("drop",e=>{e.preventDefault();const f=[...e.dataTransfer.files].filter(f=>f.type.startsWith("image/"));if(f.length)addImages(f,+e.target.closest(".node")?.dataset.id)});
+stage.addEventListener("drop",e=>{const f=[...e.dataTransfer.files].filter(f=>f.type.startsWith("image/"));if(f.length)e.preventDefault(),addImages(f,+e.target.closest(".node")?.dataset.id)});
 
 let heldTool=null;
 addEventListener("keydown",e=>{
@@ -146,5 +144,5 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",e=>{let s;tr
 try{const v=JSON.parse(localStorage.getItem(PREF));if(v&&[v.x,v.y,v.z].every(Number.isFinite)){view=v;hadView=true}}catch(e){}
 if(innerWidth<760)document.body.classList.add("no-side");
 try{page=localStorage.getItem("canvasAtlasPage")==="canvas"?"canvas":"library"}catch(e){}
-const ready=load().then(()=>{go(page);render();drawView();if(!hadView)fit();document.body.classList.add("ready")});
+const ready=load().then(()=>{go(page);render();drawView();if(!hadView)fit();document.body.classList.add("ready");arrivals()});
 document.fonts?.ready.then(()=>document.querySelectorAll("textarea.in").forEach(grow));

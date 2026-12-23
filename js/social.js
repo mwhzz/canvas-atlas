@@ -90,7 +90,7 @@ const DRAW={
   ${p.title?`<h3>${esc(p.title)}</h3>`:""}${p.text?`<p class="s-text">${rich(p.text)}</p>`:""}
   <div class="s-act"><span>${si("heart")}${n0(p.like)||0}</span><span>${si("talk")}${n0(p.com)||0}</span><span>${si("arrow")}${n0(p.share)||0}</span></div>`
 };
-function social(p,full){
- const w=profOf(p.profile)||{name:"Unknown",accounts:[]},c=!full&&[...p.comments].sort((a,b)=>b.like-a.like)[0];
+function social(p,full,w=profOf(p.profile)||{name:"Unknown",accounts:[]}){
+ const c=!full&&[...p.comments].sort((a,b)=>b.like-a.like)[0];
  return`<div class="soc soc-${p.platform}${full?" full":""}">${DRAW[p.platform](p,w,acct(p,w))}${c?`<div class="s-cmt">${avatar(c)}<div><b>${esc(c.name)}</b><span>${rich(c.text)}</span></div></div>`:""}</div>`;
 }
