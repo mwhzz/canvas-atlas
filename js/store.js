@@ -41,6 +41,7 @@ const DATA_IMG=/^data:image\/(jpeg|png|webp|gif);base64,[\w+/=]+$/;
 function dataBlob(s){const[h,b]=s.split(","),t=atob(b),a=new Uint8Array(t.length);for(let i=0;i<t.length;i++)a[i]=t.charCodeAt(i);return new Blob([a],{type:h.slice(5,h.indexOf(";"))})}
 function putMedia(blob,w=1,h=1,id=uid()){if(!urls.has(id))urls.set(id,URL.createObjectURL(blob));idb("media","readwrite",o=>o.put(blob,id)).catch(failed);return{id,w,h}}
 async function mediaUrl(id){
+ if(id>=FROM_SERVER)return"api/files/"+id;
  if(!urls.has(id)){const b=await idb("media","readonly",o=>o.get(id)).catch(()=>null);if(!b)return"";if(!urls.has(id))urls.set(id,URL.createObjectURL(b))}
  return urls.get(id);
 }

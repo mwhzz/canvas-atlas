@@ -18,7 +18,7 @@ function drawBars(){
  $("pages").innerHTML=[["library","Library","posts"],["canvas","Canvas","connect"],["research","Research","book"]].map(([k,n,i])=>`<button class="${k===page?"on":""}" data-act="page" data-v="${k}" aria-pressed="${k===page}" title="${n}">${icon(i)}<span>${n}</span></button>`).join("");
  $("boardBtn").innerHTML=`<span>${esc(db.name)}</span>${icon("down")}`;
  $("panelBtn").innerHTML=icon("side");
- if(page==="research"){const w=db.research.works,v=w.filter(x=>x.status==="verified").length;$("total").innerHTML=`<b class="orb"></b>${plural(w.length,"work")}, ${v} verified`}
+ if(page==="research"){const w=R().works,v=w.filter(x=>x.status==="verified").length;$("total").innerHTML=`<b class="orb"></b>${plural(w.length,"work")}, ${v} verified`}
  else $("total").innerHTML=`<b class="orb"></b>${short(db.posts.reduce((a,p)=>a+score(p),0))} engagement`;
  $("tools").innerHTML=TOOLS.map(t=>t?`<button class="${t[0]===tool?"on":""}" data-act="tool" data-v="${t[0]}" aria-label="${t[1]}" data-hint="${t[1]}" data-key="${t[2]}">${icon(t[0])}</button>`:"<hr>").join("");
  $("zoom").innerHTML=`<button class="ghost" data-act="zoomMenu" aria-haspopup="menu" aria-label="Zoom"><span id="pc">${Math.round(view.z*100)}%</span>${icon("down")}</button><hr><button class="ghost sq" data-act="undo" aria-label="Undo" title="Undo (Ctrl+Z)"${past.length?"":" disabled"}>${icon("undo")}</button><button class="ghost sq" data-act="redo" aria-label="Redo" title="Redo (Ctrl+Y)"${future.length?"":" disabled"}>${icon("redo")}</button>`;
@@ -46,7 +46,7 @@ const tipFor=e=>{const el=e.target.closest?.("[data-tip]"),t=$("tip");t.hidden=!
 addEventListener("pointerover",tipFor);addEventListener("focusin",tipFor);
 
 function loadSample(){change(()=>{const r=db.research;db=sampleBoard();db.research=r});layout();save();render();fit()}
-function newMenu(e){if(page==="research")return under(e,[...(R().draft&&rs.mode!=="edit"?[["Continue unfinished work",()=>{rs.mode="edit";drawResearch()}],0]:[]),...(rs.topic?[["Work in "+topicOf(rs.topic).name,()=>startWork(rs.topic)],["Topic inside "+topicOf(rs.topic).name,()=>topicForm(rs.topic)]]:[]),["Department",()=>topicForm(0)]]);under(e,[["Post",()=>postForm()],["Company or person",()=>profileForm()],0,["Save faster",helpers]])}
+function newMenu(e){if(page==="research"&&!signed())return ACT.nGate({dataset:{v:"login"}});if(page==="research")return under(e,[...(R().draft&&rs.mode!=="edit"?[["Continue unfinished work",()=>{rs.mode="edit";drawResearch()}],0]:[]),...(rs.topic?[["Work in "+topicOf(rs.topic).name,()=>startWork(rs.topic)],...(staff()?[["Topic inside "+topicOf(rs.topic).name,()=>topicForm(rs.topic)]]:[])]:[]),...(staff()?[["Department",()=>topicForm(0)]]:rs.topic?[]:[["Open a topic to add work",()=>{}]])]);under(e,[["Post",()=>postForm()],["Company or person",()=>profileForm()],0,["Save faster",helpers]])}
 const isDark=()=>document.documentElement.dataset.theme==="dark";
 function paintTheme(t){
  document.documentElement.dataset.theme=t;
@@ -88,7 +88,7 @@ const ACT={
  boardMenu:e=>under(e,[["Rename board",()=>ask({title:"Rename board",label:"Board name",ok:"Rename",value:db.name},v=>change(()=>db.name=v))],
   ["Download backup",backup],["Restore from backup",()=>$("restoreFile").click()],0,
   [isDark()?"Light mode":"Dark mode",toggleTheme],0,
-  ["Clear everything",()=>sure("Clear everything?","All profiles, posts, cards and research will be removed. You can undo this until you close the page.","Clear everything",()=>{change(()=>{db=EMPTY();sel=null});toast("Everything cleared",["Undo",undo])}),"bad"]]),
+  ["Clear everything",()=>sure("Clear everything?",`All profiles, posts, cards${net?"":" and research"} on this device will be removed. You can undo this until you close the page.`,"Clear everything",()=>{change(()=>{db=EMPTY();sel=null});toast("Everything cleared",["Undo",undo])}),"bad"]]),
  nodeMenu(e,id){const n=nodeOf(id),p=n.pid&&postOf(n.pid);pick(id);
   under(e,[...(p?[["Open with comments",()=>openPost(p.id)],["Edit post",()=>postForm(p.id)],["See profile",()=>openProfile(p.profile)]]:[]),...(n.who?[["See profile",()=>openProfile(n.who)],["Edit profile",()=>profileForm(n.who)],["Bring in all posts",()=>putOnCanvas(index().of.get(n.who).slice(0,40).map(p=>p.id),"who",[n.who])]]:[]),...(p&&safeUrl(p.link)?[["Open link",()=>open(p.link,"_blank","noopener")]]:[]),
   ["Connect to another card",()=>{tool="connect";from=id;drawBars();toast("Now choose the card to connect to")}],0,["Remove from canvas",()=>removeNode(id),"bad"]])},
@@ -126,6 +126,7 @@ addEventListener("keydown",e=>{
  if(dlg.open||e.target.matches("input,textarea,select"))return;
  if(e.key==="/"){e.preventDefault();focusSearch();return}
  if((e.key==="Enter"||e.key===" ")&&e.target.matches("g[data-act],article[data-act]")){e.preventDefault();ACT[e.target.dataset.act](e.target);return}
+ if((e.ctrlKey||e.metaKey)&&net&&page==="research")return;
  if(e.ctrlKey||e.metaKey){
   if(e.code==="KeyZ"){e.preventDefault();e.shiftKey?redo():undo()}else if(e.code==="KeyY"){e.preventDefault();redo()}
   else if(["Equal","NumpadAdd"].includes(e.code)){e.preventDefault();zoomTo(view.z*1.200)}else if(["Minus","NumpadSubtract"].includes(e.code)){e.preventDefault();zoomTo(view.z/1.200)}
@@ -146,5 +147,5 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",e=>{let s;tr
 try{const v=JSON.parse(localStorage.getItem(PREF));if(v&&[v.x,v.y,v.z].every(Number.isFinite)){view=v;hadView=true}}catch(e){}
 if(innerWidth<760)document.body.classList.add("no-side");
 try{const v=localStorage.getItem("canvasAtlasPage");page=["canvas","research"].includes(v)?v:"library"}catch(e){}
-const ready=new Promise(r=>addEventListener("DOMContentLoaded",r)).then(load).then(()=>{go(page);render();drawView();if(!hadView)fit();document.body.classList.add("ready");arrivals()});
+const ready=new Promise(r=>addEventListener("DOMContentLoaded",r)).then(load).then(()=>netStart()).then(()=>{go(page);render();drawView();if(!hadView)fit();document.body.classList.add("ready");arrivals()});
 document.fonts?.ready.then(()=>document.querySelectorAll("textarea.in").forEach(grow));

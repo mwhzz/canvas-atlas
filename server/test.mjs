@@ -1,0 +1,64 @@
+// Run with: node --test server/test.mjs
+import{test,after}from"node:test";import assert from"node:assert/strict";import{spawn}from"node:child_process";import fs from"node:fs";import os from"node:os";import path from"node:path";import{fileURLToPath}from"node:url";
+const DATA=fs.mkdtempSync(path.join(os.tmpdir(),"atlas-test-")),PORT=20000+Math.floor(Math.random()*20000),U=`http://127.0.0.1:${PORT}`;let child;
+const start=()=>new Promise((ok,no)=>{child=spawn(process.execPath,[path.join(path.dirname(fileURLToPath(import.meta.url)),"server.mjs")],{env:{...process.env,DATA,PORT,HOST:"127.0.0.1",MAX_FILE_MB:"1",USER_SPACE_MB:"2",TRUST_PROXY:"0"}});child.stdout.on("data",d=>/running/.test(d)&&ok());child.stderr.on("data",d=>process.stderr.write(d));child.on("exit",no)});
+const halt=()=>new Promise(r=>{child.removeAllListeners("exit");child.on("exit",r);child.kill()});
+after(async()=>{await halt();fs.rmSync(DATA,{recursive:true,force:true})});
+class Person{
+ async req(m,p,b,h={}){const r=await fetch(U+p,{method:m,headers:{...(this.c?{cookie:this.c}:{}),...(b!==undefined&&m==="POST"?{"content-type":"application/json"}:{}),...h},body:b===undefined?undefined:m==="POST"?JSON.stringify(b):b});const s=r.headers.get("set-cookie");if(s)this.c=s.split(";")[0];this.set=s;const t=await r.text();let d;try{d=JSON.parse(t)}catch(e){d=t}return{s:r.status,d,h:r.headers}}
+ post(p,b,h){return this.req("POST","/api/"+p,b,h)}do(op,b={}){return this.post("do",{op,...b})}get(p,h){return this.req("GET",p,undefined,h)}
+ async work(id){return(await this.get("/api/research")).d.works.find(w=>w.id===id)}
+}
+const admin=new Person,teacher=new Person,t2=new Person,ana=new Person,bo=new Person,guest=new Person,block=t=>({kind:"text",h:"Aim",text:t});let root,sub,work,code;
+const W=(o={})=>({topic:sub,title:"Paper",by:"Ana",blocks:[block("one")],key:"k1",...o});
+await start();
+
+test("setup needs the code and works once",async()=>{
+ assert.equal((await guest.get("/api/me")).d.setup,true);assert.equal((await guest.post("setup",{code:"AAAA",name:"x",username:"xxx",password:"password1"})).s,403);
+ const c=fs.readFileSync(path.join(DATA,"setup-code.txt"),"utf8");assert.equal((await admin.post("setup",{code:c.toLowerCase(),name:"Head",username:"head",password:"password1"})).d.user.role,"admin");
+ assert.match(admin.set,/HttpOnly; SameSite=Lax/);assert.equal(fs.existsSync(path.join(DATA,"setup-code.txt")),false);assert.equal((await guest.post("setup",{code:c,name:"x",username:"xxx",password:"password1"})).s,409)});
+test("codes decide the role",async()=>{
+ const mk=async(kind,uses)=>(await admin.post("admin",{op:"code.new",kind,uses,batch:"Batch 25"})).d.code,join=(p,code,username,extra={})=>p.post("join",{code,username,name:username.toUpperCase(),password:"password1",...extra});
+ code=await mk("student",2);assert.equal((await join(ana,code,"ana",{role:"admin"})).d.user.role,"student");assert.equal((await join(bo,code,"ana")).s,409);assert.equal((await join(bo,code,"bob",{password:"short"})).s,400);assert.equal((await join(bo,code,"bob")).d.user.batch,"Batch 25");
+ assert.equal((await join(new Person,code,"cy")).s,403,"a full code stops working");
+ const t=await mk("teacher",50);assert.equal((await join(teacher,t,"tea")).d.user.role,"teacher");assert.equal((await join(new Person,t,"cy")).s,403,"a teacher code works once");await join(t2,await mk("teacher"),"tea2")});
+test("reading needs an account until the admin opens it",async()=>{
+ assert.equal((await guest.get("/api/research")).s,401);assert.equal((await ana.post("admin",{op:"open",open:true})).s,403);await admin.post("admin",{op:"open",open:true});assert.equal((await guest.get("/api/research")).s,200);assert.equal((await guest.do("gap.add",{id:1,text:"x"})).s,401);await admin.post("admin",{op:"open",open:false})});
+test("only teachers shape topics",async()=>{
+ assert.equal((await ana.do("topic.add",{name:"No"})).s,403);root=(await teacher.do("topic.add",{name:"Engineering",tpl:"engineering"})).d.id;sub=(await teacher.do("topic.add",{name:"Drone",parent:root})).d.id;
+ assert.equal((await teacher.do("topic.also",{id:root,also:[sub]})).s,400);assert.equal((await teacher.do("topic.drop",{id:root})).s,400)});
+test("publishing and verifying",async()=>{
+ work=(await ana.do("work.save",W({status:"verified",teacher:"Fake"}))).d.id;let w=await ana.work(work);assert.equal(w.status,"published");assert.equal(w.teacher,"");
+ assert.equal((await ana.do("work.save",W())).d.id,work,"sending twice makes one work");
+ assert.equal((await ana.do("work.verify",{id:work,rev:1})).s,403);assert.equal((await bo.do("work.save",W({id:work,rev:1}))).s,403);assert.equal((await bo.do("work.drop",{id:work})).s,403);
+ await teacher.do("work.ask",{id:work,text:"Add numbers"});assert.equal((await ana.work(work)).note,"Add numbers");assert.equal((await bo.work(work)).note,"","others do not see the note");
+ await teacher.do("work.verify",{id:work,rev:1});w=await bo.work(work);assert.equal(w.status,"verified");assert.equal(w.teacher,"TEA");
+ assert.equal((await ana.do("work.save",W({id:work,rev:1}))).d.lost,false);assert.equal((await ana.work(work)).status,"verified","an unchanged save keeps it");
+ assert.equal((await ana.do("work.save",W({id:work,rev:2,blocks:[block("two")]}))).d.lost,true);assert.equal((await ana.work(work)).status,"published");
+ assert.equal((await teacher.do("work.verify",{id:work,rev:2})).s,409,"a teacher cannot verify text they have not seen");assert.equal((await ana.do("work.save",W({id:work,rev:1}))).s,409)});
+test("teams and own work",async()=>{
+ assert.equal((await ana.do("work.team",{id:work,names:["nobody"]})).s,400);await ana.do("work.team",{id:work,names:["bob"]});assert.equal((await bo.work(work)).mine,true);assert.equal((await bo.do("work.save",W({id:work,rev:3,blocks:[block("three")]}))).s,200);assert.equal((await bo.do("work.team",{id:work,names:[]})).s,403);
+ const id=(await teacher.do("work.save",W())).d.id;assert.equal((await teacher.do("work.verify",{id,rev:1})).s,403);assert.equal((await t2.do("work.verify",{id,rev:1})).s,200)});
+test("files",async()=>{
+ const up=(p,b,type,name="a.pdf")=>p.req("PUT",`/api/files?name=${encodeURIComponent(name)}&type=${type}`,b);assert.equal((await up(guest,"x","text/html")).s,401);
+ const f=(await up(ana,"0123456789","application/pdf","প্রতিবেদন.pdf")).d;assert.equal(f.size,10);assert.equal((await guest.get("/api/files/"+f.id)).s,401);const r=await bo.get("/api/files/"+f.id,{range:"bytes=2-4"});assert.equal(r.s,206);assert.equal(String(r.d),"234");
+ const h=(await up(ana,"<script>1</script>","text/html","x.html")).d,g=await bo.get("/api/files/"+h.id);assert.equal(g.h.get("content-type"),"application/octet-stream");assert.match(g.h.get("content-disposition"),/^attachment/);
+ assert.equal((await up(ana,Buffer.alloc(1.1*1048576),"video/mp4")).s,413);await up(ana,Buffer.alloc(1e6),"video/mp4");assert.equal((await up(ana,Buffer.alloc(1e6),"video/mp4")).s,200);assert.equal((await up(ana,Buffer.alloc(1e6),"video/mp4")).s,413,"space per person");
+ await ana.do("work.save",W({id:work,rev:4,blocks:[{kind:"file",file:{id:f.id,name:"spoof",type:"text/html"},url:"javascript:alert(1)"},{kind:"file",file:{id:5}},{kind:"evil"}]}));const b=(await ana.work(work)).blocks;assert.equal(b.length,2);assert.equal(b[0].file.name,"প্রতিবেদন.pdf");assert.equal(b[0].url,"");assert.equal(b[1].file,null)});
+test("changes since last time",async()=>{
+ const a=(await bo.get("/api/research")).d,since=()=>bo.get(`/api/research?since=${a.ver}&epoch=${a.epoch}`);let d=(await since()).d;assert.equal(d.works.length,0);assert.equal(d.topics,undefined);await ana.do("work.drop",{id:work});d=(await since()).d;assert.deepEqual(d.gone,[work]);await ana.do("work.back",{id:work});d=(await since()).d;assert.equal(d.works[0].id,work)});
+test("deleting a topic keeps its work",async()=>{await teacher.do("topic.drop",{id:sub});assert.equal((await ana.work(work)).topic,root)});
+test("other sites and odd requests are refused",async()=>{
+ assert.equal((await ana.do("gap.add",{id:root,text:"x"})).s,200);assert.equal((await ana.post("do",{op:"gap.add",id:root,text:"x"},{origin:"https://evil.example"})).s,403);assert.equal((await ana.req("PUT","/api/do","{}")).s,405);assert.equal((await ana.do("constructor")).s,400);assert.equal((await ana.do("__proto__")).s,400);
+ for(const p of["/server/server.mjs","/server/data/atlas.db","/.git/config","/js/..%2fserver%2fserver.mjs","/js/../server/server.mjs","/README.md"])assert.equal((await guest.get(p)).s,404,p);
+ const i=await guest.get("/");assert.match(i.d,/atlas-server/);assert.match(i.h.get("content-security-policy"),/sha256-/)});
+test("accounts can be turned off, reset and changed",async()=>{
+ const l=(await admin.get("/api/admin")).d.users,id=n=>l.find(u=>u.username===n).id;assert.equal(JSON.stringify(l).includes("pass"),false);assert.equal((await ana.get("/api/admin")).s,403);assert.equal((await admin.post("admin",{op:"user.role",id:id("head"),role:"student"})).s,400);
+ await admin.post("admin",{op:"user.off",id:id("bob"),off:true});assert.equal((await bo.get("/api/research")).s,401);assert.equal((await new Person().post("login",{username:"bob",password:"password1"})).s,403);
+ const c=(await admin.post("admin",{op:"user.reset",id:id("ana")})).d.code;assert.equal((await new Person().post("join",{code:c,username:"zed",name:"z",password:"password1"})).s,403,"a reset code cannot make accounts");const n=new Person;assert.equal((await n.post("reset",{code:c,password:"password2"})).s,200);assert.equal((await ana.get("/api/research")).s,401);assert.equal((await n.post("reset",{code:c,password:"password3"})).s,403);
+ assert.equal((await n.post("password",{old:"wrong",password:"password4"})).s,403);assert.equal((await n.post("password",{old:"password2",password:"password4"})).s,200);await n.post("logout",{});assert.equal((await n.get("/api/research")).s,401);assert.equal((await ana.post("login",{username:"ANA",password:"password4"})).s,200)});
+test("guessing is slowed down",async()=>{for(let i=0;i<8;i++)assert.equal((await guest.post("login",{username:"tea",password:"nope"})).s,401);assert.equal((await guest.post("login",{username:"tea",password:"password1"})).s,429)});
+test("bringing in research",async()=>{
+ const r=await admin.do("import",{topics:[{id:2,name:"Child",parent:1,also:[3]},{id:1,name:"Top"},{id:3,name:"Side",parent:1}],works:[{topic:2,title:"T",by:"B",status:"verified",blocks:[block("x")]}]});assert.equal(r.s,200);const t=r.d.changes.topics,c=t.find(x=>x.name==="Child");assert.equal(c.parent,t.find(x=>x.name==="Top").id);assert.equal(c.also[0],t.find(x=>x.name==="Side").id);assert.equal(r.d.changes.works.find(w=>w.title==="T").status,"published");
+ const n=t.length;assert.equal((await admin.do("import",{topics:[{id:1,name:"a",parent:2},{id:2,name:"b",parent:1}],works:[]})).s,400);assert.equal((await admin.get("/api/research")).d.topics.length,n,"a failed import leaves nothing")});
+test("everything is still there after a restart",async()=>{await halt();await start();assert.equal((await ana.work(work)).id,work);assert.equal(fs.readdirSync(path.join(DATA,"backups")).length,1)});
