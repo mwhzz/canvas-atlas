@@ -92,10 +92,24 @@ function deletePost(id){
  toast("Post deleted",["Undo",undo]);
 }
 function loadSample(){change(()=>db=sampleBoard());layout();save();render();fit()}
-function setTheme(t){document.documentElement.dataset.theme=t;try{localStorage.setItem("trendBookTheme",t)}catch(e){}}
+const isDark=()=>document.documentElement.dataset.theme==="dark";
+function paintTheme(t){
+ document.documentElement.dataset.theme=t;
+ const b=$("themeBtn"),l=isDark()?"Switch to light mode":"Switch to dark mode";b.innerHTML=icon(isDark()?"sun":"moon");b.title=l+" (D)";b.setAttribute("aria-label",l);
+ document.querySelector('meta[name="theme-color"]').content=isDark()?"#09090b":"#e4e4e3";
+}
+function setTheme(t){paintTheme(t);try{localStorage.setItem("trendBookTheme",t)}catch(e){}}
+// The new theme spreads out from the button where the browser supports it.
+function toggleTheme(){
+ const t=isDark()?"light":"dark";
+ if(!document.startViewTransition||matchMedia("(prefers-reduced-motion:reduce)").matches)return setTheme(t);
+ const r=$("themeBtn").getBoundingClientRect(),s=document.documentElement.style;s.setProperty("--tx",r.left+r.width/2+"px");s.setProperty("--ty",r.top+r.height/2+"px");
+ document.startViewTransition(()=>setTheme(t));
+}
 
 const ACT={
  tool:e=>useTool(e.dataset.v),newPost:()=>postForm(),arrange,backup,undo,redo,sample:loadSample,
+ theme:toggleTheme,
  togglePanel(){document.body.classList.toggle("no-side")},
  widen(){document.body.classList.toggle("wide")},
  tab(e){tab=e.dataset.v;drawPanel()},
@@ -105,7 +119,7 @@ const ACT={
  zoomMenu(e){const r=e.getBoundingClientRect();showMenu(r.left,r.top-170,[["Fit everything",fit],0,...[.5,1,1.5].map(z=>[z*100+"%",()=>{glide();zoomTo(z)}])])},
  boardMenu:e=>under(e,[["Rename board",()=>ask({title:"Rename board",label:"Board name",ok:"Rename",value:db.name},v=>change(()=>db.name=v))],
   ["Download backup",backup],["Restore from backup",()=>$("restoreFile").click()],0,
-  [document.documentElement.dataset.theme==="dark"?"Light mode":"Dark mode",()=>setTheme(document.documentElement.dataset.theme==="dark"?"light":"dark")],0,
+  [isDark()?"Light mode":"Dark mode",toggleTheme],0,
   ["Clear board",()=>sure("Clear this board?","All posts and cards will be removed. You can undo this until you close the page.","Clear board",()=>{change(()=>{db=EMPTY();sel=null});toast("Board cleared",["Undo",undo])}),"bad"]]),
  nodeMenu(e,id){const n=nodeOf(id),p=n.pid&&db.posts.find(x=>x.id===n.pid);pick(id);
   under(e,[...(p?[["Edit post",()=>postForm(p.id)]]:[]),...(p&&safeUrl(p.link)?[["Open link",()=>open(p.link,"_blank","noopener")]]:[]),
@@ -150,6 +164,7 @@ addEventListener("keydown",e=>{
  if(e.altKey)return;
  if(e.code==="Space"&&!e.target.closest("button,a")){e.preventDefault();if(!heldTool&&tool!=="hand"){heldTool=tool;tool="hand";drawBars()}return}
  if((e.key==="Delete"||e.key==="Backspace")&&sel){e.preventDefault();removeNode(sel);return}
+ if(e.code==="KeyD"&&!e.repeat){toggleTheme();return}
  const t=!e.repeat&&TOOLS.find(t=>t&&"Key"+t[2]===e.code);if(t){e.preventDefault();hideMenu();useTool(t[0])}
 });
 addEventListener("keyup",e=>{if(e.code==="Space"&&heldTool){tool=heldTool;heldTool=null;drawBars()}});
@@ -157,7 +172,9 @@ addEventListener("keyup",e=>{if(e.code==="Space"&&heldTool){tool=heldTool;heldTo
 addEventListener("storage",e=>{if(e.key===KEY&&e.newValue)try{db=normalize(JSON.parse(e.newValue));past=[];future=[];render()}catch(x){}});
 
 let hadView=false;
-try{setTheme(localStorage.getItem("trendBookTheme")||"light");const v=JSON.parse(localStorage.getItem(PREF));if(v&&[v.x,v.y,v.z].every(Number.isFinite)){view=v;hadView=true}}catch(e){}
+paintTheme(document.documentElement.dataset.theme);
+matchMedia("(prefers-color-scheme:dark)").addEventListener("change",e=>{let s;try{s=localStorage.getItem("trendBookTheme")}catch(x){}if(!s)paintTheme(e.matches?"dark":"light")});
+try{const v=JSON.parse(localStorage.getItem(PREF));if(v&&[v.x,v.y,v.z].every(Number.isFinite)){view=v;hadView=true}}catch(e){}
 if(innerWidth<760)document.body.classList.add("no-side");
 render();drawView();if(!hadView)fit();
 document.fonts?.ready.then(()=>document.querySelectorAll("textarea.in").forEach(grow));

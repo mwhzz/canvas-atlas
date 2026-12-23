@@ -6,7 +6,7 @@ A visual board for tracking what people are talking about across Bangladesh. Sav
 
 ## Use it
 
-Download the repo and open `index.html` in your browser. There is nothing to install.
+**[Open the live app](https://mwhzz.github.io/canvas-atlas/)**, or download the repo and open `index.html` in your browser. There is nothing to install.
 
 Your board is saved in your browser. Use **Backup** to keep a copy.
 

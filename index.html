@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Canvas Atlas</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='7' fill='%230b0b0b'/%3E%3Cpath d='M6 16l4-5 3 3 5-7' fill='none' stroke='%23ff7a33' stroke-width='2.500' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#e4e4e3">
+<script>
+// Set the theme before anything is drawn, so there is no flash.
+(function(){var t;try{t=localStorage.getItem("trendBookTheme")}catch(e){}
+document.documentElement.dataset.theme=t==="dark"||t==="light"?t:matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light"})();
+</script>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -20,6 +26,7 @@
 <div class="bar" id="actions">
   <div class="pill" id="total"></div>
   <div class="pill">
+    <button class="ghost sq" data-act="theme" id="themeBtn"></button>
     <button class="ghost sq" data-act="togglePanel" id="panelBtn" aria-label="Show or hide panel" title="Show or hide panel"></button>
     <button class="soft hide-s" data-act="backup">Backup</button>
     <button class="solid" data-act="newPost">New post</button>
