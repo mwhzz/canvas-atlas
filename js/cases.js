@@ -1,0 +1,37 @@
+// Cases. Each one is its own library, canvas and report. College research is shared by all of them.
+let caseId=0,cases={now:0,list:[]};
+const caseKey=(id=caseId)=>id?"case:"+id:"board";
+const keepCases=()=>kvSet("cases",JSON.stringify(cases)).then(()=>channel?.postMessage({cases:1})).catch(failed);
+async function readCases(){try{const c=JSON.parse(await kvGet("cases")||"null");if(Array.isArray(c?.list)&&c.list.length)cases=c}catch(e){}if(!cases.list.length)cases={now:0,list:[{id:0,name:"",n:0}]};if(!cases.list.some(c=>c.id===cases.now))cases.now=cases.list[0].id}
+// Called after each save, so the list always shows the right name and size.
+function noteCase(k){const c=cases.list.find(c=>caseKey(c.id)===k);if(c&&k===caseKey()&&(c.name!==db.name||c.n!==db.posts.length+db.profiles.length)){c.name=db.name;c.n=db.posts.length+db.profiles.length;keepCases()}}
+function showCase(d,id){
+ const r=db.research;db=d;db.research=r;caseId=id;cases.now=id;idx=null;past=[];future=[];sel=null;from=null;wsel=null;lib={...lib,who:0,q:"",f:noFilters(),plat:""};flt={q:"",t:"",p:"",a:""};last={at:0};if(typeof cs!=="undefined")cs.shown=200;
+ save();keepCases();go(page==="research"&&(has("library")||db.posts.length)?"library":page);render();if(db.notes.length)fit();
+}
+// A first case that was never changed has nothing on disk yet, so it is written before leaving it.
+async function leaveCase(){if(!await kvGet(caseKey()).catch(()=>1))save();await flush();await saving}
+async function openCase(id){
+ if(id===caseId)return;if(dlg.open)dlg.close();await leaveCase();let d;
+ try{d=normalize(JSON.parse(await kvGet(caseKey(id))))}catch(e){return toast("That case could not be opened. Nothing was changed.")}showCase(d,id);toast(`Opened ${db.name}`);
+}
+async function newCase(d){await leaveCase();const id=uid();cases.list.push({id,name:d.name,n:0});showCase({...EMPTY(),...d},id);toast(`${d.name} is open`)}
+const newCaseForm=()=>ask({title:"New case",label:"Case name",ok:"Create case"},v=>newCase({name:v}));
+async function dropCase(id){
+ const c=cases.list.find(c=>c.id===id);
+ sure(`Delete ${esc(c.name)}?`,`${c.n?`Its ${plural(c.n,"post and profile").replace("post and profiles","posts and profiles")} go too.`:"It is empty."} Download a backup first if you may need it.`,"Delete case",async()=>{
+  await flush();await saving;if(id===caseId){const o=cases.list.find(x=>x.id!==id);await openCase(o.id);if(caseId===id)return;await flush();await saving}
+  const s=await kvGet(caseKey(id));cases.list=cases.list.filter(x=>x.id!==id);await kvSet(caseKey(id),null);await keepCases();
+  toast("Case deleted",["Undo",async()=>{await kvSet(caseKey(id),s);cases.list.push(c);keepCases();toast("Case is back")}]);
+ });
+}
+function caseList(){
+ openDialog(`<h2>Cases</h2><div class="alist cases">${cases.list.map(c=>`<div><button type="button" class="wrow" data-case="${c.id}"${c.id===caseId?' aria-current="true"':""}><b dir="auto">${esc(c.id===caseId?db.name:c.name)}</b><small>${c.id===caseId?"Open now":plural(c.n||0,"item")}</small></button>${cases.list.length>1?`<button type="button" class="ghost sq" data-gone="${c.id}" aria-label="Delete ${esc(c.name)}">${icon("close")}</button>`:""}</div>`).join("")}</div><footer><button type="button" class="soft" data-close>Close</button><button type="button" class="solid nc">New case</button></footer>`,()=>{});
+ dlg.querySelector(".nc").onclick=newCaseForm;dlg.querySelector(".alist").onclick=e=>{const o=e.target.closest("[data-case]"),x=e.target.closest("[data-gone]");if(o){dlg.close();openCase(+o.dataset.case)}else if(x)dropCase(+x.dataset.gone)};
+}
+// Removes pictures and files that no case uses any more. If any case cannot be read, nothing is removed.
+async function sweep(){
+ const used=new Set(mediaRefs(db).map(m=>m.id)),old=Date.now()-864e5;
+ try{for(const k of await idb("kv","readonly",o=>o.getAllKeys())){if(k!=="board"&&!String(k).startsWith("case:"))continue;const d=JSON.parse(await kvGet(k));mediaRefs({posts:[],profiles:[],notes:[],...d}).forEach(m=>used.add(m.id))}
+  const x=(await idb("media","readonly",o=>o.getAllKeys())).filter(i=>i<old&&!used.has(i));if(x.length)await idb("media","readwrite",o=>{x.forEach(i=>o.delete(i))})}catch(e){}
+}

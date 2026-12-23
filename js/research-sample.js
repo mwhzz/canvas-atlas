@@ -19,7 +19,7 @@ function sampleResearch(){
  // A one-page PDF, written by hand so the example needs no download.
  const txt=["Thrust and Battery Choice for a 1.2 kg Quadcopter","Example paper. Students, teachers and measurements are made up.","","A quadcopter hovers when total thrust equals its weight.","A thrust to weight ratio of about 2:1 leaves room to climb and steer.","For a 1.2 kg drone this means about 2.4 kg of thrust, or 600 g per motor."],st=`BT /F1 17 Tf 56 770 Td (${txt[0]}) Tj /F1 11 Tf 0 -30 Td ${txt.slice(1).map(l=>`(${l}) Tj 0 -19 Td`).join(" ")} ET`,obj=["<</Type/Catalog/Pages 2 0 R>>","<</Type/Pages/Kids[3 0 R]/Count 1>>","<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>",`<</Length ${st.length}>>stream\n${st}\nendstream`,"<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"];
  let pdf="%PDF-1.4\n";const at=obj.map((o,i)=>{const p=pdf.length;pdf+=`${i+1} 0 obj${o}endobj\n`;return p}),xr=pdf.length;pdf+=`xref\n0 6\n0000000000 65535 f \n${at.map(p=>String(p).padStart(10,"0")+" 00000 n \n").join("")}trailer<</Size 6/Root 1 0 R>>\nstartxref\n${xr}\n%%EOF`;
- const pb=new Blob([pdf],{type:"application/pdf"}),pid=id();idb("media","readwrite",o=>o.put(pb,pid)).catch(failed);
+ const pb=new Blob([pdf],{type:"application/pdf"}),pid=id();mediaSet(pid,pb).catch(failed);
 
  W(drone,"A 1.2 kg quadcopter built in the campus lab","Arif Hasan, Nusrat Jahan, Tanvir Alam","Batch 24","English",[
   B("text","What it does",{text:"The drone lifts a small camera, holds its height without help, and flies for about 16 minutes. We built it to compare the flight time we calculated with the flight time we measured."}),

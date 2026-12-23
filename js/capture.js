@@ -47,10 +47,10 @@ function ingest(text,extra={}){
  if(l?.isProfile){const w=byHandle(l);return w?openProfile(w.id):profileForm(0,{name:l.handle,accounts:[{platform:l.platform,handle:l.handle,url:l.profileUrl,followers:0}]})}
  postForm(0,{smart:t,...(page==="library"&&lib.who?{who:profOf(lib.who)?.name}:{}),...extra});
 }
-function ingestPage(o){
+function ingestPage(o,kept={}){
  const r=fromPage(o),l=parseLink(r.link);
- if(l.isProfile){const w=byHandle(l);return w?openProfile(w.id):profileForm(0,{name:r.who||l.handle,accounts:[{platform:l.platform,handle:l.handle,url:l.profileUrl,followers:r.followers}]})}
- postForm(0,{url:r.link,text:r.text,guess:r.who,title:r.title,...(r.date?{date:r.date}:{}),...r.counts});
+ if(l.isProfile&&!kept.files?.length){const w=byHandle(l);return w?openProfile(w.id):profileForm(0,{name:r.who||l.handle,accounts:[{platform:l.platform,handle:l.handle,url:l.profileUrl,followers:r.followers}]})}
+ postForm(0,{url:r.link,text:r.text,guess:r.who,title:r.title,...(r.date?{date:r.date}:{}),...r.counts,...kept});
 }
 // Arrivals from the save button (#add=) and from the phone share sheet (?url=&text=).
 function arrivals(){
@@ -71,6 +71,7 @@ function helpers(){
  openDialog(`<h2>Save faster</h2>
  <div class="ways"><div><h3>From any website</h3><p>Drag this button to your bookmarks bar. On a post, select its text if you like, then click it.</p><a class="solid drag" href="${esc(saver())}" draggable="true">Save to Atlas</a></div>
  <div><h3>From your phone</h3><p>Open the <a href="${HOME}" target="_blank" rel="noopener">live site</a> in Chrome on Android and choose Install app from the menu. Canvas Atlas then appears when you tap Share in other apps.</p></div>
+ <div><h3>Keep the whole page</h3><p>In Chrome or Edge press Ctrl+S, choose Webpage, Single File, then drop that file anywhere here. The link, text and date are read from it, and the page is kept as evidence even if the post is deleted.</p></div>
  <div><h3>Many at once</h3><p>Copy several post links, one per line, and paste them anywhere here. They are saved together.</p></div></div>
  <footer><button type="button" class="solid" data-close>Done</button></footer>`,()=>{});
  dlg.querySelector(".drag").onclick=e=>{e.preventDefault();toast("Drag this to your bookmarks bar. On a phone, use the share option.")};
@@ -81,6 +82,6 @@ addEventListener("dragover",e=>{if(!dlg.open)e.preventDefault()});
 addEventListener("drop",e=>{
  if(e.defaultPrevented||dlg.open)return;
  if(page==="research"){e.preventDefault();const a=[...e.dataTransfer.files];takeIn(a,a.length?"":e.dataTransfer.getData("text/uri-list")||e.dataTransfer.getData("text/plain"));return}
- const f=[...e.dataTransfer.files].filter(f=>f.type.startsWith("image/")),t=e.dataTransfer.getData("text/uri-list")||e.dataTransfer.getData("text/plain");
- if(!f.length&&!t)return;e.preventDefault();if(f.length)shrinkAll(f).then(media=>media.length&&postForm(0,{media}));else if(!t.startsWith("javascript:"))ingest(t);
+ const f=[...e.dataTransfer.files],t=e.dataTransfer.getData("text/uri-list")||e.dataTransfer.getData("text/plain");
+ if(!f.length&&!t)return;e.preventDefault();if(f.length)takeFiles(f);else if(!t.startsWith("javascript:"))ingest(t);
 });

@@ -37,10 +37,10 @@ const isPdf=f=>f.type==="application/pdf"||/\.pdf$/i.test(f.name),fsize=n=>n>104
 async function putFile(f,step1){
  if(net)return netFile(f,step1);
  if(f.size>5e8){toast(`${f.name} is over 500 MB. Upload it elsewhere and add the link.`);return null}
- const id=uid();try{await idb("media","readwrite",o=>o.put(f,id));return{id,name:f.name,type:f.type,size:f.size}}catch(e){toast(`There is not enough space in this browser for ${f.name}`);return null}
+ const id=uid();try{await mediaSet(id,f);return{id,name:f.name,type:f.type,size:f.size}}catch(e){toast(`There is not enough space in this browser for ${f.name}`);return null}
 }
 const photos=async f=>{const l=await shrinkAll(f,1600);return net?netPics(l):l};
-async function fileUrl(f){if(f.id>=FROM_SERVER)return"api/files/"+f.id;const b=await idb("media","readonly",o=>o.get(f.id)).catch(()=>null);return b?URL.createObjectURL(new Blob([b],{type:isPdf(f)?"application/pdf":/^video\//.test(f.type)?f.type:"application/octet-stream"})):""}
+async function fileUrl(f){if(f.id>=FROM_SERVER)return"api/files/"+f.id;const b=await mediaGet(f.id).catch(()=>null);return b?URL.createObjectURL(new Blob([b],{type:isPdf(f)?"application/pdf":/^video\//.test(f.type)?f.type:"application/octet-stream"})):""}
 let live=[];
 function openFiles(root){
  live.forEach(URL.revokeObjectURL);live=[];
@@ -87,11 +87,22 @@ const SHOW={
 };
 function workPage(w){
  const t=asTeacher();
- return`<div class="read">${crumbs(w.topic,true)}<header class="th1"><h1 dir="auto">${esc(w.title)}</h1><div class="hold">${canEdit(w)?`<button class="soft" data-act="rEdit" data-id="${w.id}">Edit</button>`:""}<button class="ghost sq" data-act="rWorkMenu" data-id="${w.id}" aria-label="Work options" aria-haspopup="menu">${icon("more")}</button></div></header>
+ return`<div class="read">${crumbs(w.topic,true)}<header class="th1"><h1 dir="auto">${esc(w.title)}</h1><div class="hold"><button class="soft" data-act="rCite" data-id="${w.id}">Cite</button>${canEdit(w)?`<button class="soft" data-act="rEdit" data-id="${w.id}">Edit</button>`:""}<button class="ghost sq" data-act="rWorkMenu" data-id="${w.id}" aria-label="Work options" aria-haspopup="menu">${icon("more")}</button></div></header>
  <p class="mute">${[w.by,w.batch,w.lang,when(w.made,"long")].filter(Boolean).map(esc).join(" · ")}</p>
  <div class="stat ${w.status}">${w.status==="verified"?`${icon("check")}<span><b>Verified by ${esc(w.teacher)}</b><small>${when(w.when,"long")}</small></span>`:`<span><b>Published, not verified</b><small>${t&&w.mine?"Another teacher has to verify your own work.":"A teacher has not checked this yet."}</small></span>`}${t?(w.status==="verified"?`<button class="soft" data-act="rUnverify" data-id="${w.id}">Remove verification</button>`:`<button class="soft" data-act="rAsk" data-id="${w.id}">Ask for changes</button>${w.mine?"":`<button class="solid" data-act="rVerify" data-id="${w.id}">Verify</button>`}`):""}</div>
  ${w.note?`<div class="stat warn"><span><b>Changes asked by ${esc(w.teacher||"a teacher")}</b><small dir="auto">${esc(w.note)}</small></span></div>`:""}
  ${w.blocks.filter(filled).map(b=>`<section><h2 dir="auto">${esc(b.h||BLOCKS[b.kind][0])}</h2>${SHOW[b.kind](b)}</section>`).join("")}</div>`;
+}
+
+// A source line for a paper, and the same thing for reference managers.
+function citeForms(w){
+ const who=w.by.trim()||"Unknown author",year=(String(w.made).match(/\d{4}/)||["n.d."])[0],dept=rootOf(w.topic)?.name||"",where1=[dept,"Canvas Atlas"].filter(Boolean).join(", "),state=w.status==="verified"?`Verified by ${w.teacher}`:"Not verified by a teacher",tex=s=>String(s).replace(/[\\{}]/g,"").replace(/[&%$#_]/g,"\\$&");
+ const key=((who.match(/[a-z]+/gi)||["work"])[0]+(year==="n.d."?"":year)).toLowerCase()+String(w.id).slice(-3);
+ return[["In a paper",`${who} (${year}). ${w.title}. ${where1}. ${state}.`],["BibTeX",`@misc{${key},\n  author = {${tex(who).replace(/\s*(,|;| and )\s*/g," and ")}},\n  title = {${tex(w.title)}},\n  year = {${year}},\n  howpublished = {${tex(where1)}},\n  note = {${tex(state)}}\n}`]];
+}
+function citeWork(w){
+ const l=citeForms(w);openDialog(`<h2>Cite this work</h2>${l.map(([n,t],i)=>`<div class="cite"><div><b>${n}</b><button type="button" class="soft" data-c="${i}">Copy</button></div><pre dir="auto">${esc(t)}</pre></div>`).join("")}<footer><button type="button" class="soft" data-close>Close</button></footer>`,()=>{});
+ dlg.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>copy(l[b.dataset.c][1]));
 }
 
 // Writing
@@ -134,7 +145,7 @@ function mapHTML1(){
  <div class="mz pill"><button class="ghost sq" data-act="rZoom" data-v="0.8" aria-label="Zoom out">−</button><button class="ghost" data-act="rFit">Fit</button><button class="ghost sq" data-act="rZoom" data-v="1.25" aria-label="Zoom in">${icon("plus")}</button></div><div class="mk pill"><span class="kv"><i></i>Verified</span><span class="kp"><i></i>Not verified</span><span class="ke"><i></i>No work yet</span></div></div>`;
 }
 const mapMove=()=>{const s=$("rspace");if(s)s.style.transform=`translate(${rs.mv.x}px,${rs.mv.y}px) scale(${rs.mv.z})`};
-function mapFit(){const m=$("rmap");if(!m)return;const{out}=mapNodes(),w=(Math.max(...out.map(o=>o.d))*MX+MW+20),h=Math.max(...out.map(o=>o.y))*MY+66,z=Math.max(.35,Math.min(1.1,(m.clientWidth-60)/w,(m.clientHeight-120)/h));rs.mv={z,x:Math.max(24,(m.clientWidth-w*z)/2),y:Math.max(24,(m.clientHeight-50-h*z)/2)};mapMove()}
+function mapFit(){const m=$("rmap");if(!m)return;const{out}=mapNodes(),w=(Math.max(...out.map(o=>o.d))*MX+MW+20),h=Math.max(...out.map(o=>o.y))*MY+66,z=Math.max(.85,Math.min(1.1,(m.clientWidth-60)/w,(m.clientHeight-120)/h));rs.mv={z,x:Math.max(24,(m.clientWidth-w*z)/2),y:Math.max(24,(m.clientHeight-50-h*z)/2)};mapMove()}
 function mapZoom(k,cx,cy){const m=$("rmap").getBoundingClientRect(),v=rs.mv,x=(cx??m.left+m.width/2)-m.left,y=(cy??m.top+m.height/2)-m.top,z=Math.max(.25,Math.min(2,v.z*k));v.x=x-(x-v.x)*z/v.z;v.y=y-(y-v.y)*z/v.z;v.z=z;mapMove()}
 
 const searching=()=>rs.q.trim()||Object.values(rs.f).some(Boolean);
@@ -229,6 +240,7 @@ Object.assign(ACT,{
  rSub:e=>topicForm(gid(e)),rGap(e){const id=gid(e);ask({title:"What is still unanswered?",label:"Question",ok:"Add question"},v=>mut("gap.add",{id,text:v},()=>topicOf(id).gaps.push({id:uid(),text:v})))},
  rGapWork(e){const g=topicOf(gid(e)).gaps.find(g=>g.id===+e.dataset.g);startWork(gid(e),{title:g.text})},rGapDrop(e){const id=gid(e),g1=+e.dataset.g;mut("gap.drop",{id,gap:g1},()=>{const t=topicOf(id);t.gaps=t.gaps.filter(g=>g.id!==g1)},"Question removed")},
  rMenu(e){const id=gid(e);under(e,[["Edit topic",()=>topicForm(0,id)],...(topicOf(id).parent?[["Also use in another topic",()=>alsoForm(id)]]:[]),0,["Delete topic",()=>dropTopic(id),"bad"]])},
+ rCite:e=>citeWork(workOf(gid(e))),
  rWorkMenu(e){const id=gid(e),w=workOf(id);under(e,[...(net&&w.own?[["Who can edit",()=>teamForm(id)]]:[]),...(canEdit(w)||staff()?[["Move to another topic",()=>{const l=R().topics,nm=t=>pathOf(t.id).map(x=>x.name).join(" / ");ask({title:"Move this work",label:"Topic",ok:"Move",value:nm(topicOf(workOf(id).topic)),list:l.map(nm)},v=>{const t=l.find(t=>nm(t)===v);t?mut("work.move",{id,topic:t.id},()=>workOf(id).topic=t.id):toast("Choose a topic from the list")})}]]:[]),["Print or save as PDF",()=>print()],...(!net||w.own||staff()?[0,["Delete work",()=>{const r=mut("work.drop",{id},()=>R().works=R().works.filter(w=>w.id!==id),net?"":"Work deleted");if(net)r.then(x=>!x.error&&toast("Work deleted",["Undo",()=>netDo("work.back",{id})]))},"bad"]]:[])])},
  rVerify(e){const id=gid(e);if(net){mut("work.verify",{id,rev:workOf(id).rev},null,"Verified");return}teacher(n=>{change(()=>Object.assign(workOf(id),{status:"verified",teacher:n,when:isoToday(),note:""}));toast("Verified",["Undo",undo])})},
  rUnverify(e){const id=gid(e);mut("work.unverify",{id},()=>Object.assign(workOf(id),{status:"published",teacher:"",when:""}),"Verification removed")},

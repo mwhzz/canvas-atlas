@@ -9,6 +9,7 @@ const PLAT={
  linkedin:{n:"LinkedIn",alias:"লিংকডইন",host:/(^|\.)linkedin\.com$/,url:h=>"https://www.linkedin.com/company/"+h,svg:'<path fill="#fff" d="M6 10h2.500v8H6zM7.250 6a1.450 1.450 0 110 2.900 1.450 1.450 0 010-2.900zM10.500 10h2.400v1.100c.5-.8 1.400-1.300 2.500-1.300 2.100 0 3.100 1.300 3.100 3.600V18H16v-4.200c0-1.200-.4-1.900-1.400-1.900s-1.600.7-1.600 1.900V18h-2.500z"/>'},
  web:{n:"Website",alias:"web blog news",host:/$^/,url:h=>"https://"+h,svg:'<g fill="none" stroke="#fff" stroke-width="1.600"><circle cx="12" cy="12" r="7"/><path d="M5 12h14M12 5c4 4 4 10 0 14M12 5c-4 4-4 10 0 14"/></g>'}
 };
+PLAT.report={n:"Report",alias:"report call interview document field রিপোর্ট",host:/$^/,url:()=>"",svg:'<g fill="none" stroke="#fff" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5h8a1.500 1.500 0 0 1 1.500 1.500v11A1.500 1.500 0 0 1 16 19H8a1.500 1.500 0 0 1-1.500-1.500v-11A1.500 1.500 0 0 1 8 5z"/><path d="M9.500 9.500h5M9.500 12.500h5M9.500 15.500h3"/></g>'};
 const logo=k=>`<span class="lg lg-${k}" title="${PLAT[k].n}">${g(PLAT[k].svg)}</span>`;
 
 // What a link tells us without opening it.
@@ -38,13 +39,13 @@ async function readLink(u){
 const acct=(p,w=profOf(p.profile))=>w?.accounts.find(a=>a.platform===p.platform)||{handle:"",url:"",followers:0};
 const slug=s=>s.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu,"")||"profile";
 const TONES=["#0f5c4d","#b4451a","#3d4fa8","#8a2f62","#5b6b1f","#1f6f94","#6a4aa0"];
-const avatar=(w,c="")=>`<span class="av ${c}" style="--a:${TONES[[...(w?.name||"?")].reduce((a,x)=>(a*31+x.codePointAt(0))%9973,7)%TONES.length]}">${w?.avatar?img(w.avatar):esc([...(w?.name||"?").trim()][0]?.toUpperCase()||"?")}</span>`;
+const avatar=(w,c="")=>`<span class="av ${c}" style="--a:${w?.type==="unit"&&w.color?w.color:TONES[[...(w?.name||"?")].reduce((a,x)=>(a*31+x.codePointAt(0))%9973,7)%TONES.length]}">${w?.avatar?img(w.avatar):w?.type&&!isPoster(w)?icon(TYPE_ICON[w.type]):esc([...(w?.name||"?").trim()][0]?.toUpperCase()||"?")}</span>`;
 const rich=t=>esc(t).replace(/(^|\s)([#@][\p{L}\p{M}\p{N}_.]+)/gu,'$1<span class="hash">$2</span>');
 function when(s,how){
  const n=dayNo(s);if(n===null)return"";const d=new Date(n*DAY),f=o=>d.toLocaleDateString("en",{timeZone:"UTC",...o}),old=d.getUTCFullYear()!==new Date().getFullYear(),y=old?{year:"numeric"}:{};
  if(how==="ago"||how==="tiny"){const a=Math.max(0,today()-n),[v,w]=a<1?[0,""]:a<7?[a,"day"]:a<30?[Math.floor(a/7),"week"]:a<365?[Math.floor(a/30),"month"]:[Math.floor(a/365),"year"];
   if(how==="tiny")return v?v+({month:"mo",year:"y",week:"w",day:"d"}[w]):"Today";return v?`${v} ${w}${v>1?"s":""} ago`:"Today"}
- return f({month:how==="long"?"long":"short",day:"numeric",...y});
+ return f({month:how==="long"?"long":"short",day:"numeric",...y,...(how==="full"?{month:"long",year:"numeric"}:{})});
 }
 const S={ // Line icons used inside previews
  like:'<path d="M7 11v9H4v-9zM7 11l4-7.500c1.600 0 2.500 1.200 2.200 2.700L12.500 9.500H18a2 2 0 012 2.400l-1.300 6.500A2 2 0 0116.700 20H7"/>',
@@ -73,7 +74,7 @@ const DRAW={
   ${p.text?`<p class="s-text"><b>${esc(a.handle||slug(w.name))}</b> ${rich(p.text)}</p>`:""}<small class="s-date">${when(p.date,"long")}</small>`,
  youtube:(p,w,a)=>`<div class="s-video">${thumb(p)||`<div class="s-none">${logo("youtube")}<span>No thumbnail saved</span></div>`}</div>
   <div class="s-title"><h3>${esc(p.title||p.text||"Untitled video")}</h3>${dots(p)}</div>
-  <div class="s-top">${avatar(w)}<div><b>${esc(w.name)}</b><small>${a.followers?short(a.followers)+" subscribers":"@"+esc(a.handle||slug(w.name))}</small></div><span class="sub">Subscribe</span></div>
+  <div class="s-top">${avatar(w)}<div><b>${esc(w.name)}</b><small>${a.followers?short(a.followers)+" subscribers":"@"+esc(a.handle||slug(w.name))}</small></div><span class="s-sub">Subscribe</span></div>
   <div class="s-act"><span>${si("like")}${n0(p.like)||"Like"}<i></i>${si("down")}</span><span>${si("arrow")}Share</span><span>${si("mark")}Save</span></div>
   <div class="s-desc"><b>${p.views?short(p.views)+" views":""}${p.views&&p.date?"&ensp;":""}${when(p.date,"ago")}</b>${p.text&&p.title?`<p class="s-text">${rich(p.text)}</p>`:""}</div>
   ${num(p.com)?`<div class="s-desc"><b>Comments</b> ${short(num(p.com))}</div>`:""}`,
@@ -90,6 +91,8 @@ const DRAW={
   ${p.title?`<h3>${esc(p.title)}</h3>`:""}${p.text?`<p class="s-text">${rich(p.text)}</p>`:""}
   <div class="s-act"><span>${si("heart")}${n0(p.like)||0}</span><span>${si("talk")}${n0(p.com)||0}</span><span>${si("arrow")}${n0(p.share)||0}</span></div>`
 };
+// A report has no likes. It shows when, where and how good it is.
+DRAW.report=(p,w)=>`<div class="s-top">${avatar(w)}<div><b>${esc(w.name)}</b><small>${p.date?has("staff")?dtg(p.date,p.time):when(p.date)+(p.time?" "+p.time:""):"Report"}</small></div>${dots(p)}</div>${p.title?`<h3>${esc(p.title)}</h3>`:""}${p.text?`<p class="s-text">${rich(p.text)}</p>`:""}${pics(p)}<div class="s-rep">${p.lat!=null?`<small>${posText(p)}</small>`:""}</div>`;
 function social(p,full,w=profOf(p.profile)||{name:"Unknown",accounts:[]}){
  const c=!full&&[...p.comments].sort((a,b)=>b.like-a.like)[0];
  return`<div class="soc soc-${p.platform}${full?" full":""}">${DRAW[p.platform](p,w,acct(p,w))}${c?`<div class="s-cmt">${avatar(c)}<div><b>${esc(c.name)}</b><span>${rich(c.text)}</span></div></div>`:""}</div>`;

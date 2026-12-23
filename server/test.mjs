@@ -1,7 +1,8 @@
 // Run with: node --test server/test.mjs
 import{test,after}from"node:test";import assert from"node:assert/strict";import{spawn}from"node:child_process";import fs from"node:fs";import os from"node:os";import path from"node:path";import{fileURLToPath}from"node:url";
 const DATA=fs.mkdtempSync(path.join(os.tmpdir(),"atlas-test-")),PORT=20000+Math.floor(Math.random()*20000),U=`http://127.0.0.1:${PORT}`;let child;
-const start=()=>new Promise((ok,no)=>{child=spawn(process.execPath,[path.join(path.dirname(fileURLToPath(import.meta.url)),"server.mjs")],{env:{...process.env,DATA,PORT,HOST:"127.0.0.1",MAX_FILE_MB:"1",USER_SPACE_MB:"2",TRUST_PROXY:"0"}});child.stdout.on("data",d=>/running/.test(d)&&ok());child.stderr.on("data",d=>process.stderr.write(d));child.on("exit",no)});
+const MAPS=path.join(DATA,"maps");fs.mkdirSync(MAPS);fs.writeFileSync(path.join(MAPS,"a.pmtiles"),"0123456789");fs.writeFileSync(path.join(MAPS,"index.json"),"[]");fs.writeFileSync(path.join(MAPS,"notes.txt"),"x");
+const start=()=>new Promise((ok,no)=>{child=spawn(process.execPath,[path.join(path.dirname(fileURLToPath(import.meta.url)),"server.mjs")],{env:{...process.env,DATA,MAPS,PORT,HOST:"127.0.0.1",MAX_FILE_MB:"1",USER_SPACE_MB:"2",TRUST_PROXY:"0"}});child.stdout.on("data",d=>/running/.test(d)&&ok());child.stderr.on("data",d=>process.stderr.write(d));child.on("exit",no)});
 const halt=()=>new Promise(r=>{child.removeAllListeners("exit");child.on("exit",r);child.kill()});
 after(async()=>{await halt();fs.rmSync(DATA,{recursive:true,force:true})});
 class Person{
@@ -52,6 +53,9 @@ test("other sites and odd requests are refused",async()=>{
  assert.equal((await ana.do("gap.add",{id:root,text:"x"})).s,200);assert.equal((await ana.post("do",{op:"gap.add",id:root,text:"x"},{origin:"https://evil.example"})).s,403);assert.equal((await ana.req("PUT","/api/do","{}")).s,405);assert.equal((await ana.do("constructor")).s,400);assert.equal((await ana.do("__proto__")).s,400);
  for(const p of["/server/server.mjs","/server/data/atlas.db","/.git/config","/js/..%2fserver%2fserver.mjs","/js/../server/server.mjs","/README.md"])assert.equal((await guest.get(p)).s,404,p);
  const i=await guest.get("/");assert.match(i.d,/atlas-server/);assert.match(i.h.get("content-security-policy"),/sha256-/)});
+test("detailed maps are sent in parts",async()=>{
+ const r=await guest.get("/maps/a.pmtiles",{range:"bytes=3-5"});assert.equal(r.s,206);assert.equal(String(r.d),"345");assert.equal(r.h.get("content-range"),"bytes 3-5/10");assert.equal((await guest.get("/maps/a.pmtiles",{range:"bytes=50-60"})).s,416);
+ assert.equal((await guest.get("/maps/index.json")).s,200);for(const p of["/maps/notes.txt","/maps/..%2fatlas.db","/maps/b.pmtiles"])assert.equal((await guest.get(p)).s,404,p)});
 test("accounts can be turned off, reset and changed",async()=>{
  const l=(await admin.get("/api/admin")).d.users,id=n=>l.find(u=>u.username===n).id;assert.equal(JSON.stringify(l).includes("pass"),false);assert.equal((await ana.get("/api/admin")).s,403);assert.equal((await admin.post("admin",{op:"user.role",id:id("head"),role:"student"})).s,400);
  await admin.post("admin",{op:"user.off",id:id("bob"),off:true});assert.equal((await bo.get("/api/research")).s,401);assert.equal((await new Person().post("login",{username:"bob",password:"password1"})).s,403);

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Canvas Atlas</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='7' fill='%230b0b0b'/%3E%3Cpath d='M6 16l4-5 3 3 5-7' fill='none' stroke='%23ff7a33' stroke-width='2.500' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<meta name="application-name" content="Canvas Atlas">
 <meta name="theme-color" content="#e4e4e3">
 <script>
 // Set the theme before anything is drawn, so there is no flash.
@@ -16,6 +17,8 @@ document.documentElement.dataset.theme=t==="dark"||t==="light"?t:matchMedia("(pr
 <link rel="stylesheet" href="css/social.css">
 <link rel="stylesheet" href="css/research.css">
 <link rel="stylesheet" href="css/world.css">
+<link rel="stylesheet" href="css/case.css">
+<link rel="stylesheet" href="css/setup.css">
 </head>
 <body>
 <div id="stage" role="region" aria-label="Canvas">
@@ -26,6 +29,7 @@ document.documentElement.dataset.theme=t==="dark"||t==="light"?t:matchMedia("(pr
 <main id="library" hidden></main>
 <main id="research" hidden></main>
 <main id="world" hidden></main>
+<main id="case" hidden></main>
 
 <div class="bar pill" id="brand">
   <span class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16.500l5-6 3.500 3.500L20 6"/></svg>Canvas Atlas</span>
@@ -36,7 +40,9 @@ document.documentElement.dataset.theme=t==="dark"||t==="light"?t:matchMedia("(pr
   <div class="pill" id="total"></div>
   <div class="pill">
     <button class="ghost sq" data-act="theme" id="themeBtn"></button>
+    <button class="ghost sq" data-act="settings" id="setBtn" aria-label="Settings" title="Settings"></button>
     <button class="ghost sq" data-act="togglePanel" id="panelBtn" aria-label="Show or hide panel" title="Show or hide panel"></button>
+    <button class="soft" data-act="resumeFold" id="foldBtn" hidden></button>
     <button class="soft hide-s" data-act="backup">Backup</button>
     <button class="solid" data-act="newMenu" aria-haspopup="menu">New</button>
   </div>
@@ -54,13 +60,17 @@ document.documentElement.dataset.theme=t==="dark"||t==="light"?t:matchMedia("(pr
 <div id="menu" role="menu" hidden></div>
 <div id="tip" hidden></div>
 <div id="toast" role="status" hidden></div>
-<input type="file" id="restoreFile" accept=".json,application/json" hidden>
+<input type="file" id="restoreFile" accept=".atlas,.json,application/json" hidden>
 <input type="file" id="anyFile" hidden>
 <input type="file" id="imageFile" accept="image/*" multiple hidden>
 
 <script src="js/data.js"></script>
+<script src="js/setup.js"></script>
 <script src="js/social.js"></script>
 <script src="js/store.js"></script>
+<script src="js/vault.js"></script>
+<script src="js/keep.js"></script>
+<script src="js/cases.js"></script>
 <script src="js/canvas.js"></script>
 <script src="js/panel.js"></script>
 <script src="js/library.js"></script>
@@ -71,5 +81,12 @@ document.documentElement.dataset.theme=t==="dark"||t==="light"?t:matchMedia("(pr
 <script src="js/research.js"></script>
 <script src="js/net.js"></script>
 <script src="js/world.js"></script>
+<script src="js/tiles.js"></script>
+<script src="js/proof.js"></script>
+<script src="js/case.js"></script>
+<script src="js/work.js"></script>
+<script src="js/staff.js"></script>
+<script src="js/bring.js"></script>
+<script src="js/example.js"></script>
 </body>
 </html>

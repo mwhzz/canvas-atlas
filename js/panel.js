@@ -33,6 +33,12 @@ function patterns(l){
  const video=p=>/^(youtube|tiktok)$/.test(p.platform)||/\/(reel|reels|watch|videos?)\b/i.test(p.link);
  return[["Best platform",avg(p=>PLAT[p.platform].n)],["Best day",avg(p=>{const d=dayNo(p.date);return d===null?"":WEEK[d%7]})],["Best format",avg(p=>video(p)?"Video":p.media.length>1?"Several images":p.media.length?"One image":"Text only")]].filter(x=>x[1]);
 }
+// The biggest topics week by week, all on one scale so they can be compared.
+function weeks(l,t){
+ const now=today(),N=8,top=t.filter(x=>x.name).slice(0,5),v=top.map(x=>{const w=Array(N).fill(0);l.forEach(p=>{const d=dayNo(p.date);if(p.topic!==x.name||d===null)return;const i=N-1-Math.floor((now-d)/7);if(i>=0&&i<N)w[i]+=score(p)});return w}),m=Math.max(1,...v.flat());if(top.length<2||v.flat().filter(Boolean).length<6)return"";
+ const day1=i=>new Date((now-7*(N-1-i)-6)*DAY).toLocaleDateString("en",{day:"numeric",month:"short",timeZone:"UTC"});
+ return`<section><h3>Week by week<small>engagement, last 8 weeks</small></h3><div class="wk">${top.map((x,k)=>{const P=v[k].map((n,i)=>[4+i*22,33-n/m*28]);return`<button data-act="topicLib" data-v="${esc(x.name)}"><span>${esc(x.name)}</span><svg viewBox="0 0 162 38" role="img" aria-label="${esc(x.name)}: ${v[k].map(short).join(", ")}"><path d="M4 33.500H158"/><polyline points="${P.map(p=>p.join()).join(" ")}"/><circle cx="${P[N-1][0]}" cy="${P[N-1][1]}" r="4"/>${P.map((p,i)=>`<rect x="${p[0]-11}" y="0" width="22" height="38" data-tip="Week of ${day1(i)}: ${short(v[k][i])}"/>`).join("")}</svg><b>${short(v[k][N-1])}</b></button>`}).join("")}</div></section>`;
+}
 function report(){
  const l=inRange(),t=group(l,"topic"),sum=l.reduce((x,p)=>x+score(p),0),lead=t[0],best=[...l].sort((x,y)=>score(y)-score(x)).slice(0,4),span=range||7,up=movement(span).slice(0,3),pat=patterns(l);
  const who=Object.values(l.reduce((o,p)=>{o[p.profile]??={id:p.profile,n:0,s:0};o[p.profile].n++;o[p.profile].s+=score(p);return o},{})).sort((a,b)=>b.s-a.s).slice(0,5);
@@ -45,6 +51,7 @@ function report(){
  ${lead?`<button class="hero" data-act="topicLib" data-v="${esc(lead.name)}"><small>Biggest topic</small><h2>${esc(lead.name)}</h2><p>${short(lead.s)} engagement from ${plural(lead.n,"post")}${sum?`, ${Math.round(lead.s/sum*100)}% of the total`:""}</p></button>`:""}
  ${loose.length||bare.length||noland.length?`<div class="todo">${loose.length?`<button data-act="editPost" data-id="${loose[0].id}"><span>${plural(loose.length,"post")} without a topic</span><b>Add topic</b></button>`:""}${bare.length?`<button data-act="openProfile" data-id="${bare[0].id}"><span>${plural(bare.length,"profile")} without posts</span><b>Open</b></button>`:""}${noland.length?`<button data-act="editProfile" data-id="${noland[0].id}"><span>${plural(noland.length,"profile")} without a country</span><b>Add country</b></button>`:""}</div>`:""}
  ${up.length?sec("Rising",`last ${span} days against the ${span} before`,`<div class="rise">${up.map(r=>`<button data-act="topicLib" data-v="${esc(r.name)}"><span>${esc(r.name)}</span><small>${plural(r.n,"new post")}</small><b>${!r.was?"New":r.now/r.was>=10?`${Math.round(r.now/r.was)}×`:`+${Math.round((r.now-r.was)/r.was*100)}%`}</b></button>`).join("")}</div>`):""}
+ ${weeks(l,t)}
  ${sec("Posts to study","highest engagement",`<div class="study">${best.map(p=>{const f=acct(p).followers,pic=thumb(p);return`<button data-act="openPost" data-id="${p.id}"><span class="th">${pic||avatar(profOf(p.profile))}${logo(p.platform)}</span><span><strong>${esc(p.title||p.text||"No text")}</strong><small>${esc(nameOf(p))}${f&&score(p)?`, ${(score(p)/f*100).toFixed(score(p)/f<.1?1:0)}% of followers`:""}</small></span><b>${short(score(p))}</b></button>`}).join("")}</div>`)}
  ${sec("Who is ahead","",`<div class="ahead">${who.map((x,i)=>{const w=profOf(x.id);return w?`<button data-act="openProfile" data-id="${w.id}"><small>${i+1}</small>${avatar(w)}<span><strong>${esc(w.name)}</strong><small>${byline(w)}</small></span><b>${short(x.s)}</b></button>`:""}).join("")}</div>`)}
  ${pat.length?sec("What works","average engagement per post",`<div class="works">${pat.map(([n,x])=>`<div><small>${n}</small><strong>${esc(x.k)}</strong><small>${short(Math.round(x.a))} over ${plural(x.n,"post")}</small></div>`).join("")}</div>`):""}
@@ -71,7 +78,8 @@ function mapHTML(){
 }
 function drawPanel(){
  const top=$("body").scrollTop,same=drawPanel.last===tab;drawPanel.last=tab;
- $("sideBar").innerHTML=`<div>${[["report","Brief"],["posts","Posts"],["map","Map"]].map(([k,n])=>`<button class="sq ${k===tab?"solid":"ghost"}" data-act="tab" data-v="${k}" aria-label="${n}" aria-pressed="${k===tab}" title="${n}">${icon(k)}</button>`).join("")}</div>
+ if(tab==="report"&&!has("numbers"))tab="posts";
+ $("sideBar").innerHTML=`<div>${[["report","Brief"],["posts","Posts"],["map","Map"]].filter(t=>t[0]!=="report"||has("numbers")).map(([k,n])=>`<button class="sq ${k===tab?"solid":"ghost"}" data-act="tab" data-v="${k}" aria-label="${n}" aria-pressed="${k===tab}" title="${n}">${icon(k)}</button>`).join("")}</div>
  <button class="ghost out" data-act="rangeMenu" aria-haspopup="menu">${RANGES.find(r=>r[0]===range)[1]}${icon("down")}</button>
  <div><button class="ghost sq hide-s" data-act="widen" aria-label="Resize panel" title="Resize panel">${icon("wide")}</button><button class="ghost sq" data-act="togglePanel" aria-label="Close panel" title="Close panel">${icon("close")}</button></div>`;
  $("body").className=tab;

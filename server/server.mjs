@@ -10,7 +10,7 @@ const conf=(()=>{const f=path.join(HERE,"config.json");if(!fs.existsSync(f))retu
 const set=(k,d)=>process.env[k]??conf[k]??d,yes=v=>v===true||v==="1"||v==="true";
 const PORT=+set("PORT",8080),HOST=set("HOST","127.0.0.1"),DATA=path.resolve(HERE,set("DATA","data")),PROXY=yes(set("TRUST_PROXY",false)),CERT=set("CERT",""),CERT_KEY=set("CERT_KEY","");
 const MAX_FILE=+set("MAX_FILE_MB",500)*1048576,QUOTA=+set("USER_SPACE_MB",5000)*1048576;
-const FILES=path.join(DATA,"files"),BACKUPS=path.join(DATA,"backups"),SETUP=path.join(DATA,"setup-code.txt");
+const FILES=path.join(DATA,"files"),BACKUPS=path.join(DATA,"backups"),SETUP=path.join(DATA,"setup-code.txt"),MAPS=path.resolve(HERE,set("MAPS","../maps"));
 [FILES,BACKUPS].forEach(d=>fs.mkdirSync(d,{recursive:true}));
 
 const db=new DatabaseSync(path.join(DATA,"atlas.db"));
@@ -173,12 +173,16 @@ async function upload(req,p,u){
  try{await pipeline(req,new Transform({transform(c,e,cb){n+=c.length;n>room?cb(big()):cb(null,c)}}),fs.createWriteStream(tmp,{flags:"wx"}));fs.renameSync(tmp,path.join(FILES,String(id)))}catch(e){fs.rmSync(tmp,{force:true});throw e}
  const f={id,name:str(p.get("name"),200).replace(/[\r\n/\\]/g,"_")||"file",type:INLINE.test(p.get("type"))?p.get("type"):"application/octet-stream",size:n};run("INSERT INTO files VALUES(?,?,?,?,?,?)",id,u.id,f.name,f.type,n,now());return f;
 }
+// Sends a whole file, or only the part that was asked for.
+async function ranged(req,res,at,size,h){
+ let a=0,z=size-1,code=200;const r=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range||"");
+ if(r&&(r[1]||r[2])){if(r[1]){a=+r[1];if(r[2])z=Math.min(z,+r[2])}else a=Math.max(0,size-r[2]);if(a>z){res.writeHead(416,{"Content-Range":`bytes */${size}`});return res.end()}code=206;res.setHeader("Content-Range",`bytes ${a}-${z}/${size}`)}
+ res.writeHead(code,{"Content-Length":Math.max(0,z-a+1),"Accept-Ranges":"bytes",...h});
+ if(req.method==="HEAD"||!size)return res.end();await pipeline(fs.createReadStream(at,{start:a,end:z}),res).catch(()=>{});
+}
 async function sendFile(req,res,id){
  const f=one("SELECT * FROM files WHERE id=?",id),at=path.join(FILES,String(id));if(!f||!fs.existsSync(at))no(404,"That file is not here.");
- let a=0,z=f.size-1,code=200;const r=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range||"");
- if(r&&(r[1]||r[2])){if(r[1]){a=+r[1];if(r[2])z=Math.min(z,+r[2])}else a=Math.max(0,f.size-r[2]);if(a>z){res.writeHead(416,{"Content-Range":`bytes */${f.size}`});return res.end()}code=206;res.setHeader("Content-Range",`bytes ${a}-${z}/${f.size}`)}
- res.writeHead(code,{"Content-Type":f.type,"Content-Length":Math.max(0,z-a+1),"Accept-Ranges":"bytes","Cache-Control":"private, max-age=3600","Content-Disposition":`${INLINE.test(f.type)?"inline":"attachment"}; filename*=UTF-8''${encodeURIComponent(f.name).replace(/['()*]/g,c=>"%"+c.charCodeAt(0).toString(16))}`});
- if(req.method==="HEAD"||!f.size)return res.end();await pipeline(fs.createReadStream(at,{start:a,end:z}),res).catch(()=>{});
+ return ranged(req,res,at,f.size,{"Content-Type":f.type,"Cache-Control":"private, max-age=3600","Content-Disposition":`${INLINE.test(f.type)?"inline":"attachment"}; filename*=UTF-8''${encodeURIComponent(f.name).replace(/['()*]/g,c=>"%"+c.charCodeAt(0).toString(16))}`});
 }
 
 // The app itself
@@ -188,14 +192,16 @@ async function send(req,res,code,type,body,h={}){
  res.writeHead(code,{"Content-Type":type+(/text|json/.test(type)?"; charset=utf-8":""),"Content-Length":b.length,Vary:"Accept-Encoding",...h});res.end(req.method==="HEAD"?undefined:b);
 }
 async function page(req,res,p){
- if(p==="/")p="/index.html";if(!/^\/(index\.html|manifest\.json|(css|js|fonts|docs)\/[\w-]+(\.[\w-]+)+)$/.test(p))no(404,"Not found.");
- const f=path.join(ROOT,p);let s;try{s=fs.statSync(f)}catch(e){no(404,"Not found.")}
+ if(p==="/")p="/index.html";if(!/^\/(index\.html|manifest\.json|(css|js|fonts|docs)\/[\w-]+(\.[\w-]+)+|maps\/([\w-]+\.pmtiles|index\.json))$/.test(p))no(404,"Not found.");
+ const f=p.startsWith("/maps/")?path.join(MAPS,p.slice(6)):path.join(ROOT,p);let s;try{s=fs.statSync(f)}catch(e){no(404,"Not found.")}
  if(p==="/index.html"){
   // The page learns here that it has a server. Copies without one, such as GitHub Pages, never see this line.
   const html=fs.readFileSync(f,"utf8").replace(/\r\n/g,"\n").replace("<head>",'<head>\n<meta name="atlas-server" content="1">'),h=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>`'sha256-${crypto.createHash("sha256").update(m[1]).digest("base64")}'`);
   return send(req,res,200,"text/html",html,{"Cache-Control":"no-cache","Content-Security-Policy":`script-src 'self' ${h.join(" ")}; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'`});
  }
  const tag=`"${s.size.toString(36)}-${Math.round(s.mtimeMs).toString(36)}"`;if(req.headers["if-none-match"]===tag){res.writeHead(304,{ETag:tag});return res.end()}
+ // Detailed maps can be several gigabytes, so the page reads them in small parts.
+ if(p.endsWith(".pmtiles"))return ranged(req,res,f,s.size,{"Content-Type":"application/octet-stream",ETag:tag,"Cache-Control":"no-cache"});
  return send(req,res,200,MIME[path.extname(f)]||"application/octet-stream",fs.readFileSync(f),{ETag:tag,"Cache-Control":"no-cache"});
 }
 async function body(req){

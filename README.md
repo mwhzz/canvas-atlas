@@ -1,12 +1,22 @@
 # Canvas Atlas
 
-A research library with three parts.
+A research workspace that works offline and keeps everything on your own computer.
 
-**Social media:** create a profile for any company or person, save their posts from each platform, search everything, and compare it on a canvas.
+The first time you open it, choose what you do. The app shows only what that work needs, and you can switch the rest on in Settings.
 
-**World map:** see where your posts come from and mark your own places. The map is built in and needs no internet.
+| You choose | You start with |
+|---|---|
+| **College or university** | Papers, videos and projects by topic, with teacher verification |
+| **OSINT** | Look up a username, phone number, email or website, and see where it turns up again |
+| **Investigation** | Questions to answer, a timeline, and people and events connected on a canvas |
+| **Forensics** | Numbered files, fingerprint checks, and a history of who had each one |
+| **Journalism** | Claims, with evidence for and against each |
+| **Intelligence** | What you need to know, who finds out, source grades from A1 to F6, grid positions, and explanations compared side by side |
+| **Social media research** | Saved posts from every platform, and what works |
 
-**College research:** open topics inside topics, then collect papers, videos and built projects under each one. Anyone can publish, and teachers mark work as verified.
+It does not collect data from other sites for you. You save what you find.
+
+Not sure where to start? Open **Example projects** from the Case page. There are eight, from a fake job network to a brigade staff exercise. Every person, company and event in them is made up.
 
 ![Library showing saved posts as they look on TikTok, Facebook, X and YouTube, with filters on the left](docs/library.png)
 
@@ -14,13 +24,27 @@ A research library with three parts.
 
 ![Map of research topics showing which have verified work](docs/research.png)
 
-![World map zoomed in on Bangladesh with post counts by district](docs/world.png)
+![Four explanations compared, with evidence for and against each one](docs/compare.png)
+
+![Map with named areas, two routes and report counts from an invented exercise](docs/areas.png)
 
 ## Use it
 
 **[Open the live app](https://mwhzz.github.io/canvas-atlas/)**, or download the repo and open `index.html`. There is nothing to install.
 
-Your library is saved in your browser. Use **Backup** to keep a copy.
+After the first visit the live app also opens without internet.
+
+Your work is saved in your browser and nowhere else. Use **Backup** to keep a copy, or choose a folder in Settings and the app keeps a daily copy there (Chrome and Edge). You can lock it with a password, but a forgotten password cannot be recovered.
+
+## Detailed maps
+
+The live app has a world map, with main roads and towns for South Asia and the Middle East. Street maps are too large to include. To add them, download the repo and run:
+
+```
+node tools/get-maps.mjs bangladesh
+```
+
+Then open **Add detailed map** on the World page and choose the file. Bangladesh is 390 MB. `southasia` (India, Pakistan, Myanmar and neighbours) is 3.3 GB and `mideast` is 2.3 GB.
 
 ## Run it for a college
 
@@ -28,6 +52,6 @@ The live app has no accounts. For sign-in, teachers and shared research, run the
 
 ## License
 
-Map data: [Natural Earth](https://www.naturalearthdata.com), public domain.
+Map data: [Natural Earth](https://www.naturalearthdata.com), public domain, and © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, under the ODbL. Map files are packed by [Protomaps](https://protomaps.com).
 
 See [LICENSE](LICENSE).

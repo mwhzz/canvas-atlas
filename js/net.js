@@ -12,7 +12,7 @@ async function call(p,b){
 // Unfinished work stays on this device, one for each account, until it is published.
 let kt=0,kd=false;
 function keep(){if(!net)return save();kd=true;clearTimeout(kt);kt=setTimeout(keepNow,200)}
-function keepNow(){if(!kd||!net?.me)return;kd=false;clearTimeout(kt);const s=net.data.draft?JSON.stringify(net.data.draft):"",k="draft:"+net.me.id;idb("kv","readwrite",o=>s?o.put(s,k):o.delete(k)).catch(()=>toast("This browser cannot keep your unfinished work. Publish it before you close the page."))}
+function keepNow(){if(!kd||!net?.me)return;kd=false;clearTimeout(kt);const s=net.data.draft?JSON.stringify(net.data.draft):"",k="draft:"+net.me.id;kvSet(k,s||null).catch(()=>toast("This browser cannot keep your unfinished work. Publish it before you close the page."))}
 addEventListener("pagehide",keepNow);document.addEventListener("visibilitychange",()=>{if(document.hidden)keepNow()});
 
 function apply(c){
@@ -42,7 +42,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&page==="r
 
 async function enter(d){
  Object.assign(net,{me:d.user,setup:d.setup,open:d.open,maxFile:d.maxFile,down:false,gate:"",say:"",ready:false,ver:0,epoch:"",data:emptyResearch()});rs={...rs,topic:0,work:0,mode:"browse",q:"",f:noF(),me:d.user?.name};
- if(d.user){const s=await idb("kv","readonly",o=>o.get("draft:"+d.user.id)).catch(()=>null);if(s)try{net.data.draft=JSON.parse(s)}catch(e){}}
+ if(d.user){const s=await kvGet("draft:"+d.user.id).catch(()=>null);if(s)try{net.data.draft=JSON.parse(s)}catch(e){}}
  if(d.user||d.open)await sync();redraw();
 }
 async function netStart(){
@@ -56,11 +56,11 @@ addEventListener("hashchange",readHash);
 const sendUp=(blob,name,type,step1)=>new Promise((ok,no)=>{const x=new XMLHttpRequest;x.open("PUT",`api/files?name=${encodeURIComponent(name)}&type=${encodeURIComponent(type)}`);x.upload.onprogress=e=>e.lengthComputable&&step1?.(Math.round(e.loaded/e.total*100));x.onload=()=>{let d={};try{d=JSON.parse(x.responseText)}catch(e){}x.status===200?ok(d):no(new NetError(x.status,d.error||"The upload did not finish. Try again."))};x.onerror=()=>no(new NetError(0,"The upload stopped. Check your connection and try again."));x.send(blob)});
 const upErr=e=>{if(e.status===401)signedOut();else toast(e.message)};
 async function netFile(f,step1){if(f.size>net.maxFile){toast(`${f.name} is over ${Math.round(net.maxFile/1048576)} MB. Upload it elsewhere and add the link.`);return null}try{const d=await sendUp(f,f.name,f.type,step1);return{id:d.id,name:d.name,type:d.type,size:d.size}}catch(e){upErr(e);return null}}
-async function netPics(l){const out=[];for(const m of l)try{const b=await idb("media","readonly",o=>o.get(m.id)),d=await sendUp(b,"photo.jpg",b.type||"image/jpeg");out.push({...m,id:d.id})}catch(e){upErr(e);break}return out}
+async function netPics(l){const out=[];for(const m of l)try{const b=await mediaGet(m.id),d=await sendUp(b,"photo.jpg",b.type||"image/jpeg");out.push({...m,id:d.id})}catch(e){upErr(e);break}return out}
 // Copies research made in this browser, or the example, to the server.
 async function bringIn(r){
  toast("Copying to the server…");const works=structuredClone(r.works);
- for(const w of works)for(const b of w.blocks){b.items=await netPics(b.items);if(b.file){const x=await idb("media","readonly",o=>o.get(b.file.id)).catch(()=>null);b.file=x&&await netFile(new File([x],b.file.name,{type:b.file.type}))}}
+ for(const w of works)for(const b of w.blocks){b.items=await netPics(b.items);if(b.file){const x=await mediaGet(b.file.id).catch(()=>null);b.file=x&&await netFile(new File([x],b.file.name,{type:b.file.type}))}}
  const n=works.length,ok=works.filter(w=>w.title.trim()&&w.by.trim()&&w.blocks.some(filled)),d=await netDo("import",{topics:r.topics,works:ok});if(!d.error)toast(`${plural(ok.length,"work")} copied, not verified yet${n>ok.length?`. ${n-ok.length} had no title or writer and stayed here.`:""}`);
 }
 

@@ -38,6 +38,7 @@ Others then open `http://` followed by the server's address and `:8080`. You may
 | `DATA` | `server/data` | Where everything is kept |
 | `MAX_FILE_MB` | `500` | Largest single file |
 | `USER_SPACE_MB` | `5000` | Space for each person |
+| `MAPS` | `../maps` | Folder with the detailed map files |
 
 ## Who can do what
 

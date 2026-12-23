@@ -1,2 +1,6 @@
 server/data/
 server/config.json
+maps/*.pmtiles
+maps/index.json
+!maps/overview.pmtiles
+maps/*.part

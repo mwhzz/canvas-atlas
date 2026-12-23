@@ -10,13 +10,13 @@ const host=u=>u.replace(/^https?:\/\/(www\.)?/i,"");
 
 function nodeHTML(n){
  let ic,title,inner;
- const shell=(cls,body)=>`<article class="node ${cls}${n.id===sel?" sel":""}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px;width:${wOf(n)}px;--c:${colorOf(n)};--port:${portOf(n)}px">${body}<i class="p in-p"></i><i class="p out-p" title="Drag to connect"></i></article>`;
+ const shell=(cls,body)=>`<article class="node ${cls}${n.id===sel?" sel":""}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px;width:${wOf(n)}px;--c:${colorOf(n)};--port:${portOf(n)}px">${n.pid||n.who?trustTag(itemOf(n.pid||n.who)):""}${body}<i class="p in-p"></i><i class="p out-p" title="Drag to connect"></i></article>`;
  if(n.pid){const p=postOf(n.pid);return p?shell("n-post",social(p)):""}
  if(n.who){
-  const w=profOf(n.who);if(!w)return"";const l=index().of.get(w.id)||[];
+  const w=profOf(n.who);if(!w)return"";const l=index().of.get(w.id)||[],who=isPoster(w);
   return shell("n-who",`<div class="nw">${avatar(w,"big")}<div><b>${esc(w.name)}</b><small>${byline(w)}</small></div><button class="pm" data-act="nodeMenu" aria-label="Options for ${esc(w.name)}" aria-haspopup="menu">${icon("more")}</button></div>
-  ${w.accounts.map(a=>`<div class="line">${logo(a.platform)}<span>${esc(a.handle?"@"+a.handle:PLAT[a.platform].n)}</span><small>${a.followers?short(a.followers):""}</small></div>`).join("")}
-  <div class="btns"><button class="soft" data-act="postFor" data-id="${w.id}">Add post</button><button class="solid" data-act="openProfile" data-id="${w.id}">${plural(l.length,"post")}</button></div>`);
+  ${!who&&w.bio?`<div class="line"><span dir="auto">${esc(w.bio.slice(0,80))}</span></div>`:""}${w.accounts.map(a=>`<div class="line">${logo(a.platform)}<span>${esc(a.handle?"@"+a.handle:PLAT[a.platform].n)}</span><small>${a.followers?short(a.followers):""}</small></div>`).join("")}
+  <div class="btns">${who?`<button class="soft" data-act="postFor" data-id="${w.id}">Add post</button>`:""}<button class="${who?"solid":"soft"}" data-act="openProfile" data-id="${w.id}">${who?plural(l.length,"post"):"Open"}</button></div>`);
  }
  if(n.topic){
   const l=db.posts.filter(p=>p.topic===n.topic).sort((a,b)=>score(b)-score(a));
@@ -40,7 +40,7 @@ const grow=t=>{t.style.height="auto";t.style.height=t.scrollHeight+"px"};
 const curve=(x1,y1,x2,y2)=>{const m=Math.max(46,Math.abs(x2-x1)/2);return`M${x1} ${y1}C${x1+m} ${y1} ${x2-m} ${y2} ${x2} ${y2}`};
 function drawLines(temp=""){
  $("lines").innerHTML=db.links.map((l,i)=>{let a=nodeOf(l[0]),b=nodeOf(l[1]);if(!a||!b)return"";const c=colorOf(a);if(a.x>b.x)[a,b]=[b,a];
-  const d=curve(a.x+wOf(a),a.y+portOf(a),b.x,b.y+portOf(b));return`<path class="wire" stroke="${c}" d="${d}"/><path class="hit" data-link="${i}" d="${d}"/>`}).join("")+temp;
+  const d=curve(a.x+wOf(a),a.y+portOf(a),b.x,b.y+portOf(b));const x=l[2]||{},tx=(a.x+wOf(a)+b.x)/2,ty=(a.y+portOf(a)+b.y+portOf(b))/2;return`<path class="wire ${x.trust?"w-"+x.trust:""}" stroke="${c}" d="${d}"/><path class="hit" data-link="${i}" d="${d}"/>${x.label?`<text class="wl" x="${tx}" y="${ty-7}" text-anchor="middle">${esc(x.label)}</text>`:""}`}).join("")+temp;
  const on=new Set(db.links.flat());document.querySelectorAll(".node").forEach(e=>e.classList.toggle("wired",on.has(+e.dataset.id)));
 }
 function drawCanvas(){
@@ -105,7 +105,13 @@ function reveal(id){
  if(b.left-s.left<c.l||b.top-s.top<c.t||b.right-s.left>c.r||b.bottom-s.top>c.b)focusNode(id);
 }
 const linked=(a,b)=>db.links.some(l=>l.includes(a)&&l.includes(b));
-function connect(a,b){if(a===b)return;if(linked(a,b))return toast("Those two are already connected");change(()=>db.links.push([a,b]))}
+function connect(a,b){if(a===b)return;if(linked(a,b))return toast("Those two are already connected");change(()=>db.links.push([a,b]));toast("Connected",["Say how",()=>linkForm(db.links.length-1)])}
+// What a connection means, and how sure it is.
+const TIES=["Owner","Works at","Family","Friend","Same phone number","Same email","Same username","Same picture","Paid","Met","Located at","Registered to"];
+function linkForm(i){
+ const l=db.links[i];if(!l)return;const x=l[2]||{},nm=id=>{const n=nodeOf(id);return n?.pid?`${nameOf(postOf(n.pid))}'s post`:n?.who?profOf(n.who)?.name:n?.topic||n?.text?.slice(0,30)||"Card"};
+ openDialog(`<h2>How are these connected?</h2><p dir="auto">${esc(nm(l[0]))} and ${esc(nm(l[1]))}</p><label>Connection<input name="label" value="${esc(x.label||"")}" list="tl" placeholder="Owner" autocomplete="off" dir="auto" autofocus></label>${dlist("tl",uniq([...TIES,...db.links.map(l=>l[2]?.label)]))}<label>How sure are you${sel1('name="trust"',trustList(x.trust),x.trust,"Not checked")}</label><label>How you know<input name="why" value="${esc(x.why||"")}" autocomplete="off" dir="auto"></label>${FOOT("Save")}`,d=>{const v={label:d.label.trim(),trust:d.trust,why:d.why.trim()};change(()=>{const l=db.links[i];if(v.label||v.trust||v.why)l[2]=v;else l.length=2})});
+}
 function removeNode(id){change(()=>{db.notes=db.notes.filter(n=>n.id!==id);db.links=db.links.filter(l=>!l.includes(id));if(sel===id)sel=null});toast("Removed from canvas",["Undo",undo])}
 
 // A post joins its topic card and its profile card when they are on the canvas.
@@ -177,7 +183,7 @@ function lift(e){
  if(d.type==="node"&&d.moved)endNode();
  if(d.type==="wire"){drawLines();const t=document.elementFromPoint(e.clientX,e.clientY)?.closest(".node");if(d.moved&&e.type==="pointerup"){if(t)connect(d.id,+t.dataset.id);else if(document.elementFromPoint(e.clientX,e.clientY)?.closest("#stage"))addMenu(e.clientX,e.clientY,d.id)}}
  if(d.type==="pan"&&!d.moved&&d.bare){pick(null);from=null;
-  if(d.link!=null)showMenu(e.clientX,e.clientY,[["Remove connection",()=>change(()=>db.links.splice(+d.link,1)),"bad"]])}
+  if(d.link!=null)showMenu(e.clientX,e.clientY,[["Say how they are connected",()=>linkForm(+d.link)],["Remove connection",()=>change(()=>db.links.splice(+d.link,1)),"bad"]])}
  drag=null;
 }
 addEventListener("pointerup",lift);addEventListener("pointercancel",lift);

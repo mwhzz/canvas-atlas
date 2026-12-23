@@ -4,12 +4,13 @@ const OLD_NAMES="পঞ্চগড়,ঠাকুরগাঁও,নীলফ�
 
 // Stroke icons on a 24px grid.
 const ICONS={
+ gear:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.200"/><circle cx="9" cy="17" r="2.200"/>',
  select:'<path d="M5 3.5l14 7.2-6.2 2L10.300 19z"/>',
  hand:'<path d="M8 12.500V6a1.500 1.500 0 013 0v5m0-6.500a1.500 1.500 0 013 0V11m0-5a1.500 1.500 0 013 0v7m0-3.500a1.500 1.500 0 013 0V15a6 6 0 01-6 6h-1.500a6 6 0 01-4.700-2.300L4.300 15a1.600 1.600 0 012.500-2L8 14.300"/>',
  post:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h5"/>',
  note:'<path d="M5 6h14M5 10.500h9M5 15h14M5 19.500h6"/>',
  profile:'<circle cx="12" cy="8.500" r="4"/><path d="M4.500 20c.8-4 3.800-6 7.500-6s6.700 2 7.500 6"/>',
- globe:'<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c5 5 5 12 0 17M12 3.500c-5 5-5 12 0 17"/>', play:'<path d="M8 5.500v13l10.500-6.500z"/>', up:'<path d="M7 14l5-5 5 5"/>', check:'<path d="M5.500 12.500l4.300 4.300L18.500 8"/>',
+ globe:'<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c5 5 5 12 0 17M12 3.500c-5 5-5 12 0 17"/>', phone:'<path d="M8.500 4H5.500A1.500 1.500 0 004 5.600C4.500 13.500 10.500 19.500 18.400 20a1.500 1.500 0 001.600-1.500v-3l-4-1.500-1.800 1.800a12 12 0 01-6-6L10 8z"/>', mail:'<rect x="3.500" y="5.500" width="17" height="13" rx="2.500"/><path d="M4.500 7.500l7.500 5.500 7.500-5.500"/>', car:'<path d="M4 16v-3.500l2-5A2 2 0 017.900 6h8.200A2 2 0 0118 7.500l2 5V16zM4.500 12h15"/><circle cx="7.500" cy="16.500" r="1.800"/><circle cx="16.500" cy="16.500" r="1.800"/>', clock:'<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/>', folder:'<path d="M3.500 18V6.500A1.500 1.500 0 015 5h4.500l2 2.500H19A1.500 1.500 0 0120.500 9v9a1.500 1.500 0 01-1.500 1.500H5A1.500 1.500 0 013.500 18z"/>', play:'<path d="M8 5.500v13l10.500-6.500z"/>', up:'<path d="M7 14l5-5 5 5"/>', check:'<path d="M5.500 12.500l4.300 4.300L18.500 8"/>',
  table:'<rect x="4" y="5" width="16" height="14" rx="2.500"/><path d="M4 10h16M10 10v9"/>', steps:'<path d="M10 6h10M10 12h10M10 18h10M4.500 6h1M4.500 12h1M4.500 18h1"/>', cube:'<path d="M12 3.500l7.500 4.200v8.600L12 20.500l-7.500-4.200V7.700zM4.500 7.700L12 12l7.500-4.300M12 12v8.500"/>', book:'<path d="M12 6.500C10 5 7 4.700 4 5v13.500c3-.3 6 0 8 1.500 2-1.500 5-1.800 8-1.500V5c-3-.3-6 0-8 1.500zM12 6.500V20"/>',
  topic:'<path d="M9.500 4L7.500 20M16.500 4l-2 16M4.500 9h16M3.500 15h16"/>',
  links:'<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c5 5 5 12 0 17M12 3.500c-5 5-5 12 0 17"/>',
@@ -33,6 +34,8 @@ const ICONS={
  moon:'<path d="M19.500 14.500A8 8 0 019.500 4.500a8 8 0 1010 10z"/>',
  out:'<path d="M8 16L17 7M9.500 7H17v7.500"/>'
 };
+// How sure you are of something, and how good its source is.
+const TRUST={yes:"Confirmed",likely:"Likely",maybe:"Possible",doubt:"Doubtful",no:"False"},SOURCE={a:"Reliable",b:"Usually reliable",c:"Fairly reliable",d:"Not usually reliable",e:"Not reliable",f:"Cannot be judged"};
 const icon=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
 
 // Made-up companies and people, so the app can be explored before adding real ones.

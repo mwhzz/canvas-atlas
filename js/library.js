@@ -1,14 +1,16 @@
 // Library: every profile and post, with search and filters. The canvas only holds what you put on it.
 const COUNTRIES=(()=>{const n=new Intl.DisplayNames("en",{type:"region"}),c="AD AE AF AG AL AM AO AR AT AU AZ BA BB BE BF BG BH BI BJ BN BO BR BS BT BW BY BZ CA CD CF CG CH CI CL CM CN CO CR CU CV CY CZ DE DJ DK DM DO DZ EC EE EG ER ES ET FI FJ FR GA GB GD GE GH GM GN GQ GR GT GW GY HK HN HR HT HU ID IE IL IQ IR IS IT JM JO JP KE KG KH KI KM KN KP KR KW KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MG MH MK ML MM MN MR MT MU MV MW MX MY MZ NA NE NG NI NL NO NP NR NZ OM PA PE PG PH PL PS PT PW PY QA RO RS RU RW SA SB SC SD SE SG SI SK SL SM SN SO SR SS ST SV SY SZ TD TG TH TJ TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VC VE VN VU WS YE ZA ZM ZW".split(" ").map(x=>n.of(x)).sort();return["Bangladesh","India",...c]})();
-const FACETS={platform:"Platform",country:"Country",field:"What they do",topic:"Topic",type:"Type"};
+const FACETS={platform:"Platform",country:"Country",field:"What they do",topic:"Topic",type:"Type",trust:"How sure"};
 const SORTS={new:"Newest first",top:"Most engagement",name:"Name A to Z"};
-const noFilters=()=>({platform:[],country:[],field:[],topic:[],type:[]});
+const noFilters=()=>({platform:[],country:[],field:[],topic:[],type:[],trust:[]});
 let page="library",lib={mode:"profiles",q:"",f:noFilters(),sort:"new",who:0,plat:"",shown:48,open:{}};
-const TYPE={company:"Company",person:"Person"};
+const TYPE={company:"Company",person:"Person",unit:"Group or unit",phone:"Phone number",email:"Email",website:"Website",vehicle:"Vehicle",place:"Place",event:"Event",other:"Other"};
+const TYPE_ICON={phone:"phone",email:"mail",website:"globe",vehicle:"car",place:"map",event:"clock",other:"topic"};
+const isPoster=w=>w.type==="company"||w.type==="person"||w.type==="unit";
 const isPosts=()=>lib.mode==="posts";
 function facetVals(x,k,posts=isPosts()){
- const w=posts?profOf(x.profile):x;if(!w)return[];
- return k==="platform"?(posts?[x.platform]:uniq(w.accounts.map(a=>a.platform))):k==="topic"?(posts?[x.topic]:uniq(index().of.get(w.id).map(p=>p.topic))):[w[k]];
+ const w=posts?profOf(x.profile):x;if(!w)return[];if(k==="trust")return x.trust?[x.trust]:[];
+ return k==="platform"?(posts?[x.platform]:uniq(w.accounts.map(a=>a.platform))):k==="topic"?(posts?[x.topic]:uniq(index().of.get(w.id).map(p=>p.topic))):k==="field"&&!isPoster(w)?[]:[w[k]];
 }
 const fits=(x,skip,posts)=>Object.entries(lib.f).every(([k,v])=>k===skip||!v.length||facetVals(x,k,posts).some(y=>v.includes(y)));
 const engagement=w=>index().of.get(w.id).reduce((a,p)=>a+score(p),0);
@@ -20,21 +22,22 @@ function sorted(l){
  const by={new:(a,b)=>posts?b.date.localeCompare(a.date)||b.id-a.id:b.id-a.id,top:(a,b)=>posts?score(b)-score(a):engagement(b)-engagement(a),name:(a,b)=>nm(a).localeCompare(nm(b))}[lib.sort];
  return[...l].sort((a,b)=>lead(a)-lead(b)||by(a,b));
 }
-const facetName=(k,v)=>k==="platform"?PLAT[v].n:k==="type"?TYPE[v]:v;
+const facetName=(k,v)=>k==="platform"?PLAT[v].n:k==="type"?TYPE[v]:k==="trust"?TRUST[v]:v;
 function rail(pool){
  return Object.entries(FACETS).map(([k,title])=>{
-  const n={};pool.filter(x=>fits(x,k)).forEach(x=>facetVals(x,k).forEach(v=>{if(v)n[v]=(n[v]||0)+1}));lib.f[k].forEach(v=>n[v]??=0);
+  if(k==="trust"&&!has("evidence"))return"";const n={};pool.filter(x=>fits(x,k)).forEach(x=>facetVals(x,k).forEach(v=>{if(v)n[v]=(n[v]||0)+1}));lib.f[k].forEach(v=>n[v]??=0);
   const l=Object.entries(n).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));if(!l.length)return"";const all=lib.open[k]||l.length<9;
   return`<fieldset><legend>${title}</legend>${(all?l:l.slice(0,7)).map(([v,c])=>`<button class="fc" data-act="facet" data-k="${k}" data-v="${esc(v)}" aria-pressed="${lib.f[k].includes(v)}">${k==="platform"?logo(v):'<i class="ck"></i>'}<span>${esc(facetName(k,v))}</span><small>${c}</small></button>`).join("")}${all?"":`<button class="more" data-act="facetAll" data-k="${k}">Show all ${l.length}</button>`}</fieldset>`}).join("");
 }
 const accounts=w=>w.accounts.map(a=>`<span>${logo(a.platform)}${a.followers?short(a.followers):""}</span>`).join("");
-const byline=w=>[w.field||TYPE[w.type],w.country].filter(Boolean).map(esc).join(" · ");
+const byline=w=>[w.field||TYPE[w.type],w.date?when(w.date)+(w.time?" "+w.time:""):"",w.country].filter(Boolean).map(esc).join(" · ");
 function profileCard(w){
  const l=index().of.get(w.id);
+ if(!isPoster(w))return`<article class="pcard" data-act="openProfile" data-id="${w.id}" tabindex="0" role="link" aria-label="${esc(w.name)}">${avatar(w,"big")}<h3 dir="auto">${esc(w.name)}</h3><p>${byline(w)}</p>${w.bio?`<p dir="auto">${esc(w.bio.slice(0,90))}</p>`:""}<footer>${trustTag(w,true)}</footer></article>`;
  return`<article class="pcard" data-act="openProfile" data-id="${w.id}" tabindex="0" role="link" aria-label="${esc(w.name)}">${avatar(w,"big")}<h3>${esc(w.name)}</h3><p>${byline(w)}</p><div class="accts">${accounts(w)}</div>
- <footer><span><b>${l.length}</b> post${l.length===1?"":"s"}</span><span><b>${short(engagement(w))}</b> engagement</span></footer></article>`;
+ <footer><span><b>${l.length}</b> post${l.length===1?"":"s"}</span><span class="f-num"><b>${short(engagement(w))}</b> engagement</span></footer></article>`;
 }
-const tile=p=>`<article class="tile" data-act="openPost" data-id="${p.id}" tabindex="0" role="link" aria-label="Post by ${esc(nameOf(p))}">${social(p)}<footer>${p.topic?`<span style="--c:${wire(p.topic)}"><b class="dot"></b>${esc(p.topic)}</span>`:"<span></span>"}<button class="${index().on.has(p.id)?"ghost":"soft"}" data-act="locate" data-id="${p.id}">${index().on.has(p.id)?"On canvas":"Put on canvas"}</button></footer></article>`;
+const tile=p=>`<article class="tile" data-act="openPost" data-id="${p.id}" tabindex="0" role="link" aria-label="Post by ${esc(nameOf(p))}">${social(p)}<footer>${p.topic?`<span style="--c:${wire(p.topic)}"><b class="dot"></b>${esc(p.topic)}</span>`:"<span></span>"}${trustTag(p)}<button class="${index().on.has(p.id)?"ghost":"soft"}" data-act="locate" data-id="${p.id}">${index().on.has(p.id)?"On canvas":"Put on canvas"}</button></footer></article>`;
 // Row order is kept: the first posts fill the top row.
 function masonry(l){
  const w=$("libMain").clientWidth-8,n=Math.max(1,Math.floor((w+20)/320)),cols=Array.from({length:n},()=>[]);l.forEach((p,i)=>cols[i%n].push(tile(p)));
@@ -45,7 +48,7 @@ function results(){
  const posts=isPosts(),{pool,list}=found(),l=sorted(list),active=Object.entries(lib.f).flatMap(([k,v])=>v.map(x=>[k,x])),other=found(!posts).list.length,count={posts:posts?l.length:other,profiles:posts?other:l.length};
  $("rail").innerHTML=rail(pool);
  $("libHead").innerHTML=`<div class="seg">${["profiles","posts"].map(m=>`<button class="${m===lib.mode?"on":""}" data-act="libMode" data-v="${m}" aria-pressed="${m===lib.mode}">${m==="posts"?"Posts":"Profiles"}<small>${count[m]}</small></button>`).join("")}</div>
- <div class="hold"><button class="ghost only-s" data-act="showRail">Filters${active.length?` (${active.length})`:""}</button><button class="ghost" data-act="sortMenu" aria-haspopup="menu">${SORTS[lib.sort]}${icon("down")}</button>${l.length?`<button class="soft hide-s" data-act="putAll">Put ${posts?"posts":"profiles"} on canvas</button>`:""}</div>
+ <div class="hold"><button class="ghost only-s" data-act="showRail">Filters${active.length?` (${active.length})`:""}</button><button class="ghost" data-act="sortMenu" aria-haspopup="menu">${SORTS[lib.sort]}${icon("down")}</button>${l.length?`<button class="ghost hide-s" data-act="saveList">Save to Excel</button><button class="soft hide-s" data-act="putAll">Put ${posts?"posts":"profiles"} on canvas</button>`:""}</div>
  ${active.length?`<div class="chips">${active.map(([k,v])=>`<button data-act="facet" data-k="${k}" data-v="${esc(v)}" aria-label="Remove filter ${esc(facetName(k,v))}">${esc(facetName(k,v))}${icon("close")}</button>`).join("")}<button class="clear" data-act="clearLib">Clear all</button></div>`:""}`;
  $("libBody").innerHTML=!l.length?`<div class="zero"><h2>Nothing matches yet.</h2><p>${lib.q?`No ${lib.mode} contain “${esc(lib.q)}” with these filters.`:"Try removing a filter."}${other?` There ${other===1?"is":"are"} ${other} in ${posts?"profiles":"posts"}.`:""}</p><div>${other?`<button class="solid" data-act="libMode" data-v="${posts?"profiles":"posts"}">See ${posts?"profiles":"posts"}</button>`:""}<button class="soft" data-act="clearLib">Clear search and filters</button></div></div>`
   :(posts?masonry(l.slice(0,lib.shown)):`<div class="pgrid">${l.slice(0,lib.shown).map(profileCard).join("")}</div>`)+more(l.length);
@@ -54,12 +57,14 @@ function results(){
 function profilePage(w){
  const all=[...index().of.get(w.id)].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id),l=all.filter(p=>!lib.plat||p.platform===lib.plat),a=w.accounts.find(a=>a.platform===lib.plat),pl=uniq([...w.accounts.map(a=>a.platform),...all.map(p=>p.platform)]),tp=group(l,"topic");
  $("library").innerHTML=`<div class="who"><button class="ghost back" data-act="backLib">${icon("undo")}Library</button>
- <header>${avatar(w,"huge")}<div><h1>${esc(w.name)}</h1><p>${byline(w)}</p>${w.bio?`<p class="bio">${esc(w.bio)}</p>`:""}</div>
- <div class="hold"><button class="solid" data-act="postFor" data-id="${w.id}">Add post</button><button class="soft" data-act="putProfile" data-id="${w.id}">Put on canvas</button><button class="soft" data-act="editProfile" data-id="${w.id}">Edit</button><button class="ghost sq" data-act="profileMenu" data-id="${w.id}" aria-label="More options" aria-haspopup="menu">${icon("more")}</button></div></header>
- <div class="ptabs"><button data-act="platTab" data-v="" aria-pressed="${!lib.plat}"><b>All</b><small>${plural(all.length,"post")}</small></button>${pl.map(k=>{const c=w.accounts.find(a=>a.platform===k),n=all.filter(p=>p.platform===k).length;return`<button data-act="platTab" data-v="${k}" aria-pressed="${lib.plat===k}">${logo(k)}<b>${PLAT[k].n}</b><small>${c?.followers?short(c.followers)+" followers, ":""}${plural(n,"post")}</small></button>`}).join("")}<button data-act="editProfile" data-id="${w.id}" class="plus">${icon("plus")}Add account</button></div>
+ <header>${avatar(w,"huge")}<div><h1>${esc(w.name)}</h1><p>${byline(w)}</p>${w.bio?`<p class="bio" dir="auto">${esc(w.bio)}</p>`:""}${w.trust||w.source||w.why?`<p class="facts">${trustTag(w)}${[w.source?"Source: "+SOURCE[w.source]:"",w.why].filter(Boolean).map(esc).join(". ")}</p>`:""}</div>
+ <div class="hold">${isPoster(w)?`<button class="solid" data-act="postFor" data-id="${w.id}">Add post</button>`:""}<button class="soft" data-act="putProfile" data-id="${w.id}">Put on canvas</button><button class="soft" data-act="editProfile" data-id="${w.id}">Edit</button><button class="ghost sq" data-act="profileMenu" data-id="${w.id}" aria-label="More options" aria-haspopup="menu">${icon("more")}</button></div></header>
+ ${isPoster(w)&&w.type!=="unit"&&!profOf(w.who)?"":`<div class="tline">${isPoster(w)&&w.type!=="unit"?"":placeLine(w)}${w.who&&profOf(w.who)?`<button class="soft" data-act="openProfile" data-id="${w.who}">Belongs to ${esc(profOf(w.who).name)}</button>`:""}</div>`}${structureOf(w)}${ties(w)}
+ <div class="ptabs"${isPoster(w)?"":" hidden"}><button data-act="platTab" data-v="" aria-pressed="${!lib.plat}"><b>All</b><small>${plural(all.length,"post")}</small></button>${pl.map(k=>{const c=w.accounts.find(a=>a.platform===k),n=all.filter(p=>p.platform===k).length;return`<button data-act="platTab" data-v="${k}" aria-pressed="${lib.plat===k}">${logo(k)}<b>${PLAT[k].n}</b><small>${c?.followers?short(c.followers)+" followers, ":""}${plural(n,"post")}</small></button>`}).join("")}<button data-act="editProfile" data-id="${w.id}" class="plus">${icon("plus")}Add account</button></div>
  ${(a&&safeUrl(a.url))||tp.length?`<div class="tline">${a&&safeUrl(a.url)?`<a class="soft" href="${esc(a.url)}" target="_blank" rel="noopener">Open ${PLAT[a.platform].n}${icon("out")}</a>`:""}${tp.slice(0,8).map(t=>`<button class="ghost" data-act="topicLib" data-v="${esc(t.name)}" style="--c:${wire(t.name)}"><b class="dot"></b>${esc(t.name)} ${t.n}</button>`).join("")}</div>`:""}
  <div id="libMain">${""}</div></div>`;
- $("libMain").innerHTML=l.length?masonry(l.slice(0,lib.shown))+more(l.length):`<div class="zero"><h2>No ${lib.plat?PLAT[lib.plat].n+" ":""}posts saved yet.</h2><p>Copy a post link and paste it here, or add one by hand.</p><div><button class="solid" data-act="postFor" data-id="${w.id}">Add post</button></div></div>`;
+ if(!isPoster(w)){const m=mentions(w);$("libMain").innerHTML=m.length?`<h2 class="mh">Seen in ${plural(m.length,"post")}</h2>`+masonry(m.slice(0,lib.shown))+more(m.length):""}
+ else $("libMain").innerHTML=l.length?masonry(l.slice(0,lib.shown))+more(l.length):`<div class="zero"><h2>No ${lib.plat?PLAT[lib.plat].n+" ":""}posts saved yet.</h2><p>Copy a post link and paste it here, or add one by hand.</p><div><button class="solid" data-act="postFor" data-id="${w.id}">Add post</button></div></div>`;
  hydrate($("library"));
 }
 function drawLibrary(){
@@ -76,19 +81,20 @@ let qt=0;
 $("library").addEventListener("input",e=>{if(e.target.id!=="lq")return;lib.q=e.target.value;lib.shown=48;clearTimeout(qt);qt=setTimeout(results,db.posts.length>800?120:0)});
 let lw=0;addEventListener("resize",()=>{if(page==="library"&&innerWidth!==lw){lw=innerWidth;clearTimeout(qt);qt=setTimeout(drawLibrary,120)}});
 function go(v){
- page=v;document.body.dataset.page=v;stage.inert=v!=="canvas";$("library").hidden=v!=="library";$("research").hidden=v!=="research";$("world").hidden=v!=="world";hideMenu();
+ page=allow(v);document.body.dataset.page=v;stage.inert=v!=="canvas";$("library").hidden=v!=="library";$("research").hidden=v!=="research";$("world").hidden=v!=="world";$("case").hidden=v!=="case";hideMenu();
  try{localStorage.setItem("canvasAtlasPage",v)}catch(e){}
- drawBars();v==="library"?drawLibrary():v==="research"?drawResearch():v==="world"?openWorld():drawPanel();
+ drawBars();v==="library"?drawLibrary():v==="research"?drawResearch():v==="world"?openWorld():v==="case"?drawCase():drawPanel();
 }
 function openLibrary(f={},mode="posts"){lib={...lib,mode,q:"",f:{...noFilters(),...f},who:0,shown:48};document.body.classList.remove("rail-on");go("library")}
 function openProfile(id){lib.who=id;lib.plat="";lib.shown=48;go("library")}
-function focusSearch(){if(page==="research"){$("rq")?.focus();return}if(page==="world"){$("wq")?.focus();return}if(page!=="library"||lib.who){lib.who=0;go("library")}$("lq")?.focus();$("lq")?.select()}
+function focusSearch(){if(page==="research"){$("rq")?.focus();return}if(page==="world"){$("wq")?.focus();return}if(page==="case"){lib.who=0;go("library")}if(page!=="library"||lib.who){lib.who=0;go("library")}$("lq")?.focus();$("lq")?.select()}
 
 // One post with its comments.
 function openPost(id){
  const p=postOf(id),w=p&&profOf(p.profile);if(!p)return;
  const html=`<div class="pv">${social(p,true)}</div><div class="pd"><div class="pd-top"><button type="button" class="mini" data-act="openProfile" data-id="${w.id}">${avatar(w)}<span><b>${esc(w.name)}</b><small>${byline(w)}</small></span></button><button type="button" class="ghost sq" data-close aria-label="Close">${icon("close")}</button></div>
  <div class="tags">${p.topic?`<button type="button" class="soft" data-act="topicLib" data-v="${esc(p.topic)}" style="--c:${wire(p.topic)}"><b class="dot"></b>${esc(p.topic)}</button>`:""}${safeUrl(p.link)?`<a class="soft" href="${esc(p.link)}" target="_blank" rel="noopener">Open on ${PLAT[p.platform].n}${icon("out")}</a>`:""}</div>
+ ${proofHTML(p)}
  <h3>Comments worth keeping</h3><div class="cl">${p.comments.map(c=>`<div>${avatar(c)}<div><b>${esc(c.name)}</b><p>${rich(c.text)}</p></div><button type="button" class="ghost sq" data-act="dropComment" data-id="${p.id}" data-c="${c.id}" aria-label="Delete comment">${icon("close")}</button></div>`).join("")||'<p class="mute">None saved yet. Add the ones that show what people think.</p>'}</div>
  <div class="ca"><input name="cn" placeholder="Name" aria-label="Commenter name" autocomplete="off"><input name="ct" placeholder="What they said" aria-label="Comment" autocomplete="off"><button class="solid">Add</button></div>
  <footer><button type="button" class="ghost bad" data-act="deletePost" data-id="${p.id}">Delete</button><span></span><button type="button" class="soft" data-act="editPost" data-id="${p.id}">Edit</button><button type="button" class="soft" data-act="locate" data-id="${p.id}">${index().on.has(p.id)?"Find on canvas":"Put on canvas"}</button></footer></div>`;

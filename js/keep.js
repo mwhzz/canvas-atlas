@@ -1,0 +1,100 @@
+// Keeping data safe: backup files of any size, a folder that is kept up to date by itself, and use without internet.
+
+// A backup file is one line of JSON that lists its parts, then the parts themselves. Large files are never turned into text.
+const MAGIC="CANVASATLAS2\n";
+async function pack(parts){
+ const w=vault?.write?await lockInfo():null,list=[],out=[];
+ for(const p of parts){let b=p.blob,iv="";if(w){const r=await seal(await b.arrayBuffer());b=new Blob([r.data]);iv=await b64(r.iv)}list.push({id:p.id,type:p.blob.type,size:b.size,...(iv?{iv}:{})});out.push(b)}
+ return new Blob([MAGIC,JSON.stringify({...(w?{n:w.n,salt:await b64(w.salt),wiv:await b64(w.iv),key:await b64(w.key)}:{}),parts:list}),"\n",...out],{type:"application/octet-stream"});
+}
+// Gives back a list of {id, get()}. Asks for the password once when the parts are locked.
+const opened=new Map();
+async function readParts(file){
+ if(await file.slice(0,MAGIC.length).text()!==MAGIC)throw new Error("Not a backup");
+ let at=MAGIC.length,head="",end=-1;while(end<0){const t=await file.slice(at+head.length,at+head.length+262144).text();if(!t)throw new Error("Not a backup");head+=t;end=head.indexOf("\n")}
+ const h=JSON.parse(head.slice(0,end));at+=utf(head.slice(0,end)).length+1;let key=null;
+ if(h.key){if(!canLock())throw new Error("https");key=opened.get(h.key)||await askKey(h);opened.set(h.key,key)}
+ if(h.parts.reduce((a,p)=>a+p.size,at)>file.size)throw new Error("cut");
+ return h.parts.map(p=>{const b=file.slice(at,at+=p.size);return{id:p.id,get:async()=>new Blob([key?await unseal({iv:await unb64(p.iv),data:await b.arrayBuffer()},key):b],{type:p.type})}});
+}
+const askKey=h=>new Promise((ok,no)=>{let done=false;
+ openDialog(`<h2>This backup is locked</h2><label>Password it was made with<input name="p" type="password" autofocus></label><p class="err" role="alert" hidden>That password is not right.</p>${FOOT("Open backup")}`,d=>{(async()=>{const raw=await openWrap(d.p,{n:h.n,salt:await unb64(h.salt),iv:await unb64(h.wiv),key:await unb64(h.key)});if(!raw){dlg.querySelector(".err").hidden=false;return}const k=await useKey(raw);done=true;dlg.close();ok(k)})().catch(no);return false});
+ dlg.addEventListener("close",()=>{if(!done)no(null)},{once:true})});
+const jsonPart=(id,o)=>({id,blob:new Blob([typeof o==="string"?o:JSON.stringify(o)],{type:"application/json"})});
+const fileSlug=s=>s.replace(/[^\p{L}\p{M}\p{N}]+/gu,"-").replace(/^-|-$/g,"").toLowerCase().slice(0,60)||"canvas-atlas";
+const lastBackup=v=>{try{if(v)localStorage.setItem("canvasAtlasBackup",v);return+localStorage.getItem("canvasAtlasBackup")||0}catch(e){return 0}};
+async function backup(){
+ toast("Making the backup…");const parts=[jsonPart("data",db)],seen=new Set;let gone=0;
+ for(const m of mediaRefs(db)){if(seen.has(m.id)||m.id>=FROM_SERVER)continue;seen.add(m.id);const b=await mediaGet(m.id).catch(()=>null);b?parts.push({id:m.id,blob:b}):gone++}
+ const a=document.createElement("a");a.href=URL.createObjectURL(await pack(parts));a.download=`${fileSlug(db.name)}-${isoToday()}.atlas`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);
+ lastBackup(Date.now());toast(gone?`Backup downloaded. ${plural(gone,"file")} could not be read and ${gone===1?"is":"are"} not in it.`:"Backup downloaded with every file");
+}
+// Reads the new kind of backup and the older .json kind.
+async function readBackup(file){
+ if(await file.slice(0,MAGIC.length).text()!==MAGIC)return normalize(await openBackup(JSON.parse(await file.text())));
+ const parts=await readParts(file),d=normalize(JSON.parse(await(await parts.find(p=>p.id==="data").get()).text()));
+ for(const p of parts)if(+p.id)await mediaSet(+p.id,await p.get());return d;
+}
+
+// The folder. Each case gets one file a day and the newest seven are kept. Pictures and files are written once.
+let fold1=null,foldState="off",foldBusy=false;const foldDue=new Set;
+const canFold=()=>"showDirectoryPicker"in window;
+const putFold=()=>idb("kv","readwrite",o=>fold1?o.put(fold1,"folder"):o.delete("folder"));
+const mark=s=>{let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return(h>>>0).toString(36)+s.length};
+const foldMode=async()=>{const w=vault?.write&&await lockInfo();return w?await b64(w.salt):"open"};
+async function put(dir,name,blob){const f=await dir.getFileHandle(name,{create:true}),w=await f.createWritable();try{await w.write(blob);await w.close()}catch(e){await w.abort?.().catch(()=>{});throw e}}
+async function syncFolder(all){
+ if(!fold1||foldState==="ask"||foldBusy)return;foldBusy=true;
+ try{await(navigator.locks?.request("canvasAtlasFolder",{ifAvailable:true},l=>l?writeFolder(all):0)??writeFolder(all));foldState="on"}
+ catch(e){foldState=e?.name==="NotAllowedError"?"ask":"bad";console.warn("Folder backup",e)}
+ foldBusy=false;paintFold();if(foldDue.size&&foldState==="on")foldSoon();
+}
+async function writeFolder(all){
+ const dir=fold1.dir,mode=await foldMode(),fresh=mode!==fold1.mode;if(fresh){fold1.done={};fold1.files=[];fold1.mode=mode}
+ const keys=all||fresh?[...cases.list.map(c=>caseKey(c.id)),"research"]:[...foldDue];foldDue.clear();
+ const files=await dir.getDirectoryHandle("files",{create:true}),have=new Set(fold1.files);
+ try{for(const k of keys){
+  const s=await kvGet(k);if(!s)continue;const m=mark(s);if(fold1.done[k]===m)continue;const d=JSON.parse(s),refs=k==="research"?fileRefs(d):mediaRefs({posts:[],profiles:[],notes:[],...d,research:null});
+  for(const r of refs){if(!r||have.has(r.id)||r.id>=FROM_SERVER)continue;const b=await mediaGet(r.id).catch(()=>null);if(!b)continue;await put(files,r.id+".atlas",await pack([{id:r.id,blob:b}]));have.add(r.id);fold1.files.push(r.id)}
+  const id=k.replace(/\W/g,"-");await put(dir,`${id}--${isoToday()}.atlas`,await pack([jsonPart("data",s)]));fold1.done[k]=m;
+  // Files made before the lock was turned on or off must not stay beside the new ones.
+  const l=[];for await(const n of dir.keys())if(n.startsWith(id+"--")&&n.endsWith(".atlas"))l.push(n);l.sort().reverse();for(const n of fresh?l.slice(1):l.slice(7))await dir.removeEntry(n).catch(()=>{});
+ }
+ }catch(e){keys.forEach(k=>foldDue.add(k));throw e}
+ finally{if(fold1)await putFold()}
+ fold1.at=Date.now();lastBackup(fold1.at);await putFold();
+}
+function foldSoon(){clearTimeout(foldSoon.t);foldSoon.t=setTimeout(()=>syncFolder(),8e3)}
+function noteFold(k){if(fold1){foldDue.add(k);foldDue.add("research");foldSoon()}else nudge()}
+async function pickFold(){
+ let dir;try{dir=await showDirectoryPicker({id:"canvasAtlas",mode:"readwrite"})}catch(e){if(e.name!=="AbortError")toast("This browser did not allow a folder");return}
+ fold1={dir,name:dir.name,done:{},files:[],at:0,mode:""};foldState="on";await putFold();toast("Saving everything to the folder…");await flush();await saving;await syncFolder(true);toast(foldState==="on"?`Backed up to ${dir.name}. It stays up to date by itself.`:"The folder could not be written");
+}
+async function resumeFold(){if(await fold1.dir.requestPermission({mode:"readwrite"})!=="granted")return;foldState="on";await syncFolder(true);toast(foldState==="on"?"Backup is up to date":"The folder could not be written")}
+async function stopFold(){fold1=null;foldState="off";foldDue.clear();await putFold();paintFold();toast("Automatic backup is off. The files in the folder stay there.")}
+const foldText=()=>!canFold()?"This browser cannot write to a folder. Chrome and Edge can. Download a backup instead.":!fold1?"Choose a folder, best on another disk or a synced drive.":foldState==="ask"?`Paused. ${fold1.name} needs your permission again.`:foldState==="bad"?`${fold1.name} could not be written. Is the disk connected?`:`${fold1.name}, ${fold1.at?"last saved "+stamp(fold1.at):"starting"}`;
+function paintFold(){const b=$("foldBtn"),stuck=fold1&&(foldState==="ask"||foldState==="bad");b.hidden=!stuck;b.textContent=foldState==="ask"?"Resume backup":"Backup failed";const t=dlg.querySelector("[data-fold]");if(t)t.textContent=foldText()}
+async function startFold(){
+ try{fold1=await idb("kv","readonly",o=>o.get("folder"))||null}catch(e){}if(!fold1)return;
+ try{foldState=await fold1.dir.queryPermission({mode:"readwrite"})==="granted"?"on":"ask"}catch(e){foldState="bad"}paintFold();if(foldState==="on")setTimeout(()=>syncFolder(true),4e3);
+}
+// Brings cases back from a folder. They open as new cases, so nothing here is replaced.
+async function fromFolder(){
+ let dir;try{dir=await showDirectoryPicker({id:"canvasAtlas"})}catch(e){return}const l=[];for await(const[n,h]of dir.entries()){const m=/^(board|case-\d+|research)--(\d{4}-\d\d-\d\d)\.atlas$/.exec(n);if(m)l.push({n,h,k:m[1],day:m[2]})}
+ const good=[];let shut=0;for(const x of l.sort((a,b)=>b.day.localeCompare(a.day)))try{x.d=JSON.parse(await(await(await readParts(await x.h.getFile()))[0].get()).text());if(x.k==="research"||[x.d.posts,x.d.profiles,x.d.notes].some(l=>l?.length))good.push(x)}catch(e){if(e===null)return;shut++}
+ if(!good.length)return toast(shut?"The backups in this folder could not be read":"There are no Canvas Atlas backups in this folder");
+ const seen=new Set;openDialog(`<h2>Bring back from ${esc(dir.name)}</h2><p>Each one opens as a new case. Nothing here is replaced.</p><div class="alist picks">${good.map((x,i)=>{const first=!seen.has(x.k);seen.add(x.k);return`<label class="wrow"><input type="checkbox" name="b${i}"${first?" checked":""}><b dir="auto">${x.k==="research"?"Research":esc(x.d.name)}</b><small>${when(x.day,"full")}</small></label>`}).join("")}</div>${shut?`<p class="mute">${plural(shut,"file")} could not be read.</p>`:""}${FOOT("Bring back")}`,d=>{setTimeout(async()=>{
+  const files=await dir.getDirectoryHandle("files").catch(()=>null);let lost=0;const fetch1=async r=>{if(!r||r.id>=FROM_SERVER||await mediaGet(r.id).catch(()=>null))return;try{const p=await readParts(await(await files.getFileHandle(r.id+".atlas")).getFile());await mediaSet(r.id,await p[0].get())}catch(e){lost++}};
+  toast("Bringing back…");for(const[i,x]of good.entries()){if(!d["b"+i])continue;if(x.k==="research"){const r=cleanResearch(x.d);for(const f of fileRefs(r))await fetch1(f);if(!db.research.topics.length)change(()=>db.research=r);else{const old=db.research;db.research={...old,topics:[...old.topics,...r.topics.filter(t=>!old.topics.some(o=>o.id===t.id))],works:[...old.works,...r.works.filter(t=>!old.works.some(o=>o.id===t.id))]};save()}continue}
+   const c=normalize(x.d);for(const m of mediaRefs({...c,research:null}))await fetch1(m);await newCase(c)}
+  render();toast(lost?`Done, but ${plural(lost,"picture or file")} could not be found`:"Everything is back")})});
+}
+
+// The browser is asked not to clear this data by itself, and people without a folder are reminded now and then.
+let nudged=false;
+function nudge(){
+ if(nudged||!db.posts.length)return;nudged=true;navigator.storage?.persist?.().catch(()=>{});
+ if(net||db.posts.length+db.profiles.length<15)return;const t=lastBackup();if(!t)return void lastBackup(Date.now()-6*DAY);if(Date.now()-t>7*DAY)setTimeout(()=>toast("It has been a week since your last backup.",["Back up",canFold()?settings:backup]),5e3);
+}
+// After the first visit over HTTPS, the app opens without internet. The college server does not need this.
+if("serviceWorker"in navigator&&/^https?:/.test(location.protocol)&&!document.querySelector('meta[name="atlas-server"]'))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
