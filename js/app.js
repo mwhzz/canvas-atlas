@@ -8,7 +8,7 @@ function useTool(k){
  else if(k==="topic")ask({title:"Add a topic",label:"Topic name",ok:"Add topic",list:topics()},v=>{
   const old=db.notes.find(n=>n.topic===v);if(old)return focusNode(old.id);
   change(()=>{const r=place({topic:v});db.notes.forEach(n=>{if(n.pid&&db.posts.find(p=>p.id===n.pid)?.topic===v)db.links.push([r.id,n.id])})})});
- else{let n;change(()=>n=place(k==="note"?{text:""}:{kind:k,items:[]}));elOf(n.id).querySelector("textarea,input")?.focus({preventScroll:true})}
+ else{let n;change(()=>n=place(k==="note"?{text:""}:{kind:k,items:[]}));reveal(n.id);elOf(n.id).querySelector("textarea,input")?.focus({preventScroll:true})}
 }
 function drawBars(){
  document.body.dataset.tool=tool;
@@ -44,16 +44,28 @@ addEventListener("pointerover",tipFor);addEventListener("focusin",tipFor);
 const dlg=$("dlg");
 function openDialog(html,submit){
  dlg.innerHTML=`<form method="dialog" novalidate>${html}</form>`;
- dlg.querySelector("form").onsubmit=e=>{e.preventDefault();if(submit(Object.fromEntries(new FormData(e.target)))!==false)dlg.close()};
+ dlg.querySelector("form").onsubmit=e=>{e.preventDefault();const again=e.submitter?.dataset.again;if(submit(Object.fromEntries(new FormData(e.target)))!==false){dlg.close();if(again)dlg.dispatchEvent(new Event("again"))}};
  dlg.showModal();
 }
 dlg.addEventListener("input",()=>{const e=dlg.querySelector(".err");if(e)e.hidden=true});
+dlg.addEventListener("close",()=>at=null);
+dlg.addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();dlg.querySelector("footer .solid").click()}});
 dlg.onclick=e=>{if(e.target.closest("[data-close]"))dlg.close()};
-const FOOT=ok=>`<footer><button type="button" class="soft" data-close>Cancel</button><button class="solid">${ok}</button></footer>`;
+const FOOT=(ok,extra="")=>`<footer><button type="button" class="soft" data-close>Cancel</button><button class="solid">${ok}</button>${extra}</footer>`;
 function ask({title,label,ok,value="",list=[]},fn){
  openDialog(`<h2>${title}</h2><label>${label}<input name="v" value="${esc(value)}" list="dl" autocomplete="off" autofocus></label><datalist id="dl">${list.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>${FOOT(ok)}`,d=>{if(!d.v.trim())return false;fn(d.v.trim())});
 }
 const sure=(title,text,ok,fn)=>openDialog(`<h2>${title}</h2><p>${text}</p>${FOOT(ok)}`,fn);
+// "Add and start another" keeps the topic and district.
+let last={};
+dlg.addEventListener("again",()=>postForm(0,last));
+// Page name from a social link, when the address contains one.
+function nameFrom(u){
+ try{const x=new URL(u),s=decodeURIComponent(x.pathname.split("/")[1]||"");
+  if(!/(^|\.)(facebook|instagram|tiktok|x|twitter|youtube|threads)\.(com|net)$/.test(x.hostname))return"";
+  return/^(share|watch|groups|reel|reels|p|photo|photos|story\.php|permalink\.php|profile\.php|photo\.php|stories|shorts|playlist|i|t|tv|hashtag|explore|events|marketplace|search|v|video|live|channel|c|user)?$/i.test(s)?"":s.replace(/^@/,"");
+ }catch(e){return""}
+}
 function postForm(id,preset={}){
  const p=db.posts.find(x=>x.id===id)||{date:new Date().toLocaleDateString("en-CA"),...preset};
  const f=(k,l,a="")=>`<label>${l}<input name="${k}" value="${esc(p[k])}" ${a}></label>`;
@@ -61,7 +73,7 @@ function postForm(id,preset={}){
  ${f("name","Page or profile name",'autofocus autocomplete="off"')}<p class="err" hidden>Enter a page or profile name.</p>
  <label>Post text or your note<textarea name="text" rows="4">${esc(p.text)}</textarea></label>${f("link","Link",'type="url" inputmode="url" placeholder="https://"')}
  <div class="two">${f("topic","Topic",'list="dl" autocomplete="off"')}<label>District<select name="area">${opts(DISTRICTS.map(d=>d[0]).sort(),p.area,"None")}</select></label></div><datalist id="dl">${topics().map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
- <div class="four">${f("date","Date",'type="date"')}${f("like","Likes",'type="number" min="0"')}${f("com","Comments",'type="number" min="0"')}${f("share","Shares",'type="number" min="0"')}</div>${FOOT(id?"Save changes":"Add post")}`,d=>{
+ <div class="four">${f("date","Date",'type="date"')}${f("like","Likes",'type="number" min="0"')}${f("com","Comments",'type="number" min="0"')}${f("share","Shares",'type="number" min="0"')}</div>${FOOT(id?"Save changes":"Add post",id?"":'<button class="ghost again" data-again="1">Add and start another</button>')}`,d=>{
   Object.keys(d).forEach(k=>d[k]=d[k].trim());
   if(!d.name){dlg.querySelector(".err").hidden=false;dlg.querySelector("[name=name]").focus();return false}
   if(d.link&&!/^[a-z][\w+.-]*:/i.test(d.link))d.link="https://"+d.link;
@@ -69,9 +81,10 @@ function postForm(id,preset={}){
   let n;change(()=>{
    if(id){Object.assign(db.posts.find(x=>x.id===id),d);return}
    const np={id:uid(),...d};db.posts.push(np);const root=d.topic&&db.notes.find(x=>x.topic===d.topic);n=place({pid:np.id});
-   if(root)db.links.push([root.id,n.id]);
+   if(root&&!linked(root.id,n.id))db.links.push([root.id,n.id]);
   });
-  toast(id?"Post updated":"Post added");
+  if(n)reveal(n.id);last={topic:d.topic,area:d.area};
+  toast(id?"Post updated":"Post added",id?undefined:["Undo",undo]);
  });
 }
 function deletePost(id){
@@ -118,7 +131,10 @@ $("restoreFile").onchange=async e=>{
   sure("Restore this backup?",`It has ${plural(d.posts.length,"post")} and replaces what is on your board now.`,"Restore",()=>{change(()=>{db=d;sel=null});fit();toast("Backup restored",["Undo",undo])})}
  catch(x){toast("This file is not a Canvas Atlas backup")}
 };
-addEventListener("paste",e=>{const f=[...e.clipboardData.files].filter(f=>f.type.startsWith("image/"));if(f.length&&!dlg.open){e.preventDefault();addImages(f,sel)}});
+addEventListener("paste",e=>{const f=[...e.clipboardData.files].filter(f=>f.type.startsWith("image/"));if(dlg.open)return;if(f.length){e.preventDefault();addImages(f,sel);return}
+ if(e.target.closest?.("input,textarea,select"))return;
+ const t=e.clipboardData.getData("text/plain").trim();if(!t)return;e.preventDefault();hideMenu();
+ postForm(0,/^https?:\/\/\S+$/i.test(t)?{link:t,name:nameFrom(t)}:{text:t})});
 stage.addEventListener("dragover",e=>e.preventDefault());
 stage.addEventListener("drop",e=>{e.preventDefault();const f=[...e.dataTransfer.files].filter(f=>f.type.startsWith("image/"));if(f.length)addImages(f,+e.target.closest(".node")?.dataset.id)});
 

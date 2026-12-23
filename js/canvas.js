@@ -47,7 +47,7 @@ function drawCanvas(){
  drawLines();
  $("empty").hidden=db.notes.length>0;
  $("empty").innerHTML=db.posts.length?`<h1>Your canvas is clear.</h1><p>Your ${db.posts.length} saved posts are in the panel. Lay them out by topic to start connecting them.</p><div><button class="solid" data-act="arrange">Arrange by topic</button></div>`
-  :`<h1>See what people are talking about.</h1><p>Save a post you noticed, tag its topic and district, then connect the dots.</p><div><button class="solid" data-act="newPost">Add your first post</button><button class="soft" data-act="sample">Open a sample board</button></div>`;
+  :`<h1>See what people are talking about.</h1><p>Save a post you noticed, tag its topic and district, then connect the dots. You can also paste a link anywhere here.</p><div><button class="solid" data-act="newPost">Add your first post</button><button class="soft" data-act="sample">Open a sample board</button></div>`;
 }
 function drawView(){
  space.style.transform=`translate(${view.x}px,${view.y}px) scale(${view.z})`;
@@ -85,7 +85,23 @@ function spot(){
  tries.sort((a,b)=>Math.hypot(a[0]-x,a[1]-y)-Math.hypot(b[0]-x,b[1]-y));
  const t=tries.find(t=>free(...t));return t?{x:t[0],y:t[1]}:{x:x+28,y:y+28};
 }
-function place(o){const n={id:uid(),...spot(),...o};db.notes.push(n);sel=n.id;return n}
+// Where the next card goes when the user chose a spot, and the card it was dragged from.
+let at=null;
+function place(o){
+ const n={id:uid(),...(at?{x:at.x,y:at.y}:spot()),...o};db.notes.push(n);sel=n.id;
+ if(at?.from&&nodeOf(at.from))db.links.push([at.from,n.id]);
+ return n;
+}
+function addMenu(cx,cy,from){
+ const r=stage.getBoundingClientRect(),p={x:Math.round((cx-r.left-view.x)/view.z)-(from?0:W/2),y:Math.round((cy-r.top-view.y)/view.z)-PORT,from},t=from&&nodeOf(from).topic;
+ const go=k=>()=>{at=p;if(k==="post")postForm(0,t?{topic:t}:{});else useTool(k);if(!dlg.open)at=null};
+ showMenu(cx,cy,[["New post",go("post")],["Note",go("note")],["Topic",go("topic")],["Links",go("links")],["Moodboard",go("board")]]);
+}
+// Pan only when a card is partly out of sight.
+function reveal(id){
+ const e=elOf(id);if(!e)return;const b=e.getBoundingClientRect(),s=stage.getBoundingClientRect(),c=clear();
+ if(b.left-s.left<c.l||b.top-s.top<c.t||b.right-s.left>c.r||b.bottom-s.top>c.b)focusNode(id);
+}
 const linked=(a,b)=>db.links.some(l=>l.includes(a)&&l.includes(b));
 function connect(a,b){if(a===b)return;if(linked(a,b))return toast("Those two are already connected");change(()=>db.links.push([a,b]))}
 function removeNode(id){change(()=>{db.notes=db.notes.filter(n=>n.id!==id);db.links=db.links.filter(l=>!l.includes(id));if(sel===id)sel=null});toast("Removed from canvas",["Undo",undo])}
@@ -146,7 +162,7 @@ function lift(e){
  if(pinch){if(pts.size<2)pinch=null;return}
  const d=drag;if(!d)return;
  if(d.type==="node"&&d.moved)endNode();
- if(d.type==="wire"){drawLines();const t=document.elementFromPoint(e.clientX,e.clientY)?.closest(".node");if(d.moved&&t&&e.type==="pointerup")connect(d.id,+t.dataset.id)}
+ if(d.type==="wire"){drawLines();const t=document.elementFromPoint(e.clientX,e.clientY)?.closest(".node");if(d.moved&&e.type==="pointerup"){if(t)connect(d.id,+t.dataset.id);else if(document.elementFromPoint(e.clientX,e.clientY)?.closest("#stage"))addMenu(e.clientX,e.clientY,d.id)}}
  if(d.type==="pan"&&!d.moved&&d.bare){pick(null);from=null;
   if(d.link!=null)showMenu(e.clientX,e.clientY,[["Remove connection",()=>change(()=>db.links.splice(+d.link,1)),"bad"]])}
  drag=null;
@@ -157,7 +173,8 @@ stage.addEventListener("wheel",e=>{
  if(e.ctrlKey||e.metaKey)zoomTo(view.z*Math.exp(-Math.max(-60,Math.min(60,e.deltaY))*.006),e.clientX,e.clientY);
  else{const k=e.deltaMode?18:1;view.x-=(e.shiftKey?e.deltaY:e.deltaX)*k;view.y-=(e.shiftKey?0:e.deltaY)*k;drawView()}
 },{passive:false});
-stage.addEventListener("dblclick",e=>{const el=e.target.closest(".node"),n=el&&nodeOf(+el.dataset.id);if(n?.pid&&!e.target.closest("button,a"))postForm(n.pid)});
+stage.addEventListener("dblclick",e=>{const el=e.target.closest(".node"),n=el&&nodeOf(+el.dataset.id);if(n?.pid&&!e.target.closest("button,a"))postForm(n.pid);
+ else if(!el&&!e.target.closest("#empty,.hit"))addMenu(e.clientX,e.clientY)});
 
 // Notes save as you type and count as one undo step.
 let noteBefore=null;

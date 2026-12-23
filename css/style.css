@@ -149,3 +149,5 @@ dialog footer{display:flex;justify-content:flex-end;gap:6px;margin-top:4px}dialo
  dialog input,dialog textarea,dialog select,.find input,textarea.in,.add{font-size:16px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+dialog footer .again{order:-1;margin-right:auto;padding:0 11px;margin-left:-11px;color:var(--mute)}
+@media(max-width:759px){dialog footer{flex-wrap:wrap}dialog footer .again{order:3;width:100%;margin:0}dialog footer button:not(.again){flex:1}}
