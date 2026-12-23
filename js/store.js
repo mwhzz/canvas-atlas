@@ -45,6 +45,6 @@ const wire=t=>{const i=topics().indexOf(t);return i<0?"#9a9a9a":WIRES[i%WIRES.le
 
 function backup(){
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:"application/json"}));
- a.download=`trend-book-${new Date().toLocaleDateString("en-CA")}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+ a.download=`canvas-atlas-${new Date().toLocaleDateString("en-CA")}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
  toast("Backup downloaded");
 }

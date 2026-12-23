@@ -116,7 +116,7 @@ $("restoreFile").onchange=async e=>{
  const file=e.target.files[0];e.target.value="";if(!file)return;
  try{const d=normalize(JSON.parse(await file.text()));
   sure("Restore this backup?",`It has ${plural(d.posts.length,"post")} and replaces what is on your board now.`,"Restore",()=>{change(()=>{db=d;sel=null});fit();toast("Backup restored",["Undo",undo])})}
- catch(x){toast("This file is not a Trend Book backup")}
+ catch(x){toast("This file is not a Canvas Atlas backup")}
 };
 addEventListener("paste",e=>{const f=[...e.clipboardData.files].filter(f=>f.type.startsWith("image/"));if(f.length&&!dlg.open){e.preventDefault();addImages(f,sel)}});
 stage.addEventListener("dragover",e=>e.preventDefault());

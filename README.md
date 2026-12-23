@@ -2,7 +2,7 @@
 
 A visual board for tracking what people are talking about across Bangladesh. Save posts, group them by topic and district, connect ideas, and get a live trend report.
 
-![Trend Book showing topic cards connected to posts, with a trend report on the right](docs/screenshot.png)
+![Canvas Atlas showing topic cards connected to posts, with a trend report on the right](docs/screenshot.png)
 
 ## Use it
 
