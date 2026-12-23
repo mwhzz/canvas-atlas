@@ -25,7 +25,7 @@ async function openDemo(k){
 async function examples(){
  try{await getDemos()}catch(e){return toast("The examples could not be opened")}
  const mine=setup?.use,l=[...DEMOS,{id:"fire",use:"investigate",n:"The warehouse fire",d:"A small case with every tool filled in"}].sort((a,b)=>(b.use===mine)-(a.use===mine));
- openDialog(`<h2>Example projects</h2><p>Everyone and everything in them is made up. Each opens on its own and changes nothing of yours.</p><div class="alist demos">${l.map(d=>`<button type="button" class="wrow" data-demo="${d.id}">${icon(USES[d.use].i)}<span><b>${d.n}</b><small>${d.d}</small></span><small>${USES[d.use].n}</small></button>`).join("")}</div><footer><button type="button" class="soft" data-close>Close</button></footer>`,()=>{});
+ openDialog(`<h2>Example projects</h2><p>Everyone and everything in them is made up. Each opens on its own and changes nothing of yours.</p><div class="alist demos">${l.map(d=>`<button type="button" class="demo" data-demo="${d.id}"><i>${icon(USES[d.use].i)}</i><em>${USES[d.use].n}</em><b>${d.n}</b><small>${d.d}</small></button>`).join("")}</div><footer><button type="button" class="soft" data-close>Close</button></footer>`,()=>{},"demos-dlg");
  dlg.querySelector(".demos").onclick=e=>{const b=e.target.closest("[data-demo]");if(b){dlg.close();openDemo(b.dataset.demo).catch(x=>{console.warn(x);toast("The example could not be opened")})}};
 }
 Object.assign(ACT,{example:examples,bringForm,resumeFold:()=>foldState==="ask"?resumeFold():syncFolder(true).then(()=>toast(foldState==="on"?"Backup is up to date":"The folder could not be written"))});
