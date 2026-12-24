@@ -61,7 +61,7 @@ const userOf=r=>{const t=tokenOf(r);return t?one("SELECT u.* FROM sessions s JOI
 function signIn(req,res,id){const t=crypto.randomBytes(32).toString("base64url");run("DELETE FROM sessions WHERE until<?",now());run("INSERT INTO sessions VALUES(?,?,?)",sha(t),id,now()+30*DAY);res.setHeader("Set-Cookie",`atlas=${t}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${30*86400}${secure(req)?"; Secure":""}`)}
 const isStaff=u=>u?.role==="teacher"||u?.role==="admin",hasUsers=()=>!!one("SELECT 1 x FROM users LIMIT 1"),openRead=()=>meta("open","0")==="1";
 const selfOpen=()=>meta("signup","0")==="1",pub=u=>({id:u.id,username:u.username,name:u.name,role:u.role,batch:u.batch,dept:u.dept});
-const me=u=>({user:u?pub(u):null,setup:!hasUsers(),open:openRead(),signup:selfOpen(),org:meta("org",""),maxFile:MAX_FILE,...(u?{}:{board:board()})});
+const me=u=>({user:u?pub(u):null,setup:!hasUsers(),open:openRead(),signup:selfOpen(),org:meta("org",""),career:meta("career","0")==="1",maxFile:MAX_FILE,...(u?{}:{board:board()})});
 if(!hasUsers()){if(!fs.existsSync(SETUP))fs.writeFileSync(SETUP,newCode()+"\n",{mode:0o600})}
 
 const AUTH={
@@ -102,7 +102,7 @@ const AUTH={
 };
 
 // Admin
-const adminView=()=>({users:all("SELECT id,username,name,role,batch,dept,off FROM users ORDER BY name COLLATE NOCASE"),codes:all("SELECT code,kind,batch,dept,uses,used,until FROM codes WHERE kind<>'reset' AND used<uses AND until>? ORDER BY until DESC",now()),open:openRead(),signup:selfOpen(),org:meta("org","")});
+const adminView=()=>({users:all("SELECT id,username,name,role,batch,dept,off FROM users ORDER BY name COLLATE NOCASE"),codes:all("SELECT code,kind,batch,dept,uses,used,until FROM codes WHERE kind<>'reset' AND used<uses AND until>? ORDER BY until DESC",now()),open:openRead(),signup:selfOpen(),org:meta("org",""),career:meta("career","0")==="1"});
 const other=(b,u)=>{const x=one("SELECT * FROM users WHERE id=?",+b.id||0)||no(404,"That person is not here any more.");return x.id===u.id?no(400,"Ask another admin to change your own account."):x};
 const ADMIN={
  "code.new"(b){const kind=["student","teacher","admin"].includes(b.kind)?b.kind:no(400,"Choose who the code is for."),code=newCode();run("INSERT INTO codes(code,kind,batch,dept,uses,until) VALUES(?,?,?,?,?,?)",code,kind,str(b.batch,60).trim(),deptId(b.dept),kind==="student"?Math.min(2000,Math.max(1,Math.round(+b.uses)||1)):1,now()+Math.min(180,Math.max(1,+b.days||14))*DAY);return{code}},
@@ -111,7 +111,7 @@ const ADMIN={
  "user.dept"(b,u){const x=one("SELECT * FROM users WHERE id=?",+b.id||0)||no(404,"That person is not here any more.");run("UPDATE users SET dept=? WHERE id=?",deptId(b.dept),x.id);uniChanged()},
  "user.off"(b,u){const x=other(b,u);run("UPDATE users SET off=? WHERE id=?",b.off?1:0,x.id);run("DELETE FROM sessions WHERE user=?",x.id);uniChanged()},
  "user.reset"(b,u){const x=other(b,u),code=newCode();run("DELETE FROM codes WHERE kind='reset' AND user=?",x.id);run("INSERT INTO codes(code,kind,user,uses,until) VALUES(?,'reset',?,1,?)",code,x.id,now()+DAY);return{code}},
- open(b){setMeta("open",b.open?1:0)},signup(b){setMeta("signup",b.on?1:0)},org(b){setMeta("org",str(b.name,120).trim())}
+ open(b){setMeta("open",b.open?1:0)},signup(b){setMeta("signup",b.on?1:0)},career(b){setMeta("career",b.on?1:0)},org(b){setMeta("org",str(b.name,120).trim())}
 };
 
 // Research. Every rule is checked here; what the page shows or hides is only a convenience.

@@ -35,7 +35,7 @@ function cleanResearch(d){
  const ids=new Set(o.topics.map(t=>t.id));o.topics.forEach(t=>{if(t.parent&&!ids.has(t.parent))t.parent=0;t.also=t.also.filter(x=>ids.has(x)&&x!==t.id)});
  o.works=a(d.works).map(work).filter(w=>ids.has(w.topic));if(d.draft&&ids.has(+d.draft.topic))o.draft={...work(d.draft),start:+d.draft.start||0,rev:+d.draft.rev||0};
  const day=v=>/^\d{4}-\d\d-\d\d$/.test(v)?v:"";o.calls=a(d.calls).filter(c=>ids.has(+c.topic)).map(c=>({id:+c.id||uid(),topic:+c.topic,title:s(c.title),about:s(c.about),kind:WORK_KIND[c.kind]?c.kind:"paper",reward:s(c.reward),amount:Math.max(0,+c.amount||0),back:!!c.back,cap:Math.max(0,+c.cap||0),due:day(c.due),seats:Math.max(0,+c.seats||0),open:c.open!==false,own:!!c.own,needs:s(c.needs),checks:s(c.checks),help:s(c.help),ok:c.ok!==false,say:s(c.say),teacher:s(c.teacher),mine:!!c.mine,at:day(c.at)}));
- const cs1=new Set(o.calls.map(c=>c.id));o.starts=a(d.starts).filter(x=>cs1.has(+x.call)).map(x=>({id:+x.id||uid(),call:+x.call,names:a(x.names).map(s),people:[],mine:!!x.mine,work:+x.work||0,at:day(x.at),given:!!x.given,paid:+x.paid||0,costs:a(x.costs).map(y=>({t:s(y.t),n:Math.max(0,+y.n||0),file:file(y.file)}))}));o.org=s(d.org);if(d.me)o.me={name:s(d.me.name),dept:+d.me.dept||0};return o;
+ const cs1=new Set(o.calls.map(c=>c.id));o.starts=a(d.starts).filter(x=>cs1.has(+x.call)).map(x=>({id:+x.id||uid(),call:+x.call,names:a(x.names).map(s),people:[],mine:!!x.mine,work:+x.work||0,at:day(x.at),given:!!x.given,paid:+x.paid||0,costs:a(x.costs).map(y=>({t:s(y.t),n:Math.max(0,+y.n||0),file:file(y.file)}))}));o.org=s(d.org);o.career=!!d.career;if(d.me)o.me={name:s(d.me.name),dept:+d.me.dept||0};return o;
 }
 
 // Files keep their original bytes. Only PDFs and videos open here; anything else is a download.

@@ -49,5 +49,5 @@ function sampleResearch(){
  S(C(bat,"paper","Can we work out flight time before flying?","Compare the calculated flight time with real flights.","",6,2,{amount:3000}),["Tanvir Alam"],"Estimating");
  S(C(drone,"project","A 1.2 kg quadcopter that holds its height","Build it, fly it, and write down everything you used.","Certificate",-10,1,{back:true,cap:40000}),["Arif Hasan","Nusrat Jahan"],"A 1.2 kg",{costs:[{t:"4 motors",n:6400,file:null},{t:"Battery",n:5200,file:null},{t:"Frame, propellers and wires",n:6400,file:null}]});
  S(C(motor,"paper","Why do cheap drone motors get hot?","Measure the heat of three motors under the same load.","",-3,2,{amount:4000}),["Sadman Karim"]);
- return{...emptyResearch(),topics,works,calls,starts,org:"Example University",me:{name:"",dept:eng}};
+ return{...emptyResearch(),topics,works,calls,starts,org:"Example University",career:true,me:{name:"",dept:eng}};
 }
