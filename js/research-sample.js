@@ -1,4 +1,4 @@
-// A small example with made-up students and teachers.
+// An example university. Its people, topics and rewards are made up.
 function sampleResearch(){
  let n=Date.now()-5e3;const id=()=>++n,topics=[],works=[];
  const T=(name,parent,about,o={})=>{const t={id:id(),name,parent:parent||0,also:[],about,tpl:"general",layout:null,gaps:[],...o};topics.push(t);return t.id};
@@ -6,7 +6,7 @@ function sampleResearch(){
  const B=(kind,h,o)=>({...newBlock(kind,h),...o});
  const W=(topic,title,by,batch,lang,blocks,o={})=>works.push({id:id(),topic,title,by,batch,lang,blocks,status:"published",teacher:"",when:"",note:"",made:"2026-11-20",from:0,...o});
  const ok=(teacher,when)=>({status:"verified",teacher,when});
- const eng=T("Engineering",0,"Machines, electronics and structures built or tested by students.",{tpl:"engineering"}),med=T("Medicine",0,"Health questions studied by medical students.",{tpl:"medicine"}),mic=T("Microbiology",0,"Lab work on microbes in food, water and the body.",{tpl:"microbiology"});
+ const eng=T("Mechanical Engineering",0,"Machines, electronics and structures built or tested by students.",{tpl:"engineering"}),med=T("Medicine",0,"Health questions studied by medical students.",{tpl:"medicine"}),mic=T("Microbiology",0,"Lab work on microbes in food, water and the body.",{tpl:"microbiology"});
  const drone=T("Drone",eng,"A flying machine held up by spinning propellers. A quadcopter uses four, and steers by changing the speed of each one.",{gaps:G("How does flight time change in winter in Dhaka?","Can a frame be made from local bamboo?")});
  const frame=T("Frame",drone,"The body that holds everything and takes the shock of landing."),motor=T("Motor",drone,"Turns battery power into spin."),prop=T("Propeller",drone,"Pushes air down so the drone goes up."),bat=T("Battery",drone,"Stores the energy for flight. Most drones use lithium polymer cells.",{gaps:G("How many charges before capacity falls by a fifth?")}),esc1=T("ESC",drone,"Electronic speed controller. Tells each motor how fast to spin."),fc=T("Flight computer",drone,"Reads the sensors and keeps the drone level.");
  const bl=T("Brushless motor",motor,"A motor with no brushes to wear out, so it lasts longer and wastes less energy.");T("KV rating",motor,"How many turns per minute the motor makes for each volt, with no load.");T("Sensors",fc,"Gyroscope, accelerometer and barometer.");T("Stability control",fc,"The loop that corrects tilt many times each second.");T("Carbon fibre",frame,"Stiff and light, but costly and hard to repair.");
@@ -35,5 +35,19 @@ function sampleResearch(){
  W(frame,"PVC pipe frame: a low-cost test","Rakib Hossain, Mitu Akter","Batch 25","English",[B("text","What it does",{text:"We tried 20 mm PVC pipe as drone arms. It was easy to cut and join, but it bent under full thrust and shook the camera."}),B("object","The built project",{where:"Student workshop, locker 11",state:"Taken apart",ask:"Rakib Hossain"})],{note:"Add the arm length and how far it bent, so others can repeat the test."});
  W(hyg,"Hand washing before meals in two student halls","Dept. of Community Medicine, group 4","Batch 23","English",[B("text","Question",{text:"How many students wash their hands with soap before dinner?"}),B("text","Method",{text:"Two observers counted for five evenings in each hall. No names or faces were recorded."}),B("table","Findings",{rows:[["Hall","Seen","Used soap"],["A","212","97"],["B","188","121"]]}),B("text","Limits",{text:"People may wash more when they notice an observer. These example numbers are made up."})],ok("Dr. Imtiaz Chowdhury","2026-11-28"));
  W(yog,"ঘরে পাতা দইয়ে ল্যাকটোব্যাসিলাস পর্যবেক্ষণ","তাসনিম ইসলাম","Batch 25","Bangla",[B("text","Aim",{text:"ঘরে পাতা দই থেকে নমুনা নিয়ে মাইক্রোস্কোপে ব্যাকটেরিয়া দেখা।"}),B("steps","Procedure",{text:"এক ফোঁটা দই জীবাণুমুক্ত পানিতে মেশানো হয়।\nস্লাইডে পাতলা করে ছড়িয়ে শুকানো হয়।\nগ্রাম স্টেইন করা হয়।\nঅয়েল ইমারশন লেন্সে দেখা হয়।"}),B("text","Result",{text:"বেগুনি রঙের দণ্ডাকার কোষ দেখা গেছে, যা গ্রাম-পজিটিভ।"})]);
- return{topics,works,draft:null};
+ // Topics on offer, and who took them.
+ const calls=[],starts=[],day=n=>new Date(Date.now()+n*864e5).toLocaleDateString("en-CA"),C=(topic,kind,title,about,reward,due,seats,o={})=>{const c={id:id(),topic,kind,title,about,reward,due:day(due),seats,amount:0,back:false,cap:0,open:true,own:false,ok:true,say:"",teacher:"Dr. Farhana Kabir",mine:true,at:day(-20),...o};calls.push(c);return c.id},
+  S=(call,names,work,o={})=>starts.push({id:id(),call,names,people:[],mine:false,work:works.find(w=>w.title.startsWith(work||"-"))?.id||0,at:day(-14),given:false,paid:0,costs:[],...o}),im={teacher:"Dr. Imtiaz Chowdhury",mine:false};
+ C(drone,"project","A drone frame made from local bamboo","Build a frame from bamboo, test how much weight it holds, and compare it with glass fibre.","Certificate",26,4,{back:true,cap:25000});
+ C(bat,"paper","How winter changes the flight time of a drone","Fly the same drone on warm and cold mornings and measure how long the battery lasts.","",19,3,{amount:5000});
+ C(car,"tutorial","Build an RC car at home, step by step","Show every part, its price and every step, so a first-year student can build the same car.","",40,3,{back:true,cap:15000,amount:2000});
+ C(eng,"project","A water pump that runs only on sunlight","It must lift water for one small farm all day without fuel or grid power.","Lab access",120,2,{back:true,amount:500000});
+ C(hyg,"paper","Do posters near a sink change hand washing?","Count hand washing before and after a poster is put up. Do not record names or faces.","Talk at the seminar",33,5,{...im,amount:2000});
+ C(med,"paper","Find dengue earlier in small clinics","Compare cheap ways to find dengue in the first three days. Use only records without names.","",180,2,{...im,amount:1000000});
+ C(topics.find(t=>t.name==="Water testing").id,"paper","Which campus taps are safe to drink from?","Take samples from ten taps, test them in the lab, and mark them on a map of the campus.","Certificate",28,6,{...im,teacher:"Dr. Salma Noor",amount:15000});
+ S(C(frame,"project","The cheapest frame that survives a fall","Try a cheap material and show how far it bends.","",12,3,{back:true,cap:8000}),["Rakib Hossain","Mitu Akter"],"PVC pipe",{costs:[{t:"20 mm PVC pipe, 6 m",n:900,file:null},{t:"Joints and glue",n:450,file:null}]});
+ S(C(bat,"paper","Can we work out flight time before flying?","Compare the calculated flight time with real flights.","",6,2,{amount:3000}),["Tanvir Alam"],"Estimating");
+ S(C(drone,"project","A 1.2 kg quadcopter that holds its height","Build it, fly it, and write down everything you used.","Certificate",-10,1,{back:true,cap:40000}),["Arif Hasan","Nusrat Jahan"],"A 1.2 kg",{costs:[{t:"4 motors",n:6400,file:null},{t:"Battery",n:5200,file:null},{t:"Frame, propellers and wires",n:6400,file:null}]});
+ S(C(motor,"paper","Why do cheap drone motors get hot?","Measure the heat of three motors under the same load.","",-3,2,{amount:4000}),["Sadman Karim"]);
+ return{...emptyResearch(),topics,works,calls,starts,org:"Example University",me:{name:"",dept:eng}};
 }

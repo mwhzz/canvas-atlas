@@ -25,14 +25,20 @@ CREATE INDEX IF NOT EXISTS works_ver ON works(ver);
 CREATE TABLE IF NOT EXISTS team(work INTEGER NOT NULL,user INTEGER NOT NULL,PRIMARY KEY(work,user));
 CREATE TABLE IF NOT EXISTS versions(work INTEGER NOT NULL,rev INTEGER NOT NULL,user INTEGER NOT NULL,at INTEGER NOT NULL,data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS files(id INTEGER PRIMARY KEY,owner INTEGER NOT NULL,name TEXT NOT NULL,type TEXT NOT NULL,size INTEGER NOT NULL,at INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS log(at INTEGER NOT NULL,user INTEGER NOT NULL,op TEXT NOT NULL,ref INTEGER);`);
+CREATE TABLE IF NOT EXISTS log(at INTEGER NOT NULL,user INTEGER NOT NULL,op TEXT NOT NULL,ref INTEGER);
+CREATE TABLE IF NOT EXISTS calls(id INTEGER PRIMARY KEY,topic INTEGER NOT NULL,data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS starts(id INTEGER PRIMARY KEY,call INTEGER NOT NULL,work INTEGER NOT NULL DEFAULT 0,at TEXT NOT NULL,given INTEGER NOT NULL DEFAULT 0,paid INTEGER NOT NULL DEFAULT 0,costs TEXT NOT NULL DEFAULT '[]');
+CREATE TABLE IF NOT EXISTS start_people(start INTEGER NOT NULL,user INTEGER NOT NULL,PRIMARY KEY(start,user));
+CREATE TABLE IF NOT EXISTS drafts(user INTEGER PRIMARY KEY,rev INTEGER NOT NULL,data TEXT NOT NULL);`);
+// Servers made before departments existed get the new column here.
+for(const t of["users","codes"])if(!db.prepare(`PRAGMA table_info(${t})`).all().some(c=>c.name==="dept"))db.exec(`ALTER TABLE ${t} ADD COLUMN dept INTEGER NOT NULL DEFAULT 0`);
 const st={},q=s=>st[s]??=db.prepare(s),one=(s,...a)=>q(s).get(...a),all=(s,...a)=>q(s).all(...a),run=(s,...a)=>q(s).run(...a);
 const tx=fn=>{db.exec("BEGIN IMMEDIATE");try{const r=fn();db.exec("COMMIT");return r}catch(e){db.exec("ROLLBACK");throw e}};
 const meta=(k,d)=>one("SELECT v FROM meta WHERE k=?",k)?.v??d,setMeta=(k,v)=>run("INSERT INTO meta VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v",k,String(v));
 class Fail extends Error{constructor(status,msg){super(msg);this.status=status}}
 const no=(status,msg)=>{throw new Fail(status,msg)},str=(v,n=300)=>String(v??"").replace(/\0/g,"").slice(0,n),arr=(v,n=200)=>Array.isArray(v)?v.slice(0,n):[];
 const now=()=>Date.now(),DAY=864e5,today=()=>new Date().toLocaleDateString("en-CA");
-let lastId=0;const newId=()=>lastId=Math.max(lastId+1,now(),1+Math.max(one("SELECT max(id) m FROM works").m||0,one("SELECT max(id) m FROM topics").m||0));
+let lastId=0;const newId=()=>lastId=Math.max(lastId+1,now(),1+Math.max(one("SELECT max(id) m FROM works").m||0,one("SELECT max(id) m FROM topics").m||0,one("SELECT max(id) m FROM calls").m||0,one("SELECT max(id) m FROM starts").m||0));
 
 // Passwords, sessions and codes
 const scrypt=promisify(crypto.scrypt),COST={N:32768,r:8,p:1,maxmem:67108864},sha=s=>crypto.createHash("sha256").update(s).digest("hex");
@@ -54,7 +60,8 @@ const tokenOf=r=>/(?:^|;\s*)atlas=([\w-]{43})/.exec(r.headers.cookie||"")?.[1];
 const userOf=r=>{const t=tokenOf(r);return t?one("SELECT u.* FROM sessions s JOIN users u ON u.id=s.user WHERE s.token=? AND s.until>? AND u.off=0",sha(t),now())||null:null};
 function signIn(req,res,id){const t=crypto.randomBytes(32).toString("base64url");run("DELETE FROM sessions WHERE until<?",now());run("INSERT INTO sessions VALUES(?,?,?)",sha(t),id,now()+30*DAY);res.setHeader("Set-Cookie",`atlas=${t}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${30*86400}${secure(req)?"; Secure":""}`)}
 const isStaff=u=>u?.role==="teacher"||u?.role==="admin",hasUsers=()=>!!one("SELECT 1 x FROM users LIMIT 1"),openRead=()=>meta("open","0")==="1";
-const me=u=>({user:u?{id:u.id,username:u.username,name:u.name,role:u.role,batch:u.batch}:null,setup:!hasUsers(),open:openRead(),maxFile:MAX_FILE});
+const selfOpen=()=>meta("signup","0")==="1",pub=u=>({id:u.id,username:u.username,name:u.name,role:u.role,batch:u.batch,dept:u.dept});
+const me=u=>({user:u?pub(u):null,setup:!hasUsers(),open:openRead(),signup:selfOpen(),org:meta("org",""),maxFile:MAX_FILE,...(u?{}:{board:board()})});
 if(!hasUsers()){if(!fs.existsSync(SETUP))fs.writeFileSync(SETUP,newCode()+"\n",{mode:0o600})}
 
 const AUTH={
@@ -72,11 +79,12 @@ const AUTH={
   fs.rmSync(SETUP,{force:true});signIn(req,res,id);return me(one("SELECT * FROM users WHERE id=?",id));
  },
  async join(b,req,res){
-  const k=[[`c:${ipOf(req)}`,60]];guard(k);const code=okCode(b.code),get=()=>one("SELECT * FROM codes WHERE code=? AND kind<>'reset' AND used<uses AND until>?",code,now());
+  const free=!b.code&&selfOpen(),k=free?[[`n:${ipOf(req)}`,300]]:[[`c:${ipOf(req)}`,60]];guard(k);const code=okCode(b.code),dept=free?deptId(b.dept):0,get=()=>free?{kind:"student",batch:str(b.batch,60).trim(),dept}:one("SELECT * FROM codes WHERE code=? AND kind<>'reset' AND used<uses AND until>?",code,now());
   if(!get()){missed(k);no(403,"That code is not right, or it has run out. Ask for a new one.")}
   const user=goodUser(b.username),name=goodName(b.name),pass=await hashPass(goodPass(b.password));
-  const id=tx(()=>{const c=get()||no(403,"That code has run out. Ask for a new one.");if(one("SELECT 1 x FROM users WHERE username=?",user))no(409,"That username is taken. Choose another.");
-   run("UPDATE codes SET used=used+1 WHERE code=?",code);return Number(run("INSERT INTO users(username,name,role,batch,pass,at) VALUES(?,?,?,?,?,?)",user,name,c.kind,c.batch,pass,now()).lastInsertRowid)});
+  const id=safeTx(()=>{const c=get()||no(403,"That code has run out. Ask for a new one.");if(one("SELECT 1 x FROM users WHERE username=?",user))no(409,"That username is taken. Choose another.");
+   if(!free)run("UPDATE codes SET used=used+1 WHERE code=?",code);uniChanged();return Number(run("INSERT INTO users(username,name,role,batch,dept,pass,at) VALUES(?,?,?,?,?,?,?)",user,name,c.kind,c.batch,c.dept||deptId(b.dept),pass,now()).lastInsertRowid)});
+  if(free)missed(k);
   signIn(req,res,id);return me(one("SELECT * FROM users WHERE id=?",id));
  },
  async reset(b,req,res){
@@ -94,20 +102,21 @@ const AUTH={
 };
 
 // Admin
-const adminView=()=>({users:all("SELECT id,username,name,role,batch,off FROM users ORDER BY name COLLATE NOCASE"),codes:all("SELECT code,kind,batch,uses,used,until FROM codes WHERE kind<>'reset' AND used<uses AND until>? ORDER BY until DESC",now()),open:openRead()});
+const adminView=()=>({users:all("SELECT id,username,name,role,batch,dept,off FROM users ORDER BY name COLLATE NOCASE"),codes:all("SELECT code,kind,batch,dept,uses,used,until FROM codes WHERE kind<>'reset' AND used<uses AND until>? ORDER BY until DESC",now()),open:openRead(),signup:selfOpen(),org:meta("org","")});
 const other=(b,u)=>{const x=one("SELECT * FROM users WHERE id=?",+b.id||0)||no(404,"That person is not here any more.");return x.id===u.id?no(400,"Ask another admin to change your own account."):x};
 const ADMIN={
- "code.new"(b){const kind=["student","teacher","admin"].includes(b.kind)?b.kind:no(400,"Choose who the code is for."),code=newCode();run("INSERT INTO codes(code,kind,batch,uses,until) VALUES(?,?,?,?,?)",code,kind,str(b.batch,60).trim(),kind==="student"?Math.min(2000,Math.max(1,Math.round(+b.uses)||1)):1,now()+Math.min(180,Math.max(1,+b.days||14))*DAY);return{code}},
+ "code.new"(b){const kind=["student","teacher","admin"].includes(b.kind)?b.kind:no(400,"Choose who the code is for."),code=newCode();run("INSERT INTO codes(code,kind,batch,dept,uses,until) VALUES(?,?,?,?,?,?)",code,kind,str(b.batch,60).trim(),deptId(b.dept),kind==="student"?Math.min(2000,Math.max(1,Math.round(+b.uses)||1)):1,now()+Math.min(180,Math.max(1,+b.days||14))*DAY);return{code}},
  "code.drop"(b){run("DELETE FROM codes WHERE code=?",str(b.code,40))},
- "user.role"(b,u){const x=other(b,u);if(!["student","teacher","admin"].includes(b.role))no(400,"Choose a role.");run("UPDATE users SET role=? WHERE id=?",b.role,x.id)},
- "user.off"(b,u){const x=other(b,u);run("UPDATE users SET off=? WHERE id=?",b.off?1:0,x.id);run("DELETE FROM sessions WHERE user=?",x.id)},
+ "user.role"(b,u){const x=other(b,u);if(!["student","teacher","admin"].includes(b.role))no(400,"Choose a role.");run("UPDATE users SET role=? WHERE id=?",b.role,x.id);uniChanged()},
+ "user.dept"(b,u){const x=one("SELECT * FROM users WHERE id=?",+b.id||0)||no(404,"That person is not here any more.");run("UPDATE users SET dept=? WHERE id=?",deptId(b.dept),x.id);uniChanged()},
+ "user.off"(b,u){const x=other(b,u);run("UPDATE users SET off=? WHERE id=?",b.off?1:0,x.id);run("DELETE FROM sessions WHERE user=?",x.id);uniChanged()},
  "user.reset"(b,u){const x=other(b,u),code=newCode();run("DELETE FROM codes WHERE kind='reset' AND user=?",x.id);run("INSERT INTO codes(code,kind,user,uses,until) VALUES(?,'reset',?,1,?)",code,x.id,now()+DAY);return{code}},
- open(b){setMeta("open",b.open?1:0)}
+ open(b){setMeta("open",b.open?1:0)},signup(b){setMeta("signup",b.on?1:0)},org(b){setMeta("org",str(b.name,120).trim())}
 };
 
 // Research. Every rule is checked here; what the page shows or hides is only a convenience.
-const EPOCH=crypto.randomUUID(),TPL=["engineering","medicine","microbiology","general"],KINDS=["text","file","video","image","table","steps","object","links"];
-let ver=+meta("ver",1),topicsVer=ver;
+const EPOCH=crypto.randomUUID(),TPL=["engineering","medicine","microbiology","computing","science","business","arts","general"],KINDS=["text","file","video","image","table","steps","object","links"];
+let ver=+meta("ver",1),topicsVer=ver,uniVer=ver;
 const bump=()=>{setMeta("ver",++ver);return ver};
 const url=u=>/^https?:\/\//i.test(u||"")?str(u,2000):"";
 const topicRow=t=>({id:t.id,parent:t.parent,...JSON.parse(t.data)});
@@ -115,6 +124,11 @@ const allTopics=()=>all("SELECT * FROM topics ORDER BY id").map(topicRow);
 const topic=id=>{const t=one("SELECT * FROM topics WHERE id=?",+id||0);return t?topicRow(t):no(404,"That topic is not here any more.")};
 const saveTopic=({id,parent,...d})=>{run("INSERT INTO topics VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET parent=excluded.parent,data=excluded.data",id,parent,JSON.stringify(d));topicsVer=bump()};
 function below(id){const l=allTopics(),s=new Set(),go=i=>{if(s.has(i))return;s.add(i);l.forEach(t=>{if(t.parent===i||t.also.includes(i))go(t.id)})};go(id);return s}
+const deptId=id=>{const t=one("SELECT id FROM topics WHERE id=? AND parent=0",+id||0);return t?t.id:0};
+const deptOf=id=>{let t=one("SELECT id,parent FROM topics WHERE id=?",id),n=0;while(t?.parent&&n++<60)t=one("SELECT id,parent FROM topics WHERE id=?",t.parent);return t?.id||0};
+// A teacher who belongs to a department decides only there. An admin, or a teacher with no department, decides everywhere.
+const decides=(u,topicId)=>isStaff(u)&&(u.role==="admin"||!deptId(u.dept)||below(u.dept).has(topicId));
+const judge=(u,topicId)=>decides(u,topicId)||no(403,isStaff(u)?"This belongs to another department.":"Only a teacher can do this.");
 const layout=l=>Array.isArray(l)?l.slice(0,40).filter(x=>KINDS.includes(x?.[0])).map(x=>[x[0],str(x[1],120)]):null;
 const pic=m=>{const f=m&&one("SELECT id FROM files WHERE id=?",+m.id||0);return f?{id:f.id,w:Math.max(1,+m.w||1),h:Math.max(1,+m.h||1)}:null};
 const file=f=>(f&&one("SELECT id,name,type,size FROM files WHERE id=?",+f.id||0))||null;
@@ -123,9 +137,30 @@ const workRow=id=>{const w=one("SELECT * FROM works WHERE id=? AND gone=0",+id||
 const mine=(w,u)=>!!u&&(w.owner===u.id||!!one("SELECT 1 x FROM team WHERE work=? AND user=?",w.id,u.id));
 const put=(w,rev=w.rev)=>{run("UPDATE works SET topic=?,rev=?,ver=?,gone=?,data=? WHERE id=?",w.topic,rev,bump(),w.gone,JSON.stringify(w.data),w.id)};
 const sees=(w,u)=>{const m=mine(w,u),{checker,...d}=w.data;return{id:w.id,topic:w.topic,rev:w.rev,...d,note:m||isStaff(u)?d.note:"",from:0,mine:m,own:!!u&&w.owner===u.id,...(m?{team:all("SELECT username FROM team JOIN users ON users.id=team.user WHERE work=? ORDER BY username",w.id).map(x=>x.username)}:{})}};
+// Topics the university offers, and who has taken them. Finished means a teacher verified the work.
+const uniChanged=()=>{uniVer=bump()},callRow=c=>({id:c.id,topic:c.topic,...JSON.parse(c.data)}),callOf=id=>{const c=one("SELECT * FROM calls WHERE id=?",+id||0);return c?callRow(c):no(404,"That topic is not offered any more.")};
+const putCall=({id,topic,...d})=>{run("INSERT INTO calls VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET topic=excluded.topic,data=excluded.data",id,topic,JSON.stringify(d));uniChanged()};
+const startOf=id=>one("SELECT * FROM starts WHERE id=?",+id||0)||no(404,"That is not here any more."),inStart=(s,u)=>!!one("SELECT 1 x FROM start_people WHERE start=? AND user=?",s.id,u.id);
+const peopleIn=s=>all("SELECT u.id,u.name,u.username FROM start_people p JOIN users u ON u.id=p.user WHERE p.start=? ORDER BY p.rowid",s.id),liveWork=s=>{const w=s.work&&one("SELECT * FROM works WHERE id=? AND gone=0",s.work);return w?{...w,data:JSON.parse(w.data)}:null};
+const busy=id=>all("SELECT s.* FROM starts s JOIN start_people p ON p.start=s.id WHERE p.user=?",id).some(s=>liveWork(s)?.data.status!=="verified");
+const free1=(ids)=>ids.forEach(i=>{if(busy(i))no(400,`${one("SELECT name FROM users WHERE id=?",i).name} is still working on another topic.`)});
+const students=names=>[...new Set(arr(names,20).map(n=>str(n,60).trim().toLowerCase()).filter(Boolean))].map(n=>{const x=one("SELECT id,role FROM users WHERE username=? AND off=0",n)||no(400,`There is no account called ${n}.`);return x.role==="student"?x.id:no(400,`${n} is not a student.`)});
+const taken=()=>new Map(all("SELECT call,count(*) n FROM starts GROUP BY call").map(x=>[x.call,x.n]));
+const shareWork=(w,ids)=>{ids.forEach(i=>i!==w.owner&&run("INSERT OR IGNORE INTO team VALUES(?,?)",w.id,i));put(w)};
+// Money is whole taka. A project or tutorial can also get its full cost back, and a tenth more.
+const EXTRA=.1,cash=v=>Math.min(1e9,Math.max(0,Math.round(+v)||0)),kindOf=k=>["project","tutorial"].includes(k)?k:"paper",prize=b=>({reward:str(b.reward,200).trim(),amount:cash(b.amount),back:!!b.back&&kindOf(b.kind)!=="paper",cap:cash(b.cap)});
+const costsOf=s=>JSON.parse(s.costs),owed=(c,s)=>{const t=costsOf(s).reduce((a,x)=>a+x.n,0);return(c.amount||0)+(c.back?Math.round(Math.min(t,c.cap||Infinity)*(1+EXTRA)):0)},hasMoney=c=>!!(c.amount||c.back);
+const day1=v=>/^\d{4}-\d\d-\d\d$/.test(v||"")?v:"";
+// What anyone sees before signing in: the offers and the department names, and nobody's name.
+function board(){const t=taken(),l=all("SELECT * FROM calls ORDER BY id").map(callRow).filter(c=>!c.own).map(({by,teacher,ok,say,...c})=>({...c,topic:deptOf(c.topic),taken:t.get(c.id)||0}));return{topics:allTopics().filter(t=>!t.parent).map(t=>({id:t.id,parent:0,name:t.name,about:t.about,tpl:t.tpl,also:[],layout:null,gaps:[]})),calls:l}}
+function uni(u){
+ const t=taken(),st=isStaff(u),starts=all("SELECT * FROM starts ORDER BY id").map(s=>{const p=peopleIn(s);return{id:s.id,call:s.call,work:s.work,at:s.at,given:!!s.given,paid:s.paid,costs:costsOf(s),mine:!!u&&p.some(x=>x.id===u.id),names:p.map(x=>x.name),people:p.map(x=>x.id)}}).filter(s=>st||s.mine),seen=new Set(starts.map(s=>s.call));
+ return{calls:all("SELECT * FROM calls ORDER BY id").map(callRow).filter(c=>!c.own||st||seen.has(c.id)).map(({by,...c})=>({...c,...(u?{mine:by===u.id}:{teacher:""}),taken:t.get(c.id)||0})),starts,people:st?all("SELECT id,name,username,batch,dept,role FROM users WHERE off=0 ORDER BY name COLLATE NOCASE"):[]};
+}
 function changes(u,since,epoch){
+ if(u)u=one("SELECT * FROM users WHERE id=?",u.id);
  const full=epoch!==EPOCH||!(since>0)||since>ver,from=full?0:since,rows=all("SELECT * FROM works WHERE ver>?",from);
- return{ver,epoch:EPOCH,full,...(full||topicsVer>from?{topics:allTopics().map(t=>({...t,gaps:t.gaps.map(({by,...g})=>({...g,mine:!!u&&by===u.id}))}))}:{}),works:rows.filter(w=>!w.gone).map(w=>sees({...w,data:JSON.parse(w.data)},u)),gone:full?[]:rows.filter(w=>w.gone).map(w=>w.id)};
+ return{ver,epoch:EPOCH,full,...(u?{me:pub(u),draft:one("SELECT rev FROM drafts WHERE user=?",u.id)?.rev||0}:{}),...(full||uniVer>from?{uni:uni(u)}:{}),...(full||topicsVer>from?{topics:allTopics().map(t=>({...t,gaps:t.gaps.map(({by,...g})=>({...g,mine:!!u&&by===u.id}))}))}:{}),works:rows.filter(w=>!w.gone).map(w=>sees({...w,data:JSON.parse(w.data)},u)),gone:full?[]:rows.filter(w=>w.gone).map(w=>w.id)};
 }
 const staff=u=>isStaff(u)||no(403,"Only a teacher can do this.");
 const makeWork=(b,u,key)=>{const id=newId();run("INSERT INTO works VALUES(?,?,?,?,1,?,0,?)",id,b.topic,u.id,key,bump(),JSON.stringify({...b.data,status:"published",teacher:"",when:"",note:"",checker:0}));return id};
@@ -137,32 +172,56 @@ const DO={
  "topic.layout"(b,u){staff(u);const t=topic(b.id);t.layout=layout(b.layout);saveTopic(t)},
  "topic.drop"(b,u){
   staff(u);const t=topic(b.id),l=allTopics(),w=all("SELECT * FROM works WHERE topic=?",t.id);
-  if(!t.parent&&(l.some(x=>x.parent===t.id)||w.some(x=>!x.gone)))no(400,"Move or delete what is inside this department first.");
+  if(!t.parent&&(l.some(x=>x.parent===t.id)||w.some(x=>!x.gone)||one("SELECT 1 x FROM calls WHERE topic=?",t.id)))no(400,"Move or delete what is inside this department first.");
   l.forEach(x=>{const y={...x,also:x.also.filter(a=>a!==t.id)};if(x.parent===t.id){y.parent=t.parent;y.also=y.also.filter(a=>a!==t.parent)}if(y.parent!==x.parent||y.also.length!==x.also.length)saveTopic(y)});
-  w.forEach(x=>run("UPDATE works SET topic=?,ver=? WHERE id=?",t.parent,bump(),x.id));run("DELETE FROM topics WHERE id=?",t.id);topicsVer=bump()},
+  w.forEach(x=>run("UPDATE works SET topic=?,ver=? WHERE id=?",t.parent,bump(),x.id));run("UPDATE calls SET topic=? WHERE topic=?",t.parent,t.id);run("DELETE FROM topics WHERE id=?",t.id);uniChanged();topicsVer=bump()},
  "gap.add"(b,u){const t=topic(b.id);if(t.gaps.length>=200)no(400,"This topic already has 200 questions.");t.gaps.push({id:newId(),text:str(b.text,600).trim()||no(400,"Enter a question."),by:u.id});saveTopic(t)},
  "gap.drop"(b,u){const t=topic(b.id),g=t.gaps.find(g=>g.id===+b.gap);if(!g)return;if(!isStaff(u)&&g.by!==u.id)no(403,"Only a teacher or the person who asked can remove this.");t.gaps=t.gaps.filter(x=>x!==g);saveTopic(t)},
  "work.save"(b,u){
   const data=content(b);
-  if(!b.id){topic(b.topic);const key=str(b.key,40)||crypto.randomUUID(),old=one("SELECT id,gone FROM works WHERE owner=? AND key=?",u.id,key);if(old&&!old.gone)return{id:old.id};return{id:makeWork({topic:+b.topic,data:{...data,made:today()}},u,old?crypto.randomUUID():key)}}
+  if(!b.id){topic(b.topic);const s=b.start?startOf(b.start):null;if(s){if(!inStart(s,u))no(403,"You are not working on this topic.");const had=liveWork(s);if(had){if(had.owner===u.id&&had.key===str(b.key,40))return{id:had.id};no(400,"Your teammate already handed this in. Open it and edit that one.")}}const key=str(b.key,40)||crypto.randomUUID(),old=one("SELECT id,gone FROM works WHERE owner=? AND key=?",u.id,key);if(old&&!old.gone)return{id:old.id};const id=makeWork({topic:+b.topic,data:{...data,made:today()}},u,old?crypto.randomUUID():key);if(s){run("UPDATE starts SET work=? WHERE id=?",id,s.id);shareWork(workRow(id),peopleIn(s).map(p=>p.id));uniChanged()}return{id}}
   const w=workRow(b.id);if(!mine(w,u))no(403,"Only the people who wrote this can edit it.");if(w.rev!==+b.rev)no(409,"Someone else changed this while you were writing.");
   const pick=x=>JSON.stringify([x.title,x.by,x.blocks]),same=pick(w.data)===pick(data),lost=!same&&w.data.status==="verified";
   run("INSERT INTO versions VALUES(?,?,?,?,?)",w.id,w.rev,u.id,now(),JSON.stringify(w.data));Object.assign(w.data,data);if(!same)w.data.note="";if(lost)Object.assign(w.data,{status:"published",teacher:"",when:"",checker:0});put(w,w.rev+1);return{id:w.id,lost}},
- "work.verify"(b,u){staff(u);const w=workRow(b.id);if(mine(w,u))no(403,"Another teacher has to verify your own work.");if(w.rev!==+b.rev)no(409,"This work changed after you opened it. Read it again before verifying.");Object.assign(w.data,{status:"verified",teacher:u.name,when:today(),note:"",checker:u.id});put(w)},
- "work.unverify"(b,u){staff(u);const w=workRow(b.id);Object.assign(w.data,{status:"published",teacher:"",when:"",checker:0});put(w)},
- "work.ask"(b,u){staff(u);const w=workRow(b.id);if(w.data.status==="verified")no(400,"Remove the verification first.");Object.assign(w.data,{note:str(b.text,3000).trim()||no(400,"Write what should change."),teacher:u.name});put(w)},
+ "work.verify"(b,u){staff(u);const w=workRow(b.id);judge(u,w.topic);if(mine(w,u))no(403,"Another teacher has to verify your own work.");if(w.rev!==+b.rev)no(409,"This work changed after you opened it. Read it again before verifying.");Object.assign(w.data,{status:"verified",teacher:u.name,when:today(),note:"",checker:u.id});put(w)},
+ "work.unverify"(b,u){staff(u);const w=workRow(b.id);judge(u,w.topic);Object.assign(w.data,{status:"published",teacher:"",when:"",checker:0});put(w)},
+ "work.ask"(b,u){staff(u);const w=workRow(b.id);judge(u,w.topic);if(w.data.status==="verified")no(400,"Remove the verification first.");Object.assign(w.data,{note:str(b.text,3000).trim()||no(400,"Write what should change."),teacher:u.name});put(w)},
  "work.move"(b,u){const w=workRow(b.id);if(!mine(w,u)&&!isStaff(u))no(403,"Only the writers or a teacher can move this.");topic(b.topic);w.topic=+b.topic;put(w)},
  "work.team"(b,u){const w=workRow(b.id);if(w.owner!==u.id)no(403,"Only the person who added this work can change its team.");const l=[...new Set(arr(b.names,30).map(n=>str(n,60).trim().toLowerCase()).filter(Boolean))].map(n=>one("SELECT id FROM users WHERE username=? AND off=0",n)?.id||no(400,`There is no account called ${n}.`));run("DELETE FROM team WHERE work=?",w.id);l.filter(i=>i!==u.id).forEach(i=>run("INSERT INTO team VALUES(?,?)",w.id,i));put(w)},
  "work.drop"(b,u){const w=workRow(b.id);if(w.owner!==u.id&&!isStaff(u))no(403,"Only the person who added this or a teacher can delete it.");w.gone=1;put(w)},
  "work.back"(b,u){const w=one("SELECT * FROM works WHERE id=?",+b.id||0)||no(404,"That work is not here any more.");if(w.owner!==u.id&&!isStaff(u))no(403,"You cannot bring this back.");topic(w.topic);put({...w,gone:0,data:JSON.parse(w.data)})},
+ "me.dept"(b,u){if(u.role!=="student"&&u.dept)no(403,"Ask an admin to change your department.");run("UPDATE users SET dept=? WHERE id=?",deptId(b.dept)||no(400,"Choose a department."),u.id);uniChanged()},
+ "call.save"(b,u){
+  staff(u);const old=b.id?callOf(b.id):null;if(old)judge(u,old.topic);topic(b.topic);judge(u,+b.topic);
+  putCall({...(old||{id:newId(),by:u.id,teacher:u.name,open:true,own:false,ok:true,say:"",at:today()}),topic:+b.topic,title:str(b.title,200).trim()||no(400,"Give the topic a name."),about:str(b.about,3000).trim(),kind:kindOf(b.kind),...prize(b),due:day1(b.due),seats:Math.min(5000,Math.max(0,Math.round(+b.seats)||0))})},
+ "call.open"(b,u){const c=callOf(b.id);judge(u,c.topic);putCall({...c,open:!!b.open})},
+ "call.ok"(b,u){const c=callOf(b.id);judge(u,c.topic);if(!c.own)no(400,"Only a student's own idea needs this.");putCall({...c,ok:!!b.ok,say:b.ok?"":str(b.say,600).trim()||no(400,"Write why."),teacher:u.name})},
+ "call.drop"(b,u){const c=callOf(b.id);judge(u,c.topic);run("DELETE FROM start_people WHERE start IN (SELECT id FROM starts WHERE call=?)",c.id);run("DELETE FROM starts WHERE call=?",c.id);run("DELETE FROM calls WHERE id=?",c.id);uniChanged()},
+ "call.own"(b,u){
+  if(isStaff(u))no(400,"This is for students. Offer a topic instead.");free1([u.id]);topic(b.topic);const id=newId();
+  putCall({id,topic:+b.topic,by:u.id,teacher:"",open:false,own:true,ok:false,say:"",at:today(),title:str(b.title,200).trim()||no(400,"Give the topic a name."),about:str(b.about,3000).trim(),kind:kindOf(b.kind),reward:"",amount:0,back:false,cap:0,due:"",seats:1});return{id:begin(id,[u.id])}},
+ // A student takes a topic, alone or with teammates. A teacher can also give one to students.
+ "start.add"(b,u){
+  const c=callOf(b.id),st=isStaff(u),more=students(b.names),ids=st?more:[...new Set([u.id,...more])];if(st){judge(u,c.topic);if(!ids.length)no(400,"Enter at least one username.")}
+  else{if(!c.open||c.own)no(400,"Registration for this topic is closed.");if(c.due&&c.due<today())no(400,"The last date for this topic has passed.");if(!deptId(u.dept)){run("UPDATE users SET dept=? WHERE id=?",deptOf(c.topic),u.id)}}
+  if(c.seats&&(taken().get(c.id)||0)>=c.seats)no(409,"All places for this topic are taken.");free1(ids);return{id:begin(c.id,ids)}},
+ "start.team"(b,u){const s=startOf(b.id);if(!inStart(s,u))no(403,"You are not working on this topic.");const w=liveWork(s);if(w?.data.status==="verified")no(400,"This work is already verified.");const ids=students(b.names).filter(i=>!inStart(s,{id:i}));free1(ids);ids.forEach(i=>run("INSERT INTO start_people VALUES(?,?)",s.id,i));if(w)shareWork(w,ids);uniChanged()},
+ "start.leave"(b,u){const s=startOf(b.id);if(!inStart(s,u))no(403,"You are not working on this topic.");if(liveWork(s))no(400,"You already handed in work for this topic. Ask your teacher.");run("DELETE FROM start_people WHERE start=? AND user=?",s.id,u.id);if(!peopleIn(s).length)endStart(s);uniChanged()},
+ "start.drop"(b,u){const s=startOf(b.id);judge(u,callOf(s.call).topic);endStart(s)},
+ // What a project cost, with receipts. Closed once a teacher has verified the work.
+ "start.costs"(b,u){const s=startOf(b.id);if(!inStart(s,u))no(403,"You are not working on this topic.");if(!callOf(s.call).back)no(400,"This topic does not pay costs back.");if(s.given||liveWork(s)?.data.status==="verified")no(400,"This work is already verified, so its costs cannot change.");const l=arr(b.costs,300).map(x=>({t:str(x?.t,200).trim(),n:cash(x?.n),file:file(x?.file)})).filter(x=>x.t&&x.n);run("UPDATE starts SET costs=? WHERE id=?",JSON.stringify(l),s.id);uniChanged()},
+ "start.given"(b,u){const s=startOf(b.id),c=callOf(s.call);judge(u,c.topic);if(hasMoney(c)&&u.role!=="admin")no(403,"Only an admin can mark money as paid.");if(b.on&&liveWork(s)?.data.status!=="verified")no(400,"Verify the work first.");run("UPDATE starts SET given=?,paid=? WHERE id=?",b.on?1:0,b.on?owed(c,s):0,s.id);uniChanged()},
  // Brings in research made in a browser. Nothing arrives as verified.
  import(b,u){
   if(u.role!=="admin")no(403,"Only an admin can do this.");const map=new Map(),ts=arr(b.topics,3000),left=new Set(ts);
   ts.forEach(t=>map.set(+t.id,newId()));const at=id=>map.get(+id)||0;
   while(left.size){const n=left.size;left.forEach(t=>{const p=at(t.parent);if(p&&[...left].some(x=>at(x.id)===p))return;left.delete(t);saveTopic({id:at(t.id),parent:p,name:str(t.name,150).trim()||"Untitled",about:str(t.about,3000),tpl:TPL.includes(t.tpl)?t.tpl:"general",also:[],layout:layout(t.layout),gaps:arr(t.gaps).map(g=>({id:newId(),text:str(g.text,600),by:u.id}))})});if(left.size===n)no(400,"These topics are nested in a loop.")}
   ts.forEach(t=>{const bad=below(at(t.id)),also=arr(t.also).map(at).filter(x=>x&&!bad.has(x));if(also.length)saveTopic({...topic(at(t.id)),also})});
-  arr(b.works,5000).forEach(w=>{if(at(w.topic))makeWork({topic:at(w.topic),data:{...content(w),made:/^\d{4}-\d\d-\d\d$/.test(w.made)?w.made:today()}},u,crypto.randomUUID())})}
+  arr(b.works,5000).forEach(w=>{if(at(w.topic))makeWork({topic:at(w.topic),data:{...content(w),made:/^\d{4}-\d\d-\d\d$/.test(w.made)?w.made:today()}},u,crypto.randomUUID())});
+  arr(b.calls,2000).forEach(c=>{if(at(c.topic)&&!c.own&&str(c.title).trim())putCall({id:newId(),topic:at(c.topic),by:u.id,teacher:u.name,open:c.open!==false,own:false,ok:true,say:"",at:today(),title:str(c.title,200).trim(),about:str(c.about,3000),kind:kindOf(c.kind),...prize(c),due:day1(c.due),seats:Math.max(0,+c.seats||0)})})}
 };
+function begin(call,ids){const id=newId();run("INSERT INTO starts(id,call,at) VALUES(?,?,?)",id,call,today());ids.forEach(i=>run("INSERT INTO start_people VALUES(?,?)",id,i));uniChanged();return id}
+function endStart(s){run("DELETE FROM start_people WHERE start=?",s.id);run("DELETE FROM starts WHERE id=?",s.id);const c=one("SELECT * FROM calls WHERE id=?",s.call);if(c&&callRow(c).own)run("DELETE FROM calls WHERE id=?",c.id);uniChanged()}
 
 // Files
 const INLINE=/^(application\/pdf|image\/(jpeg|png|webp|gif)|video\/(mp4|webm|ogg|quicktime))$/;
@@ -208,11 +267,14 @@ async function body(req){
  if(!/^application\/json/.test(req.headers["content-type"]||""))no(415,"Send JSON.");const l=[];let n=0;for await(const c of req){n+=c.length;if(n>2e7)no(413,"That is too long to save at once.");l.push(c)}
  try{const o=JSON.parse(Buffer.concat(l).toString("utf8"));if(o&&typeof o==="object"&&!Array.isArray(o))return o}catch(e){}no(400,"That request could not be read.");
 }
+// The counters live in memory too, so a change that failed has to put them back.
+const safeTx=fn=>{try{return tx(fn)}catch(e){ver=+meta("ver",1);topicsVer=Math.min(topicsVer,ver);uniVer=Math.min(uniVer,ver);throw e}};
 const own=(o,k)=>Object.hasOwn(o,k)?o[k]:null;
 async function api(req,res,p,params){
  const json=d=>send(req,res,200,"application/json",JSON.stringify(d),{"Cache-Control":"no-store"}),u=userOf(req),read=()=>u||openRead()||no(401,"Sign in first.");
  if(req.method==="GET"||req.method==="HEAD"){
   if(p==="me")return json(me(u));if(p==="research"){read();return json(changes(u,+params.get("since"),params.get("epoch")))}
+  if(p==="draft"){if(!u)no(401,"Sign in first.");const d=one("SELECT rev,data FROM drafts WHERE user=?",u.id);return json({rev:d?.rev||0,draft:d?.data?JSON.parse(d.data):null})}
   if(p==="admin"){if(u?.role!=="admin")no(u?403:401,"Only an admin can do this.");return json(adminView())}
   const f=/^files\/(\d{1,17})$/.exec(p);if(f){read();return sendFile(req,res,+f[1])}no(404,"Not found.");
  }
@@ -223,8 +285,10 @@ async function api(req,res,p,params){
  const b=await body(req);
  if(own(AUTH,p))return json(await AUTH[p](b,req,res,u));
  if(!u)no(401,"Sign in first.");
- if(p==="admin"){if(u.role!=="admin")no(403,"Only an admin can do this.");const f=own(ADMIN,b.op)||no(400,"Unknown action.");const r=tx(()=>{const r=f(b,u);run("INSERT INTO log VALUES(?,?,?,?)",now(),u.id,str(b.op,40),+b.id||null);return r});return json({...r,...adminView()})}
- if(p==="do"){const f=own(DO,b.op)||no(400,"Unknown action.");let r;try{r=tx(()=>{const r=f(b,u);run("INSERT INTO log VALUES(?,?,?,?)",now(),u.id,b.op,+b.id||r?.id||null);return r})}catch(e){ver=+meta("ver",1);topicsVer=Math.min(topicsVer,ver);throw e}return json({...r,changes:changes(u,+b.since,b.epoch)})}
+ // Unfinished writing, so it can be continued on another computer. Only its writer ever gets it back.
+ if(p==="draft"){const s=b.draft&&typeof b.draft==="object"?JSON.stringify(b.draft):"";if(s.length>6e6)no(413,"This is too long to keep on the server.");return json(tx(()=>{const rev=one("SELECT rev FROM drafts WHERE user=?",u.id)?.rev||0;if(rev!==+b.rev)no(409,"This was changed on another device.");run("INSERT INTO drafts VALUES(?,?,?) ON CONFLICT(user) DO UPDATE SET rev=excluded.rev,data=excluded.data",u.id,rev+1,s);return{rev:rev+1}}))}
+ if(p==="admin"){if(u.role!=="admin")no(403,"Only an admin can do this.");const f=own(ADMIN,b.op)||no(400,"Unknown action.");const r=safeTx(()=>{const r=f(b,u);run("INSERT INTO log VALUES(?,?,?,?)",now(),u.id,str(b.op,40),+b.id||null);return r});return json({...r,...adminView()})}
+ if(p==="do"){const f=own(DO,b.op)||no(400,"Unknown action."),r=safeTx(()=>{const r=f(b,u);run("INSERT INTO log VALUES(?,?,?,?)",now(),u.id,b.op,+b.id||r?.id||null);return r});return json({...r,changes:changes(u,+b.since,b.epoch)})}
  no(404,"Not found.");
 }
 async function handle(req,res){

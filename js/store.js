@@ -18,7 +18,7 @@ const isoToday=()=>new Date().toLocaleDateString("en-CA");
 let lastId=0;
 const uid=()=>lastId=Math.max(lastId+1,Date.now());
 const cleanCycle0=()=>({tasks:[],done:[],drop:[],trans:[],judg:[],signs:[],papers:[],sends:[],acts:[],feed:[],hand:[],masks:[],readers:[],checks:{}});
-const EMPTY=()=>({name:"My research board",summary:"",ignored:[],report:{},plan:[],claims:[],cycle:cleanCycle0(),lastNo:0,profiles:[],posts:[],notes:[],links:[],research:{topics:[],works:[],draft:null}});
+const EMPTY=()=>({name:"My research board",summary:"",ignored:[],report:{},plan:[],claims:[],cycle:cleanCycle0(),lastNo:0,profiles:[],posts:[],notes:[],links:[],research:{topics:[],works:[],calls:[],starts:[],people:[],org:"",me:null,draft:null}});
 
 // Storage
 let dbp;

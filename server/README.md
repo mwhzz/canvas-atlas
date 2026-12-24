@@ -12,7 +12,7 @@ Runs the app for a whole college on one computer. It works on Windows and Linux,
    ```
 
 3. Open http://localhost:8080 and enter the setup code shown in the window. You are now the admin.
-4. Open **People and codes** and make a join code: one for each batch, and a separate one for each teacher.
+4. Follow the three steps on your dashboard: add departments, invite people, offer the first topic. In **People**, make one join code for each batch and a separate one for each teacher, and choose their department.
 
 ## Let others in the college use it
 
@@ -44,10 +44,27 @@ Others then open `http://` followed by the server's address and `:8080`. You may
 
 | | Student | Teacher | Admin |
 |---|---|---|---|
+| Register for a topic, or suggest one | One at a time | | |
+| Offer topics, give them to students | | In their department | Yes |
 | Publish and edit own work | Yes | Yes | Yes |
 | Add topics and departments | | Yes | Yes |
-| Verify work, ask for changes | | Yes, not their own | Yes, not their own |
+| Verify work, ask for changes | | In their department, not their own | Yes, not their own |
+| Mark rewards as given | | Only when no money is involved | Yes |
 | Make codes, change roles, reset passwords | | | Yes |
+
+A teacher without a department can do these things in every department.
+
+## What visitors see
+
+Anyone who can open the site sees the offered topics, their rewards and the department names, but nobody's name. Papers stay hidden until an admin allows reading without an account. An admin can also let students make their own accounts without a code.
+
+## Rewards and costs
+
+The app adds up what is owed and records what was paid. It does not send money. A student's costs lock once a teacher verifies the work. The amount paid is the topic's reward plus the costs with 10% added, up to the topic's highest cost.
+
+## Unfinished writing
+
+Unfinished work is saved on the server too, so a student can start in the lab and continue at home. Only the writer can open it.
 
 ## Backups
 

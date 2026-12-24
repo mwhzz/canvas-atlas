@@ -6,10 +6,14 @@ const LAYOUTS={
  engineering:["Engineering",[["text","What it does"],["object","The built project"],["table","Parts and specifications"],["steps","How it was built"],["video","Working video"],["text","What went wrong"],["links","Sources"]]],
  medicine:["Medicine",[["text","Question"],["text","Who and what was studied"],["text","Method"],["table","Findings"],["text","Limits"],["links","Sources"]]],
  microbiology:["Microbiology",[["text","Aim"],["table","Samples and media"],["steps","Procedure"],["image","Observations"],["text","Result"],["links","Sources"]]],
+ computing:["Computing",[["text","The problem"],["text","How it works"],["table","Tests and results"],["video","Demo"],["links","Code and sources"]]],
+ science:["Science",[["text","Question"],["steps","Method"],["table","Results"],["text","What it means"],["links","Sources"]]],
+ business:["Business",[["text","Summary"],["text","Question"],["table","Data"],["text","What it means"],["links","Sources"]]],
+ arts:["Arts, law and society",[["text","Summary"],["text","Argument"],["image","Pictures"],["links","Sources"]]],
  general:["General",[["text","Summary"],["file","Paper"],["links","Sources"]]]
 };
-const emptyResearch=()=>({topics:[],works:[],draft:null});
-let rs={topic:0,work:0,mode:"browse",view:"map",q:"",f:{root:"",kind:"",status:"",lang:"",batch:""},shut:{},role:"student",mv:{x:40,y:40,z:1},deep:true};
+const emptyResearch=()=>({topics:[],works:[],calls:[],starts:[],people:[],org:"",me:null,draft:null});
+let rs={topic:0,work:0,mode:"browse",tab:"",view:"page",q:"",f:{root:"",kind:"",status:"",lang:"",batch:""},shut:{},role:"admin",mv:{x:40,y:40,z:1},deep:true};
 const noF=()=>({root:"",kind:"",status:"",lang:"",batch:""});
 const R=()=>net?net.data:db.research,topicOf=id=>R().topics.find(t=>t.id===id),workOf=id=>R().works.find(w=>w.id===id);
 const kids=id=>R().topics.filter(t=>t.parent===id||t.also.includes(id));
@@ -21,7 +25,7 @@ const SCRIPTS=[["Bangla",/[\u0980-\u09ff]/g],["Hindi",/[\u0900-\u097f]/g],["Arab
 const guessLang=t=>{const s=SCRIPTS.map(([n,r])=>[n,(t.match(r)||[]).length]).sort((a,b)=>b[1]-a[1])[0];return s[1]?s[0]:""};
 const filled=b=>!!(b.text?.trim()||b.items?.length||b.file||b.url||b.where||b.ask||b.rows?.slice(1).some(r=>r.some(c=>c.trim())));
 const workText=w=>[w.title,...w.blocks.flatMap(b=>[b.h,b.text,b.url,b.file?.name,b.where,b.ask,...(b.rows||[]).flat()])].filter(Boolean).join(" ");
-const fileRefs=r=>[...(r?.works||[]),...(r?.draft?[r.draft]:[])].flatMap(w=>w.blocks.flatMap(b=>[...(b.items||[]),...(b.file?[b.file]:[])]));
+const fileRefs=r=>[...(r?.starts||[]).flatMap(s=>(s.costs||[]).flatMap(c=>c.file?[c.file]:[])),...(r?.works||[]),...(r?.draft?[r.draft]:[])].flatMap(w=>w.blocks.flatMap(b=>[...(b.items||[]),...(b.file?[b.file]:[])]));
 function cleanResearch(d){
  const o=emptyResearch();if(!d)return o;const s=v=>String(v??""),a=v=>Array.isArray(v)?v:[];
  const file=f=>f&&+f.id?{id:+f.id,name:s(f.name),type:s(f.type),size:+f.size||0}:null,ref=m=>m&&+m.id?{id:+m.id,w:+m.w||1,h:+m.h||1}:null;
@@ -29,7 +33,9 @@ function cleanResearch(d){
   blocks:a(w.blocks).filter(b=>BLOCKS[b.kind]).map(b=>({kind:b.kind,h:s(b.h),text:s(b.text),url:safeUrl(b.url),where:s(b.where),state:s(b.state),ask:s(b.ask),file:file(b.file),items:a(b.items).map(ref).filter(Boolean),rows:a(b.rows).map(r=>a(r).map(s))}))});
  o.topics=a(d.topics).map(t=>({id:+t.id||uid(),name:s(t.name),parent:+t.parent||0,also:a(t.also).map(Number),about:s(t.about),tpl:LAYOUTS[t.tpl]?t.tpl:"general",layout:Array.isArray(t.layout)?t.layout.filter(x=>BLOCKS[x?.[0]]).map(x=>[x[0],s(x[1])]):null,gaps:a(t.gaps).map(g=>({id:+g.id||uid(),text:s(g.text)}))}));
  const ids=new Set(o.topics.map(t=>t.id));o.topics.forEach(t=>{if(t.parent&&!ids.has(t.parent))t.parent=0;t.also=t.also.filter(x=>ids.has(x)&&x!==t.id)});
- o.works=a(d.works).map(work).filter(w=>ids.has(w.topic));if(d.draft&&ids.has(+d.draft.topic))o.draft=work(d.draft);return o;
+ o.works=a(d.works).map(work).filter(w=>ids.has(w.topic));if(d.draft&&ids.has(+d.draft.topic))o.draft={...work(d.draft),start:+d.draft.start||0,rev:+d.draft.rev||0};
+ const day=v=>/^\d{4}-\d\d-\d\d$/.test(v)?v:"";o.calls=a(d.calls).filter(c=>ids.has(+c.topic)).map(c=>({id:+c.id||uid(),topic:+c.topic,title:s(c.title),about:s(c.about),kind:WORK_KIND[c.kind]?c.kind:"paper",reward:s(c.reward),amount:Math.max(0,+c.amount||0),back:!!c.back,cap:Math.max(0,+c.cap||0),due:day(c.due),seats:Math.max(0,+c.seats||0),open:c.open!==false,own:!!c.own,ok:c.ok!==false,say:s(c.say),teacher:s(c.teacher),mine:!!c.mine,at:day(c.at)}));
+ const cs1=new Set(o.calls.map(c=>c.id));o.starts=a(d.starts).filter(x=>cs1.has(+x.call)).map(x=>({id:+x.id||uid(),call:+x.call,names:a(x.names).map(s),people:[],mine:!!x.mine,work:+x.work||0,at:day(x.at),given:!!x.given,paid:+x.paid||0,costs:a(x.costs).map(y=>({t:s(y.t),n:Math.max(0,+y.n||0),file:file(y.file)}))}));o.org=s(d.org);if(d.me)o.me={name:s(d.me.name),dept:+d.me.dept||0};return o;
 }
 
 // Files keep their original bytes. Only PDFs and videos open here; anything else is a download.
@@ -49,19 +55,19 @@ function openFiles(root){
 
 const badge=w=>w.status==="verified"?`<span class="badge ok">${icon("check")}Verified</span>`:`<span class="badge">Not verified</span>`;
 const kindsOf=w=>uniq(w.blocks.filter(filled).map(b=>b.kind)).filter(k=>/file|video|object|image|table/.test(k));
-const crumbs=(id,last)=>`<nav class="crumbs" aria-label="Path"><button data-act="rTopic" data-id="0">Research</button>${pathOf(id).slice(0,last?undefined:-1).map(t=>`<i>/</i><button data-act="rTopic" data-id="${t.id}">${esc(t.name)}</button>`).join("")}</nav>`;
+const crumbs=(id,last)=>`<nav class="crumbs" aria-label="Path">${scope1()?"":'<button data-act="rTopic" data-id="0">Library</button><i>/</i>'}${pathOf(id).slice(0,last?undefined:-1).map((t,i)=>`${i?"<i>/</i>":""}<button data-act="rTopic" data-id="${t.id}">${esc(t.name)}</button>`).join("")}</nav>`;
 const workCard=(w,showPath)=>`<article class="wcard ${w.status}" data-act="rWork" data-id="${w.id}" tabindex="0" role="link" aria-label="${esc(w.title)}"><div class="wtop">${badge(w)}${w.note?'<span class="badge warn">Changes asked</span>':""}<span class="ks">${kindsOf(w).map(k=>`<span title="${BLOCKS[k][0]}">${icon(BLOCKS[k][1])}</span>`).join("")}</span></div>
- <h3 dir="auto">${esc(w.title)}</h3><p dir="auto">${esc((w.blocks.find(b=>b.text)?.text||"").slice(0,170))}</p><footer>${showPath?`<span>${pathOf(w.topic).map(t=>esc(t.name)).join(" / ")}</span>`:""}<span>${[w.by,w.batch,w.lang].filter(Boolean).map(esc).join(" · ")}</span></footer></article>`;
+ <h3 dir="auto">${esc(w.title)}</h3><p dir="auto">${esc((w.blocks.find(b=>b.text)?.text||"").slice(0,170))}</p><footer>${showPath?`<span dir="auto">${pathOf(w.topic).map(t=>esc(t.name)).join(" / ")}</span>`:""}<span>${[w.by,w.batch,w.lang].filter(Boolean).map(esc).join(" · ")}</span></footer></article>`;
 const orderWorks=l=>[...l].sort((a,b)=>(b.status==="verified")-(a.status==="verified")||b.id-a.id);
 
 function treeHTML(id=0,depth=0,seen=[]){
- return kids(id).filter(t=>!seen.includes(t.id)).map(t=>{const c=kids(t.id).length,shut=rs.shut[t.id]??(depth>0&&!pathOf(rs.topic).includes(t)),n=worksIn(t.id,true).length;
+ return(id?kids(id):roots()).filter(t=>!seen.includes(t.id)).map(t=>{const c=kids(t.id).length,shut=rs.shut[t.id]??(depth>0&&!pathOf(rs.topic).includes(t)),n=worksIn(t.id,true).length;
   return`<li><div class="${t.id===rs.topic?"on":""}" style="--d:${depth}">${c?`<button class="tw" data-act="rFold" data-id="${t.id}" data-shut="${shut?1:""}" aria-expanded="${!shut}" aria-label="${shut?"Open":"Close"} ${esc(t.name)}">${icon("down")}</button>`:'<span class="tw"></span>'}<button data-act="rTopic" data-id="${t.id}"><span dir="auto">${esc(t.name)}</span>${n?`<small>${n}</small>`:""}</button></div>${c&&!shut?`<ul>${treeHTML(t.id,depth+1,[...seen,t.id])}</ul>`:""}</li>`}).join("");
 }
 function searchHTML(){
- const w=words(rs.q),f=rs.f,l=orderWorks(R().works.filter(x=>{const h=fold([workText(x),x.by,x.batch,x.lang,...pathOf(x.topic).map(t=>t.name)].join(" "));return w.every(y=>h.includes(y))&&(!f.root||rootOf(x.topic)?.id===+f.root)&&(!f.kind||kindsOf(x).includes(f.kind))&&(!f.status||x.status===f.status)&&(!f.lang||x.lang===f.lang)&&(!f.batch||x.batch===f.batch)&&(!f.mine||x.mine)&&(!f.check||x.status!=="verified"&&!x.note&&!x.mine)}));
- const ts=w.length?R().topics.filter(t=>w.every(y=>fold(t.name+" "+t.about).includes(y))).slice(0,12):[];
- const nv=l.filter(x=>x.status==="verified").length;return`<p class="count">${f.mine?"Your work: ":f.check?"Waiting for a teacher: ":""}${plural(l.length,"work")}${f.mine||f.check?"":" found"}${nv&&nv<l.length?`, ${nv} verified shown first`:""}</p>${ts.length?`<div class="subs">${ts.map(subCard).join("")}</div>`:""}<div class="wgrid">${l.slice(0,120).map(x=>workCard(x,true)).join("")}</div>${l.length||ts.length?"":'<div class="zero"><h2>Nothing matches yet.</h2><p>Try fewer words, or remove a filter.</p><div><button class="soft" data-act="rClear">Clear search and filters</button></div></div>'}`;
+ const w=words(rs.q),f=rs.f,near=inScope(),all1=orderWorks(R().works.filter(x=>{const h=fold([workText(x),x.by,x.batch,x.lang,...pathOf(x.topic).map(t=>t.name)].join(" "));return w.every(y=>h.includes(y))&&(!f.root||rootOf(x.topic)?.id===+f.root)&&(!f.kind||kindsOf(x).includes(f.kind))&&(!f.status||x.status===f.status)&&(!f.lang||x.lang===f.lang)&&(!f.batch||x.batch===f.batch)&&(!f.mine||x.mine)&&(!f.check||x.status!=="verified"&&!x.note&&!x.mine)})),l=f.mine?all1:all1.filter(x=>near(x.topic)),far=all1.length-l.length;
+ const ts=w.length?R().topics.filter(t=>near(t.id)&&w.every(y=>fold(t.name+" "+t.about).includes(y))).slice(0,12):[];
+ const nv=l.filter(x=>x.status==="verified").length;return`<p class="count">${f.mine?"Your work: ":f.check?"Waiting for a teacher: ":""}${plural(l.length,"work")}${f.mine||f.check?"":" found"}${nv&&nv<l.length?`, ${nv} verified shown first`:""}</p>${ts.length?`<div class="subs">${ts.map(subCard).join("")}</div>`:""}<div class="wgrid">${l.slice(0,120).map(x=>workCard(x,true)).join("")}</div>${far?`<button class="soft allt" data-act="uAll" data-v="1">${far} more in other departments</button>`:""}${l.length||ts.length||far?"":'<div class="zero"><h2>Nothing matches yet.</h2><p>Try fewer words, or remove a filter.</p><div><button class="soft" data-act="rClear">Clear search and filters</button></div></div>'}`;
 }
 const subCard=t=>{const l=worksIn(t.id,true),v=l.filter(w=>w.status==="verified").length,c=kids(t.id).length;return`<button class="sub" data-act="rTopic" data-id="${t.id}"><b dir="auto">${esc(t.name)}</b><small>${[c?plural(c,"topic"):"",l.length?plural(l.length,"work"):c?"no work yet":"No work yet",v?v+" verified":""].filter(Boolean).join(", ")}</small></button>`};
 function topicPage(t){
@@ -70,7 +76,7 @@ function topicPage(t){
  ${t.about?`<p class="lead" dir="auto">${esc(t.about)}</p>`:""}${also.length?`<p class="mute">Also part of ${also.map(a=>`<button class="lnk" data-act="rTopic" data-id="${a.id}">${pathOf(a.id).map(x=>esc(x.name)).join(" / ")}</button>`).join(", ")}</p>`:""}
  ${sub.length?`<section><h2>Topics inside</h2><div class="subs">${sub.map(subCard).join("")}</div></section>`:""}
  <section><div class="sh"><h2>Work</h2>${sub.length?`<label class="chk"><input type="checkbox" id="rDeep"${rs.deep?" checked":""}>Include topics inside</label>`:""}</div>${l.length?`<div class="wgrid">${l.map(w=>workCard(w,w.topic!==t.id)).join("")}</div>`:`<div class="dropz"><b>No work here yet.</b>${signed()?`<span>Drop a PDF, video or photo on this page, or write it here.</span><button class="solid" data-act="rNew" data-id="${t.id}">Add work</button>`:""}</div>`}</section>
- <section><div class="sh"><h2>Still open</h2>${signed()?`<button class="soft" data-act="rGap" data-id="${t.id}">Add a question</button>`:""}</div>${t.gaps.length?`<div class="gaps">${t.gaps.map(g=>`<div><span dir="auto">${esc(g.text)}</span>${signed()?`<button class="soft" data-act="rGapWork" data-id="${t.id}" data-g="${g.id}">Work on this</button>`:""}${staff()||g.mine?`<button class="ghost sq" data-act="rGapDrop" data-id="${t.id}" data-g="${g.id}" aria-label="Remove question">${icon("close")}</button>`:""}</div>`).join("")}</div>`:'<p class="mute">Questions nobody has answered go here, so the next batch knows where to start.</p>'}</section>`;
+ <section><div class="sh"><h2>Still open</h2>${signed()?`<button class="soft" data-act="rGap" data-id="${t.id}">Add a question</button>`:""}</div>${t.gaps.length?`<div class="gaps">${t.gaps.map(g=>`<div><span dir="auto">${esc(g.text)}</span>${signed()?`<button class="soft" data-act="rGapWork" data-id="${t.id}" data-g="${g.id}">Work on this</button>`:""}${staff()?`<button class="ghost" data-act="uGapCall" data-id="${t.id}" data-g="${g.id}">Offer to students</button>`:""}${staff()||g.mine?`<button class="ghost sq" data-act="rGapDrop" data-id="${t.id}" data-g="${g.id}" aria-label="Remove question">${icon("close")}</button>`:""}</div>`).join("")}</div>`:'<p class="mute">Questions nobody has answered go here, so the next batch knows where to start.</p>'}</section>`;
 }
 const lines1=t=>t.split("\n").map(x=>x.trim()).filter(Boolean);
 const fileTag=f=>esc(JSON.stringify(f));
@@ -86,11 +92,11 @@ const SHOW={
  object:b=>`<dl class="obj">${[["Kept at",b.where],["Condition",b.state],["Ask",b.ask]].filter(x=>x[1]).map(([k,v])=>`<div><dt>${k}</dt><dd dir="auto">${esc(v)}</dd></div>`).join("")}</dl>${b.text?`<div class="prose" dir="auto">${esc(b.text)}</div>`:""}${b.items.length?SHOW.image(b):""}`
 };
 function workPage(w){
- const t=asTeacher();
+ const t=asTeacher(w);
  return`<div class="read">${crumbs(w.topic,true)}<header class="th1"><h1 dir="auto">${esc(w.title)}</h1><div class="hold"><button class="soft" data-act="rCite" data-id="${w.id}">Cite</button>${canEdit(w)?`<button class="soft" data-act="rEdit" data-id="${w.id}">Edit</button>`:""}<button class="ghost sq" data-act="rWorkMenu" data-id="${w.id}" aria-label="Work options" aria-haspopup="menu">${icon("more")}</button></div></header>
  <p class="mute">${[w.by,w.batch,w.lang,when(w.made,"long")].filter(Boolean).map(esc).join(" · ")}</p>
  <div class="stat ${w.status}">${w.status==="verified"?`${icon("check")}<span><b>Verified by ${esc(w.teacher)}</b><small>${when(w.when,"long")}</small></span>`:`<span><b>Published, not verified</b><small>${t&&w.mine?"Another teacher has to verify your own work.":"A teacher has not checked this yet."}</small></span>`}${t?(w.status==="verified"?`<button class="soft" data-act="rUnverify" data-id="${w.id}">Remove verification</button>`:`<button class="soft" data-act="rAsk" data-id="${w.id}">Ask for changes</button>${w.mine?"":`<button class="solid" data-act="rVerify" data-id="${w.id}">Verify</button>`}`):""}</div>
- ${w.note?`<div class="stat warn"><span><b>Changes asked by ${esc(w.teacher||"a teacher")}</b><small dir="auto">${esc(w.note)}</small></span></div>`:""}
+ ${costBox(w)}${w.note?`<div class="stat warn"><span><b>Changes asked by ${esc(w.teacher||"a teacher")}</b><small dir="auto">${esc(w.note)}</small></span></div>`:""}
  ${w.blocks.filter(filled).map(b=>`<section><h2 dir="auto">${esc(b.h||BLOCKS[b.kind][0])}</h2>${SHOW[b.kind](b)}</section>`).join("")}</div>`;
 }
 
@@ -119,13 +125,13 @@ function blockEdit(b,i,n){
  return`<section class="be" data-i="${i}"><div class="bh">${icon(BLOCKS[b.kind][1])}<input data-f="h" value="${esc(b.h)}" placeholder="${BLOCKS[b.kind][0]}" aria-label="Section heading" dir="auto"><button type="button" class="ghost sq" data-x="up" aria-label="Move up"${i?"":" disabled"}>${icon("up")}</button><button type="button" class="ghost sq" data-x="down" aria-label="Move down"${i<n-1?"":" disabled"}>${icon("down")}</button><button type="button" class="ghost sq" data-x="cut" aria-label="Remove section">${icon("close")}</button></div>${body}</section>`;
 }
 function editPage(){
- const d=R().draft,r=rootOf(d.topic),n=d.blocks.length;
- return`<div class="read edit">${crumbs(d.topic,true)}<header class="th1"><input class="ti" data-d="title" value="${esc(d.title)}" placeholder="Title" aria-label="Title" dir="auto"></header><p class="err" hidden></p>
+ const d=R().draft,r=rootOf(d.topic),n=d.blocks.length,s=startOf(d.start)||R().starts.find(s=>s.mine&&s.work&&s.work===d.from),c=s&&callOf(s.call);
+ return`<div class="read edit">${c?`<p class="forc">${icon(WORK_KIND[c.kind][1])}<span>${WORK_KIND[c.kind][0]}</span>${c.due&&!s.work?`<i>·</i><span>${dueSay(c.due)}</span>`:""}</p>`:crumbs(d.topic,true)}<header class="th1"><input class="ti" data-d="title" value="${esc(d.title)}" placeholder="Title" aria-label="Title" dir="auto"></header><p class="err" hidden></p>
  <div class="three"><label>Written by<input data-d="by" value="${esc(d.by)}" placeholder="Names of everyone" dir="auto"></label><label>Batch or year<input data-d="batch" value="${esc(d.batch)}" list="rb"></label><label>Language<input data-d="lang" value="${esc(d.lang)}" placeholder="Found from the text" list="rl"></label></div>${dlist("rb",uniq(R().works.map(w=>w.batch)))}${dlist("rl",uniq(["Bangla","English","Hindi","Arabic",...R().works.map(w=>w.lang)]))}
  ${r?.tpl==="medicine"?'<p class="safe">Leave out names, faces, phone numbers and hospital numbers of patients.</p>':""}
  <div id="blocks">${d.blocks.map((b,i)=>blockEdit(b,i,n)).join("")}</div>
  <div class="addb"><small>Add a section</small>${Object.entries(BLOCKS).map(([k,[l,ic]])=>`<button type="button" class="soft" data-x="add" data-k="${k}">${icon(ic)}${l}</button>`).join("")}</div>
- <footer class="pub"><button class="solid" data-act="rPublish">${d.from?"Save changes":"Publish"}</button><button class="soft" data-act="rLeave">Finish later</button><button class="ghost" data-act="rDiscard">Discard</button><span></span>${staff()?`<button class="ghost" data-act="rLayout">Use these sections for all of ${esc(r?.name)}</button>`:""}</footer><p class="mute">Empty sections are left out. ${d.from&&workOf(d.from)?.status==="verified"?"This work is verified. Saving a change means a teacher has to verify it again.":"Your work is public right away, and marked as not verified until a teacher checks it."}</p></div>`;
+ <footer class="pub"><button class="solid" data-act="rPublish">${c&&(d.start||workOf(d.from)?.note)?"Hand in":d.from?"Save changes":"Publish"}</button><button class="soft" data-act="rLeave">Finish later</button><button class="ghost" data-act="rDiscard">Discard</button><span></span>${staff()?`<button class="ghost" data-act="rLayout">Use these sections for all of ${esc(r?.name)}</button>`:""}</footer><p class="mute">Empty sections are left out. ${d.from&&workOf(d.from)?.status==="verified"?"This work is verified. Saving a change means a teacher has to verify it again.":c?"A teacher reads it and tells you what to change, or verifies it.":"Your work is public right away, and marked as not verified until a teacher checks it."}</p></div>`;
 }
 
 // Map
@@ -133,7 +139,7 @@ function mapNodes(){
  const out=[],edges=[];let row=0;
  const walk=(t,d,seen)=>{const c=(mapShut(t.id,d)?[]:kids(t.id)).filter(k=>!seen.includes(k.id)),me={t,d,y:0,n:kids(t.id).length};out.push(me);
   if(!c.length)me.y=row++;else{const ch=c.map(k=>walk(k,d+1,[...seen,t.id]));me.y=(ch[0].y+ch.at(-1).y)/2;ch.forEach(k=>edges.push([me,k]))}return me};
- (rs.topic?[topicOf(rs.topic)]:kids(0)).forEach(t=>{walk(t,0,[]);row+=.35});return{out,edges,rows:row};
+ (rs.topic?[topicOf(rs.topic)]:roots()).forEach(t=>{walk(t,0,[]);row+=.35});return{out,edges,rows:row};
 }
 // The full map starts with two levels open so names stay readable.
 const mapShut=(id,d)=>rs.shut["m"+id]??(!rs.topic&&d>0);
@@ -149,31 +155,32 @@ function mapFit(){const m=$("rmap");if(!m)return;const{out}=mapNodes(),w=(Math.m
 function mapZoom(k,cx,cy){const m=$("rmap").getBoundingClientRect(),v=rs.mv,x=(cx??m.left+m.width/2)-m.left,y=(cy??m.top+m.height/2)-m.top,z=Math.max(.25,Math.min(2,v.z*k));v.x=x-(x-v.x)*z/v.z;v.y=y-(y-v.y)*z/v.z;v.z=z;mapMove()}
 
 const searching=()=>rs.q.trim()||Object.values(rs.f).some(Boolean);
+const inLib=()=>rs.mode==="browse"&&uniTab()==="lib";
 function resBody(){
- const m=$("rMain"),t=topicOf(rs.topic);if(rs.topic&&!t)rs.topic=0;let w=workOf(rs.work);if(rs.mode==="read"&&!w||rs.mode==="edit"&&!R().draft)rs.mode="browse";
- const none=net&&!R().topics.length&&rs.mode!=="people",map=!none&&!searching()&&rs.mode==="browse"&&rs.view==="map";m.className=map?"ismap":"";
- m.innerHTML=none?startHTML():rs.mode==="people"?peoplePage():rs.mode==="edit"?editPage():rs.mode==="read"?workPage(w):searching()?searchHTML():map?mapHTML1():t?topicPage(t):`<header class="th1"><h1>Research</h1>${staff()?'<div class="hold"><button class="soft" data-act="rSub" data-id="0">Add department</button></div>':""}</header><section><h2>Departments</h2><div class="subs">${kids(0).map(subCard).join("")}</div></section>${[["Verified work","verified"],["Published, waiting for a teacher","published"]].map(([h,s])=>{const l=orderWorks(R().works.filter(w=>w.status===s)).slice(0,9);return l.length?`<section><h2>${h}</h2><div class="wgrid">${l.map(x=>workCard(x,true)).join("")}</div></section>`:""}).join("")}`;
+ const m=$("rMain");if(!m)return drawResearch();if(rs.topic&&!topicOf(rs.topic))rs.topic=0;const w=workOf(rs.work);if(rs.mode==="read"&&!w||rs.mode==="edit"&&!R().draft)rs.mode="browse";
+ const lib1=inLib(),none=lib1&&net&&!R().topics.length,map=lib1&&!none&&!searching()&&rs.view==="map",t=topicOf(rs.topic);m.className=map?"ismap":"";
+ m.innerHTML=rs.mode==="edit"?editPage():rs.mode==="read"?workPage(w):!lib1?UPAGE[uniTab()]():none?startHTML():searching()?searchHTML():map?mapHTML1():t?topicPage(t):`<header class="th1"><h1>Library</h1>${staff()?'<div class="hold"><button class="soft" data-act="uDeps">Add departments</button></div>':""}</header><section><h2>Departments</h2><div class="subs">${roots().map(subCard).join("")}</div></section>${[["Verified work","verified"],...(staff()?[["Published, waiting for a teacher","published"]]:[])].map(([h,s])=>{const l=orderWorks(R().works.filter(w=>w.status===s)).slice(0,6);return l.length?`<section><h2>${h}</h2><div class="wgrid">${l.map(x=>workCard(x,true)).join("")}</div></section>`:""}).join("")}`;
  hydrate(m);openFiles(m);if(map)drawResearch.key===mapKey()?mapMove():mapFit();drawResearch.key=map?mapKey():"";
- $("rView").hidden=none||rs.mode!=="browse"||!!searching();
+ const v=$("rView");if(v)v.hidden=none||!!searching();
 }
 const mapKey=()=>"m"+rs.topic;
 function drawResearch(){
- const el=$("research"),top=el.scrollTop,where1=[rs.mode,rs.topic,rs.work,rs.view].join();
+ const el=$("research"),top=el.scrollTop;document.body.dataset.role=roleNow();document.body.dataset.part=gated()||!inLib()?"desk":"lib";
  if(gated())return void(el.innerHTML=gateHTML(),el.querySelector("[autofocus]")?.focus());
- if(!net&&!R().topics.length)return void(el.innerHTML=`<div class="zero first"><h1>One place for everything your college finds out.</h1><p>Start with a department, open topics inside it as deep as you need, and collect papers, videos and built projects under each one.</p><div><button class="solid" data-act="rSub" data-id="0">Add a department</button><button class="soft" data-act="rPapers">See an example</button></div></div>`);
- const o=(k,l,first)=>`<select data-rf="${k}" aria-label="${first}"><option value="">${first}</option>${l.map(([v,n])=>`<option value="${esc(v)}"${String(v)===String(rs.f[k])?" selected":""}>${esc(n)}</option>`).join("")}</select>`,W=R().works,same=l=>uniq(l).sort().map(x=>[x,x]);
- el.innerHTML=`<div class="rlay"><div class="rtop"><label class="big">${icon("search")}<input id="rq" type="search" placeholder="Search topics, papers, people, any language" aria-label="Search research" autocomplete="off" value="${esc(rs.q)}"></label>
- <div class="rfil">${o("root",kids(0).map(t=>[t.id,t.name]),"All departments")}${o("kind",["file","video","object","image","table"].map(k=>[k,BLOCKS[k][0]]),"Any material")}${o("status",[["verified","Verified"],["published","Not verified"]],"Verified or not")}${o("batch",same(W.map(w=>w.batch)),"Any batch")}${o("lang",same(W.map(w=>w.lang)),"Any language")}</div></div>
- <aside><ul class="tree"><li><div class="${rs.topic?"":"on"}" style="--d:0"><span class="tw"></span><button data-act="rTopic" data-id="0"><span>All topics</span></button></div></li>${treeHTML()}</ul>${staff()?`<button class="ghost addt" data-act="rSub" data-id="${rs.topic}">${icon("plus")}${rs.topic?"Add topic inside":"Add department"}</button>`:""}
- ${R().draft&&rs.mode!=="edit"?`<button class="resume" data-act="rResume"><small>Unfinished work</small><b>${esc(R().draft.title||"Untitled")}</b></button>`:""}
- ${net?accountBox():`<div class="role"><small>Preview as</small><div class="seg">${[["student","Student"],["teacher","Teacher"]].map(([k,n])=>`<button data-act="rRole" data-v="${k}" class="${rs.role===k?"on":""}" aria-pressed="${rs.role===k}">${n}</button>`).join("")}</div><small>This copy has no login, so anyone on this device can switch.</small></div>`}</aside>
- <div class="rbar"><div class="seg" id="rView">${[["map","Map"],["page","Page"]].map(([k,n])=>`<button data-act="rView" data-v="${k}" class="${rs.view===k?"on":""}" aria-pressed="${rs.view===k}">${n}</button>`).join("")}</div></div><section id="rMain"></section></div>`;
+ if(!net&&!R().topics.length)return void(el.innerHTML=`<div class="zero first"><h1>One place for everything your university finds out.</h1><p>Teachers offer topics, students register and hand in their work, and every finished paper stays here for the next batch.</p><div><button class="solid" data-act="uDeps">Add your departments</button><button class="soft" data-act="rPapers">See an example university</button></div></div>`);
+ if(rs.mode==="read"&&!workOf(rs.work)||rs.mode==="edit"&&!R().draft)rs.mode="browse";const lib1=inLib(),d=scope1(),where1=[rs.mode,uniTab(),rs.topic,rs.work,rs.view].join();if(lib1&&d&&!inScope()(rs.topic))rs.topic=d;
+ const o=(k,l,first)=>`<select data-rf="${k}" aria-label="${first}"><option value="">${first}</option>${l.map(([v,n])=>`<option value="${esc(v)}"${String(v)===String(rs.f[k])?" selected":""}>${esc(n)}</option>`).join("")}</select>`,W=R().works,same=l=>uniq(l).sort().map(x=>[x,x]),fo=rs.fo||["root","kind","status","batch","lang"].some(k=>rs.f[k]),dn=topicOf(myDept())?.name;
+ el.innerHTML=uniTop()+(!lib1?'<div class="rlay one"><section id="rMain"></section></div>':`<div class="rlay"><div class="rtop"><label class="big">${icon("search")}<input id="rq" type="search" placeholder="Search topics, papers, people, any language" aria-label="Search research" autocomplete="off" value="${esc(rs.q)}"></label>
+ <div class="rfil">${dn?`<div class="seg" role="group" aria-label="Department"><button data-act="uAll" class="${rs.all?"":"on"}" aria-pressed="${!rs.all}"><span dir="auto">${esc(dn)}</span></button><button data-act="uAll" data-v="1" class="${rs.all?"on":""}" aria-pressed="${!!rs.all}">All departments</button></div>`:""}<button class="ghost" data-act="uFil" aria-expanded="${!!fo}">Filters${icon("down")}</button>${fo?`${dn&&!rs.all?"":o("root",kids(0).map(t=>[t.id,t.name]),"All departments")}${o("kind",["file","video","object","image","table"].map(k=>[k,BLOCKS[k][0]]),"Any material")}${o("status",[["verified","Verified"],["published","Not verified"]],"Verified or not")}${o("batch",same(W.map(w=>w.batch)),"Any batch")}${o("lang",same(W.map(w=>w.lang)),"Any language")}`:""}</div></div>
+ <aside><ul class="tree">${d?"":`<li><div class="${rs.topic?"":"on"}" style="--d:0"><span class="tw"></span><button data-act="rTopic" data-id="0"><span>All topics</span></button></div></li>`}${treeHTML()}</ul>${staff()?`<button class="ghost addt" data-act="rSub" data-id="${rs.topic}">${icon("plus")}${rs.topic?"Add topic inside":"Add department"}</button>`:""}
+ ${R().draft?`<button class="resume" data-act="rResume"><small>Unfinished work</small><b>${esc(R().draft.title||"Untitled")}</b></button>`:""}</aside>
+ <div class="rbar"><div class="seg" id="rView">${[["page","Page"],["map","Map"]].map(([k,n])=>`<button data-act="rView" data-v="${k}" class="${rs.view===k?"on":""}" aria-pressed="${rs.view===k}">${n}</button>`).join("")}</div></div><section id="rMain"></section></div>`);
  resBody();el.scrollTop=drawResearch.at===where1?top:0;drawResearch.at=where1;
 }
 
 // Actions
 function startWork(topic,o={}){
- const go1=()=>{const prev=R().works.at(-1);R().draft={id:uid(),topic,title:"",by:rs.me||"",batch:prev?.batch||"",lang:"",status:"published",teacher:"",when:"",note:"",made:isoToday(),from:0,blocks:layoutFor(topic).map(([k,h])=>newBlock(k,h)),...o};keep();rs.mode="edit";drawResearch();if(!o.title)document.querySelector(".ti")?.focus()};
+ const go1=()=>{const prev=R().works.at(-1);R().draft={id:uid(),topic,title:"",by:rs.me||(net?"":db.research.me?.name)||"",batch:net?.me?.batch||prev?.batch||"",lang:"",status:"published",teacher:"",when:"",note:"",made:isoToday(),from:0,blocks:layoutFor(topic).map(([k,h])=>newBlock(k,h)),...o};keep();rs.mode="edit";drawResearch();if(!o.title)document.querySelector(".ti")?.focus()};
  R().draft&&(R().draft.title||R().draft.blocks.some(filled))?sure("Replace your unfinished work?",`“${esc(R().draft.title||"Untitled")}” has not been published. Starting a new one discards it.`,"Discard and start new",go1):go1();
 }
 async function filesToBlocks(files){
@@ -182,7 +189,7 @@ async function filesToBlocks(files){
 }
 // Files, links or text dropped or pasted here become sections.
 async function takeIn(files,text){
- if(!signed())return toast("Sign in to add work");if(rs.mode!=="edit"&&!rs.topic)return toast("Open a topic first, then add files to it");if(net&&files.length)toast("Uploading…");
+ if(!signed())return toast("Sign in to add work");const mine0=!inLib()&&rs.mode==="browse"&&roleNow()==="student"&&myStart();if(mine0&&!workOf(mine0.work)&&files.length)return pdfFor(mine0,files);if(rs.mode!=="edit"&&(!rs.topic||!inLib()))return toast("Open a topic first, then add files to it");if(net&&files.length)toast("Uploading…");
  const t=text.trim(),one=/^https?:\/\/\S+$/i.test(t),bs=files.length?await filesToBlocks(files):t?[one?{...newBlock(ytId(t)||/vimeo|drive\.google.*video/i.test(t)?"video":"file"),url:t}:{...newBlock("text"),text:t}]:[];if(!bs.length)return;
  if(rs.mode==="edit"){const d=R().draft;bs.forEach(b=>{const i=d.blocks.findIndex(x=>x.kind===b.kind&&!filled(x));i<0?d.blocks.push(b):d.blocks[i]={...b,h:d.blocks[i].h||b.h}});keep();resBody();return toast("Added to this work")}
  const lay=layoutFor(rs.topic).map(([k,h])=>newBlock(k,h));bs.forEach(b=>{const i=lay.findIndex(x=>x.kind===b.kind&&!filled(x));i<0?lay.unshift(b):lay[i]={...b,h:lay[i].h||b.h}});
@@ -215,39 +222,39 @@ function publish(){
  const d=R().draft,e=m=>{const x=document.querySelector(".edit .err");x.textContent=m;x.hidden=false;x.scrollIntoView({block:"center"})};
  if(!d.title.trim())return e("Give this work a title.");if(!d.by.trim())return e("Add who wrote it.");if(!d.blocks.some(filled))return e("Fill at least one section.");
  const old=d.from&&workOf(d.from),w={...d,title:d.title.trim(),by:d.by.trim(),lang:d.lang.trim()||guessLang([d.title,...d.blocks.map(b=>b.text)].join(" ")),blocks:d.blocks.filter(filled).map(b=>({...b,url:safeUrl(b.url)}))};if(!old)rs.me=w.by;if(net)return sendWork(d,w);
- let lost=false;change(()=>{const r=R();r.draft=null;if(old){lost=old.status==="verified"&&!same1(old,w);Object.assign(old,w,{id:old.id,from:0,note:same1(old,w)?old.note:"",...(lost?{status:"published",teacher:"",when:""}:{status:old.status,teacher:old.teacher,when:old.when})});rs.work=old.id}else{r.works.push({...w,from:0});rs.work=w.id}rs.mode="read"});
- toast(lost?"Saved. A teacher has to verify it again.":old?"Changes saved":"Published",old?undefined:["Undo",undo]);
+ let lost=false;change(()=>{const r=R();r.draft=null;if(old){lost=old.status==="verified"&&!same1(old,w);Object.assign(old,w,{id:old.id,from:0,note:same1(old,w)?old.note:"",...(lost?{status:"published",teacher:"",when:""}:{status:old.status,teacher:old.teacher,when:old.when})});rs.work=old.id}else{const{start,...x}=w,s=startOf(start);r.works.push({...x,from:0});rs.work=w.id;if(s)s.work=w.id}rs.mode="read";if(d.start){rs.mode="browse";rs.tab="home"}});
+ toast(lost?"Saved. A teacher has to verify it again.":old?"Changes saved":d.start?"Handed in":"Published",old?undefined:["Undo",undo]);
 }
 async function sendWork(d,w){
  const b=document.querySelector("[data-act=rPublish]");if(sendWork.on)return;sendWork.on=true;if(b)b.disabled=true;
  const r=await netDo("work.save",{...w,id:d.from||0,key:String(d.id),blocks:w.blocks});sendWork.on=false;if(b)b.disabled=false;
  if(r.error===409){const now1=workOf(d.from);if(now1)sure("Someone else changed this work","Your version is still here. Publishing it replaces theirs. The server keeps a copy of the replaced version.","Publish mine",()=>{d.rev=now1.rev;keep();publish()});return}
  if(r.error===404&&d.from){d.from=0;keep();toast("That work was deleted. Publish again to add yours as new work.");return}
- if(r.error)return;R().draft=null;keep();rs.work=r.id;rs.mode="read";drawResearch();toast(r.lost?"Saved. A teacher has to verify it again.":d.from?"Changes saved":"Published");
+ if(r.error)return;R().draft=null;keep();rs.work=r.id;rs.mode="read";if(d.start){rs.mode="browse";rs.tab="home"}drawResearch();toast(r.lost?"Saved. A teacher has to verify it again.":d.from?"Changes saved":d.start?"Handed in":"Published");
 }
 const teacher=fn=>{let n="";try{n=localStorage.getItem("canvasAtlasTeacher")||""}catch(e){}ask({title:"Verify as",label:"Teacher name",ok:"Verify",value:n},v=>{try{localStorage.setItem("canvasAtlasTeacher",v)}catch(e){}fn(v)})};
 const gid=e=>+e.dataset.id;
 Object.assign(ACT,{
- rTopic(e){rs.topic=gid(e);rs.mode="browse";rs.q="";rs.f=noF();if(rs.topic&&e.closest(".tree,.crumbs,.sub,.lead,.mute")&&!e.closest(".tree"))rs.view="page";drawResearch()},
+ rTopic(e){rs.topic=gid(e);rs.mode="browse";rs.tab="lib";if(rs.topic&&!inScope()(rs.topic))rs.all=true;rs.q="";rs.f=noF();if(rs.topic&&e.closest(".tree,.crumbs,.sub,.lead,.mute")&&!e.closest(".tree"))rs.view="page";drawResearch()},
  rOpen(e){if(mapDrag.moved)return;rs.topic=gid(e);rs.view="page";drawResearch()},
  rFold(e){rs.shut[gid(e)]=!e.dataset.shut;drawResearch()},rMapFold(e){rs.shut["m"+gid(e)]=!e.dataset.shut;resBody();mapFit()},
- rView(e){rs.view=e.dataset.v;drawResearch()},rRole(e){rs.role=e.dataset.v;drawResearch()},rFit:mapFit,rZoom:e=>mapZoom(+e.dataset.v),
+ rView(e){rs.view=e.dataset.v;drawResearch()},rRole(e){Object.assign(rs,{role:e.dataset.v,tab:"",mode:"browse",all:false,topic:0,bd:undefined});drawResearch()},rFit:mapFit,rZoom:e=>mapZoom(+e.dataset.v),
  rClear(){rs.q="";rs.f=noF();drawResearch()},
- rWork(e){rs.work=gid(e);rs.mode="read";drawResearch()},rNew:e=>startWork(gid(e)),rResume(){rs.mode="edit";drawResearch()},rLeave(){rs.topic=R().draft.topic;rs.mode="browse";drawResearch();toast("Kept as unfinished work")},
+ rWork(e){rs.work=gid(e);rs.mode="read";drawResearch()},rNew:e=>startWork(gid(e)),rResume(){rs.mode="edit";drawResearch()},rLeave(){const d=R().draft;rs.topic=d.topic;rs.mode="browse";if(R().starts.some(s=>s.mine&&(s.id===d.start||s.work&&s.work===d.from)))rs.tab="home";drawResearch();toast("Kept as unfinished work")},
  rDiscard(){const f=R().draft.from;sure("Discard this?",f?"The published version stays as it was.":"What you wrote here will be removed.","Discard",()=>{R().draft=null;keep();rs.mode=f?"read":"browse";drawResearch()})},
  rPublish:publish,rEdit(e){const w=workOf(gid(e));startWork(w.topic,{...structuredClone(w),id:uid(),from:w.id})},
  rLayout(){const d=R().draft,r=rootOf(d.topic);const layout=d.blocks.map(b=>[b.kind,b.h]);keep();mut("topic.layout",{id:r.id,layout},()=>topicOf(r.id).layout=layout).then(x=>!x.error&&toast(`New work in ${r.name} will start with these sections`))},
  rSub:e=>topicForm(gid(e)),rGap(e){const id=gid(e);ask({title:"What is still unanswered?",label:"Question",ok:"Add question"},v=>mut("gap.add",{id,text:v},()=>topicOf(id).gaps.push({id:uid(),text:v})))},
- rGapWork(e){const g=topicOf(gid(e)).gaps.find(g=>g.id===+e.dataset.g);startWork(gid(e),{title:g.text})},rGapDrop(e){const id=gid(e),g1=+e.dataset.g;mut("gap.drop",{id,gap:g1},()=>{const t=topicOf(id);t.gaps=t.gaps.filter(g=>g.id!==g1)},"Question removed")},
+ uGapCall(e){const g=topicOf(gid(e)).gaps.find(g=>g.id===+e.dataset.g);callForm(0,{topic:gid(e),title:g.text})},rGapWork(e){const g=topicOf(gid(e)).gaps.find(g=>g.id===+e.dataset.g);startWork(gid(e),{title:g.text})},rGapDrop(e){const id=gid(e),g1=+e.dataset.g;mut("gap.drop",{id,gap:g1},()=>{const t=topicOf(id);t.gaps=t.gaps.filter(g=>g.id!==g1)},"Question removed")},
  rMenu(e){const id=gid(e);under(e,[["Edit topic",()=>topicForm(0,id)],...(topicOf(id).parent?[["Also use in another topic",()=>alsoForm(id)]]:[]),0,["Delete topic",()=>dropTopic(id),"bad"]])},
  rCite:e=>citeWork(workOf(gid(e))),
- rWorkMenu(e){const id=gid(e),w=workOf(id);under(e,[...(net&&w.own?[["Who can edit",()=>teamForm(id)]]:[]),...(canEdit(w)||staff()?[["Move to another topic",()=>{const l=R().topics,nm=t=>pathOf(t.id).map(x=>x.name).join(" / ");ask({title:"Move this work",label:"Topic",ok:"Move",value:nm(topicOf(workOf(id).topic)),list:l.map(nm)},v=>{const t=l.find(t=>nm(t)===v);t?mut("work.move",{id,topic:t.id},()=>workOf(id).topic=t.id):toast("Choose a topic from the list")})}]]:[]),["Print or save as PDF",()=>print()],...(!net||w.own||staff()?[0,["Delete work",()=>{const r=mut("work.drop",{id},()=>R().works=R().works.filter(w=>w.id!==id),net?"":"Work deleted");if(net)r.then(x=>!x.error&&toast("Work deleted",["Undo",()=>netDo("work.back",{id})]))},"bad"]]:[])])},
+ rWorkMenu(e){const id=gid(e),w=workOf(id);under(e,[...(net&&w.own?[["Who can edit",()=>teamForm(id)]]:[]),...(canEdit(w)||staff()?[["Move to another topic",()=>{const l=R().topics,nm=t=>pathOf(t.id).map(x=>x.name).join(" / ");ask({title:"Move this work",label:"Topic",ok:"Move",value:nm(topicOf(workOf(id).topic)),list:l.map(nm)},v=>{const t=l.find(t=>nm(t)===v);t?mut("work.move",{id,topic:t.id},()=>workOf(id).topic=t.id):toast("Choose a topic from the list")})}]]:[]),["Print or save as PDF",()=>print()],...((net?w.own:canEdit(w))||staff()?[0,["Delete work",()=>{const r=mut("work.drop",{id},()=>R().works=R().works.filter(w=>w.id!==id),net?"":"Work deleted");if(net)r.then(x=>!x.error&&toast("Work deleted",["Undo",()=>netDo("work.back",{id})]))},"bad"]]:[])])},
  rVerify(e){const id=gid(e);if(net){mut("work.verify",{id,rev:workOf(id).rev},null,"Verified");return}teacher(n=>{change(()=>Object.assign(workOf(id),{status:"verified",teacher:n,when:isoToday(),note:""}));toast("Verified",["Undo",undo])})},
  rUnverify(e){const id=gid(e);mut("work.unverify",{id},()=>Object.assign(workOf(id),{status:"published",teacher:"",when:""}),"Verification removed")},
  rAsk(e){const id=gid(e);ask({title:"What should change?",label:"Note to the students",ok:"Send"},v=>mut("work.ask",{id,text:v},()=>Object.assign(workOf(id),{note:v})))},
  rPlay(e){const u=e.dataset.u;if(location.protocol==="file:")return void open(u,"_blank","noopener");e.outerHTML=`<iframe class="yt1" src="https://www.youtube-nocookie.com/embed/${ytId(u)}?autoplay=1" title="Video" allow="autoplay; encrypted-media; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`},
- rPapers(){getDemos().then(()=>openDemo("papers")).catch(()=>toast("The example could not be opened"))},
- rSample(){change(()=>{db.research=sampleResearch()});rs.topic=0;rs.view="map";rs.mode="browse";drawResearch()}
+ rPapers(){change(()=>{db.research=sampleResearch()});Object.assign(rs,{topic:0,mode:"browse",tab:"home",role:"visitor"});drawResearch()},
+ rSample(){change(()=>{db.research=sampleResearch()});Object.assign(rs,{topic:0,view:"map",mode:"browse",tab:"lib",role:"admin"});drawResearch()}
 });
 const rEl=$("research");let rt=0;
 rEl.addEventListener("input",e=>{

@@ -6,7 +6,7 @@ The first time you open it, choose what you do. The app shows only what that wor
 
 | You choose | You start with |
 |---|---|
-| **College or university** | Papers, videos and projects by topic, with teacher verification |
+| **College or university** | Topics with rewards, one dashboard each for students, teachers and admins, and a library of verified papers |
 | **OSINT** | Look up a username, phone number, email or website, and see where it turns up again |
 | **Investigation** | Questions to answer, a timeline, and people and events connected on a canvas |
 | **Forensics** | Numbered files, fingerprint checks, and a history of who had each one |
@@ -68,6 +68,20 @@ node tools/get-maps.mjs bangladesh
 ```
 
 Then open **Add detailed map** on the World page and choose the file. Bangladesh is 390 MB. `southasia` (India, Pakistan, Myanmar and neighbours) is 3.3 GB and `mideast` is 2.3 GB.
+
+## For a university
+
+![Topics offered by an example university](docs/college.png)
+
+**[See the example university](https://mwhzz.github.io/canvas-atlas/#university)**. Its people, topics and rewards are made up. Switch between visitor, student, teacher and admin at the top.
+
+1. The university offers topics, each with a reward and a last date.
+2. A student registers for one topic, alone or with teammates.
+3. They write their paper there, or hand in a PDF.
+4. A teacher verifies it or asks for changes.
+5. An admin pays the reward. Projects and tutorials get their full cost back, plus 10%, from the receipts the student added.
+
+Everyone sees their own department first. The others are one press away.
 
 ## Run it for a college
 
