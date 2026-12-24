@@ -84,6 +84,7 @@ function stepsOf(c){
  return L;
 }
 const stepNow=s=>{const k=stateOf(s),d=R().draft;return{wait:"check",done:"pay",fix:"do"}[k]||(d?.start===s.id?"do":"plan")};
+const digits=s=>String(s).replace(/[০-৯]/g,d=>"০১২৩৪৫৬৭৮৯".indexOf(d)).replace(/\D/g,"").slice(0,9),commas=n=>digits(n)?(+digits(n)).toLocaleString("en-IN"):"",slideMax=c=>c.cap||100000,slideAt=c=>Math.min(100,(+rs.calc||0)/slideMax(c)*100);
 const calcOut=c=>{const n=Math.max(0,+rs.calc||0),b=Math.min(n,c.cap||Infinity);return`<div><dt>Cost paid back</dt><dd>${taka(b)}</dd></div><div><dt>10% extra</dt><dd>${taka(b*EXTRA1)}</dd></div>${c.amount?`<div><dt>Reward for this topic</dt><dd>${taka(c.amount)}</dd></div>`:""}<div class="sum"><dt>You get</dt><dd>${taka(Math.round(b*(1+EXTRA1))+(c.amount||0))}</dd></div>${c.cap&&n>c.cap?`<p>Only ${taka(c.cap)} of the cost can be paid back for this topic.</p>`:""}`};
 function callPage(c){
  const [kn,ki]=WORK_KIND[c.kind],me=R().starts.find(s=>s.mine&&s.call===c.id),st=staff(),shut=whyShut(c),now1=me&&stepNow(me),L=stepsOf(c),at=L.findIndex(x=>x[0]===now1),all1=me&&stateOf(me)==="done"&&(me.given||!hasPrize(c)),reads=nearWorks(c,me?.work),needs=lines1(c.needs||""),checks=lines1(c.checks||""),regs=st?R().starts.filter(s=>s.call===c.id):[];
@@ -96,7 +97,7 @@ function callPage(c){
  <div class="cbody"><section><h2>What to hand in</h2><ul class="need">${(needs.length?needs:NEEDS[c.kind]).map(x=>`<li>${icon("check")}<span${needs.length?' dir="auto"':""}>${needs.length?esc(x):x}</span></li>`).join("")}</ul></section>
  ${checks.length?`<section><h2>What the teacher looks for</h2><ul class="need look1">${checks.map(x=>`<li><i></i><span dir="auto">${esc(x)}</span></li>`).join("")}</ul></section>`:""}
  <section><h2>Every step, from start to reward</h2><ol class="steps1">${L.map(([k,t,p],i)=>`<li class="${all1||me&&i<at?"did":me&&i===at?"now":""}"${me&&i===at&&!all1?' aria-current="step"':""}><span class="sn">${all1||me&&i<at?icon("check"):i+1}</span><div><b>${t}</b>${me&&i===at&&!all1?'<em>You are here</em>':""}${p.filter(Boolean).map(x=>`<p>${x}</p>`).join("")}</div></li>`).join("")}</ol></section>
- ${c.back?`<section><h2>How much will you get?</h2><div class="calc"><label>If you spend, in taka<input id="uCalc" type="number" min="0" step="100" inputmode="numeric" value="${esc(rs.calc)}"></label><dl id="uCalcOut" aria-live="polite">${calcOut(c)}</dl></div></section>`:""}
+ ${c.back?`<section><h2>How much will you get?</h2><div class="calc"><div class="spend"><label for="uCalc">If you spend, in taka</label><div class="tk"><span aria-hidden="true">৳</span><input id="uCalc" type="text" inputmode="numeric" autocomplete="off" maxlength="12" value="${commas(rs.calc)}"></div><input id="uSlide" type="range" min="0" max="${slideMax(c)}" step="500" value="${esc(rs.calc)}" style="--p:${slideAt(c)}%" aria-label="If you spend, in taka"></div><dl id="uCalcOut" aria-live="polite">${calcOut(c)}</dl></div></section>`:""}
  ${careerHTML()}
  ${regs.length?`<section><h2>Registered<small class="num">${regs.length}</small></h2><div class="gaps">${regs.map(s=>`<div><span dir="auto">${esc(s.names.join(", "))}</span>${stateTag(s)}</div>`).join("")}</div></section>`:""}
  <section><h2>Questions students ask</h2><div class="faq">${faq.map(([q,a])=>`<details><summary>${q}${icon("down")}</summary><p>${a}</p></details>`).join("")}</div></section>
@@ -252,7 +253,7 @@ function giveTo(id,name=""){
  const l=sortCalls(offered().filter(c=>mayJudge(c.topic)&&spare(c)));if(!l.length)return toast("Offer a topic first");
  openDialog(`<h2>Give a topic</h2><label>Topic<select name="id">${l.map(c=>`<option value="${c.id}"${c.id===id?" selected":""}>${esc(c.title)}</option>`).join("")}</select></label><label>Usernames, one on each line<textarea name="names" rows="3" autocapitalize="none" spellcheck="false"${name?"":" autofocus"}>${esc(name)}</textarea></label><p class="err" role="alert" hidden></p>${FOOT("Give topic")}`,d=>holdForm(netDo("start.add",{id:+d.id,names:d.names.split(/[\s,]+/).filter(Boolean)}).then(r=>{if(!r.error)toast("Topic given");return r})));
 }
-rEl.addEventListener("input",e=>{if(e.target.id==="uCalc"){rs.calc=e.target.value;$("uCalcOut").innerHTML=calcOut(callOf(rs.call))}if(e.target.id==="uq"){uq=e.target.value;$("uRows").innerHTML=studentRows()}});
+rEl.addEventListener("input",e=>{if(e.target.id==="uCalc"||e.target.id==="uSlide"){const t=e.target,c=callOf(rs.call),s=$("uSlide");rs.calc=digits(t.value);if(t===s)$("uCalc").value=commas(rs.calc);else{const after=digits(t.value.slice(t.selectionStart)).length;t.value=commas(rs.calc);let i=t.value.length;for(let k=after;k&&i;i--)if(/\d/.test(t.value[i-1]))k--;t.setSelectionRange(i,i);s.value=rs.calc||0}s.style.setProperty("--p",slideAt(c)+"%");$("uCalcOut").innerHTML=calcOut(c)}if(e.target.id==="uq"){uq=e.target.value;$("uRows").innerHTML=studentRows()}});
 
 // A link ending in #university opens the example university, ready to show to someone.
 function uniLink(){
