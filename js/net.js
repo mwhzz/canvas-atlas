@@ -51,7 +51,7 @@ async function sync(force){
  try{const first=!net.ready,before=JSON.stringify(workOf(rs.work));if(!apply(await call(`research?since=${net.ver}&epoch=${net.epoch||""}`)))return;
   drawBars();if(page!=="research")return;const a=document.activeElement,w=workOf(rs.work);
   // Never redraw under someone who is writing, and do not restart a video for a change elsewhere.
-  if(first||force)drawResearch();else if(rs.mode==="edit"||a?.id==="uCalc"||dlg.open||!$("menu").hidden||mapDrag.on)return;else if(rs.mode==="read"&&w&&JSON.stringify(w)===before)return;else if(a?.closest?.("#research")&&a.matches("input,select"))resBody();else drawResearch();
+  if(first||force)drawResearch();else if(rs.mode==="edit"||dlg.open||!$("menu").hidden||mapDrag.on)return;else if(rs.mode==="read"&&w&&JSON.stringify(w)===before)return;else if(a?.closest?.("#research")&&a.matches("input,select"))resBody();else drawResearch();
  }catch(e){if(e.status===401)signedOut();else if(!net.ready){net.down=true;redraw()}}finally{sync.on=false}
 }
 setInterval(()=>{if(page==="research"&&!document.hidden&&net?.ready)sync()},2e4);
