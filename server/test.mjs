@@ -72,10 +72,10 @@ test("departments come with the code",async()=>{
  const c=await mk("student",mech1,2);assert.equal((await join(kim,c,"kim")).d.user.dept,mech1);await join(lee,c,"lee");await join(med,await mk("teacher",med1),"medt");assert.equal((await join(mech,await mk("teacher",mech1),"mecht")).d.user.role,"teacher");
  assert.equal((await med.do("me.dept",{dept:mech1})).s,403,"a teacher cannot move themselves");assert.equal((await kim.do("me.dept",{dept:5})).s,400)});
 test("teachers offer topics in their own department",async()=>{
- const o={topic:mech1,title:"A cheap wind turbine",about:"Build one",kind:"project",reward:"20 marks",due:"2999-01-01",seats:1};
+ const o={topic:mech1,title:"A cheap wind turbine",about:"Build one",needs:"A video",help:"Room 204",kind:"project",reward:"20 marks",due:"2999-01-01",seats:1};
  assert.equal((await kim.do("call.save",o)).s,403);assert.equal((await med.do("call.save",o)).s,403);assert.equal((await mech.do("call.save",{...o,title:" "})).s,400);await mech.do("call.save",o);await mech.do("call.save",{...o,title:"Old",due:"2001-01-01",seats:0});
- const l=(await uni(kim)).calls;call=l.find(c=>c.title===o.title);assert.equal(call.reward,"20 marks");assert.equal(call.taken,0);assert.equal((await kim.do("start.add",{id:l.find(c=>c.title==="Old").id})).s,400,"after the last date");
- const b=(await guest.get("/api/me")).d.board;assert.equal(b.calls.length,2);assert.equal(JSON.stringify(b).includes("MECHT"),false,"no names before signing in");assert.equal((await admin.do("topic.drop",{id:mech1})).s,400)});
+ const l=(await uni(kim)).calls;call=l.find(c=>c.title===o.title);assert.equal(call.reward,"20 marks");assert.equal(call.taken,0);assert.equal(call.needs,"A video");assert.equal(call.help,"Room 204");assert.equal((await kim.do("start.add",{id:l.find(c=>c.title==="Old").id})).s,400,"after the last date");
+ const b=(await guest.get("/api/me")).d.board;assert.equal(b.calls.length,2);assert.equal(/MECHT|Room 204/.test(JSON.stringify(b)),false,"no names before signing in");assert.equal((await admin.do("topic.drop",{id:mech1})).s,400)});
 test("one topic at a time, and only free places",async()=>{
  assert.equal((await kim.do("start.add",{id:call.id,names:["mecht"]})).s,400);start1=(await kim.do("start.add",{id:call.id})).d.id;assert.ok(start1);assert.equal((await lee.do("start.add",{id:call.id})).s,409);assert.equal((await kim.do("call.own",{topic:mech1,title:"Mine"})).s,400);
  assert.equal((await uni(lee)).starts.length,0,"others do not see who took it");assert.equal((await uni(lee)).people.length,0);assert.equal((await uni(mech)).starts[0].names[0],"KIM");

@@ -148,14 +148,14 @@ const students=names=>[...new Set(arr(names,20).map(n=>str(n,60).trim().toLowerC
 const taken=()=>new Map(all("SELECT call,count(*) n FROM starts GROUP BY call").map(x=>[x.call,x.n]));
 const shareWork=(w,ids)=>{ids.forEach(i=>i!==w.owner&&run("INSERT OR IGNORE INTO team VALUES(?,?)",w.id,i));put(w)};
 // Money is whole taka. A project or tutorial can also get its full cost back, and a tenth more.
-const EXTRA=.1,cash=v=>Math.min(1e9,Math.max(0,Math.round(+v)||0)),kindOf=k=>["project","tutorial"].includes(k)?k:"paper",prize=b=>({reward:str(b.reward,200).trim(),amount:cash(b.amount),back:!!b.back&&kindOf(b.kind)!=="paper",cap:cash(b.cap)});
+const EXTRA=.1,cash=v=>Math.min(1e9,Math.max(0,Math.round(+v)||0)),kindOf=k=>["project","tutorial"].includes(k)?k:"paper",prize=b=>({reward:str(b.reward,200).trim(),amount:cash(b.amount),back:!!b.back&&kindOf(b.kind)!=="paper",cap:cash(b.cap)}),told=b=>({needs:str(b.needs,3000).trim(),checks:str(b.checks,3000).trim(),help:str(b.help,500).trim()});
 const costsOf=s=>JSON.parse(s.costs),owed=(c,s)=>{const t=costsOf(s).reduce((a,x)=>a+x.n,0);return(c.amount||0)+(c.back?Math.round(Math.min(t,c.cap||Infinity)*(1+EXTRA)):0)},hasMoney=c=>!!(c.amount||c.back);
 const day1=v=>/^\d{4}-\d\d-\d\d$/.test(v||"")?v:"";
 // What anyone sees before signing in: the offers and the department names, and nobody's name.
-function board(){const t=taken(),l=all("SELECT * FROM calls ORDER BY id").map(callRow).filter(c=>!c.own).map(({by,teacher,ok,say,...c})=>({...c,topic:deptOf(c.topic),taken:t.get(c.id)||0}));return{topics:allTopics().filter(t=>!t.parent).map(t=>({id:t.id,parent:0,name:t.name,about:t.about,tpl:t.tpl,also:[],layout:null,gaps:[]})),calls:l}}
+function board(){const t=taken(),l=all("SELECT * FROM calls ORDER BY id").map(callRow).filter(c=>!c.own).map(({by,teacher,help,ok,say,...c})=>({...c,topic:deptOf(c.topic),taken:t.get(c.id)||0}));return{topics:allTopics().filter(t=>!t.parent).map(t=>({id:t.id,parent:0,name:t.name,about:t.about,tpl:t.tpl,also:[],layout:null,gaps:[]})),calls:l}}
 function uni(u){
  const t=taken(),st=isStaff(u),starts=all("SELECT * FROM starts ORDER BY id").map(s=>{const p=peopleIn(s);return{id:s.id,call:s.call,work:s.work,at:s.at,given:!!s.given,paid:s.paid,costs:costsOf(s),mine:!!u&&p.some(x=>x.id===u.id),names:p.map(x=>x.name),people:p.map(x=>x.id)}}).filter(s=>st||s.mine),seen=new Set(starts.map(s=>s.call));
- return{calls:all("SELECT * FROM calls ORDER BY id").map(callRow).filter(c=>!c.own||st||seen.has(c.id)).map(({by,...c})=>({...c,...(u?{mine:by===u.id}:{teacher:""}),taken:t.get(c.id)||0})),starts,people:st?all("SELECT id,name,username,batch,dept,role FROM users WHERE off=0 ORDER BY name COLLATE NOCASE"):[]};
+ return{calls:all("SELECT * FROM calls ORDER BY id").map(callRow).filter(c=>!c.own||st||seen.has(c.id)).map(({by,...c})=>({...c,...(u?{mine:by===u.id}:{teacher:"",help:""}),taken:t.get(c.id)||0})),starts,people:st?all("SELECT id,name,username,batch,dept,role FROM users WHERE off=0 ORDER BY name COLLATE NOCASE"):[]};
 }
 function changes(u,since,epoch){
  if(u)u=one("SELECT * FROM users WHERE id=?",u.id);
@@ -193,7 +193,7 @@ const DO={
  "me.dept"(b,u){if(u.role!=="student"&&u.dept)no(403,"Ask an admin to change your department.");run("UPDATE users SET dept=? WHERE id=?",deptId(b.dept)||no(400,"Choose a department."),u.id);uniChanged()},
  "call.save"(b,u){
   staff(u);const old=b.id?callOf(b.id):null;if(old)judge(u,old.topic);topic(b.topic);judge(u,+b.topic);
-  putCall({...(old||{id:newId(),by:u.id,teacher:u.name,open:true,own:false,ok:true,say:"",at:today()}),topic:+b.topic,title:str(b.title,200).trim()||no(400,"Give the topic a name."),about:str(b.about,3000).trim(),kind:kindOf(b.kind),...prize(b),due:day1(b.due),seats:Math.min(5000,Math.max(0,Math.round(+b.seats)||0))})},
+  putCall({...(old||{id:newId(),by:u.id,teacher:u.name,open:true,own:false,ok:true,say:"",at:today()}),topic:+b.topic,title:str(b.title,200).trim()||no(400,"Give the topic a name."),about:str(b.about,3000).trim(),kind:kindOf(b.kind),...prize(b),...told(b),due:day1(b.due),seats:Math.min(5000,Math.max(0,Math.round(+b.seats)||0))})},
  "call.open"(b,u){const c=callOf(b.id);judge(u,c.topic);putCall({...c,open:!!b.open})},
  "call.ok"(b,u){const c=callOf(b.id);judge(u,c.topic);if(!c.own)no(400,"Only a student's own idea needs this.");putCall({...c,ok:!!b.ok,say:b.ok?"":str(b.say,600).trim()||no(400,"Write why."),teacher:u.name})},
  "call.drop"(b,u){const c=callOf(b.id);judge(u,c.topic);run("DELETE FROM start_people WHERE start IN (SELECT id FROM starts WHERE call=?)",c.id);run("DELETE FROM starts WHERE call=?",c.id);run("DELETE FROM calls WHERE id=?",c.id);uniChanged()},
@@ -218,7 +218,7 @@ const DO={
   while(left.size){const n=left.size;left.forEach(t=>{const p=at(t.parent);if(p&&[...left].some(x=>at(x.id)===p))return;left.delete(t);saveTopic({id:at(t.id),parent:p,name:str(t.name,150).trim()||"Untitled",about:str(t.about,3000),tpl:TPL.includes(t.tpl)?t.tpl:"general",also:[],layout:layout(t.layout),gaps:arr(t.gaps).map(g=>({id:newId(),text:str(g.text,600),by:u.id}))})});if(left.size===n)no(400,"These topics are nested in a loop.")}
   ts.forEach(t=>{const bad=below(at(t.id)),also=arr(t.also).map(at).filter(x=>x&&!bad.has(x));if(also.length)saveTopic({...topic(at(t.id)),also})});
   arr(b.works,5000).forEach(w=>{if(at(w.topic))makeWork({topic:at(w.topic),data:{...content(w),made:/^\d{4}-\d\d-\d\d$/.test(w.made)?w.made:today()}},u,crypto.randomUUID())});
-  arr(b.calls,2000).forEach(c=>{if(at(c.topic)&&!c.own&&str(c.title).trim())putCall({id:newId(),topic:at(c.topic),by:u.id,teacher:u.name,open:c.open!==false,own:false,ok:true,say:"",at:today(),title:str(c.title,200).trim(),about:str(c.about,3000),kind:kindOf(c.kind),...prize(c),due:day1(c.due),seats:Math.max(0,+c.seats||0)})})}
+  arr(b.calls,2000).forEach(c=>{if(at(c.topic)&&!c.own&&str(c.title).trim())putCall({id:newId(),topic:at(c.topic),by:u.id,teacher:u.name,open:c.open!==false,own:false,ok:true,say:"",at:today(),title:str(c.title,200).trim(),about:str(c.about,3000),kind:kindOf(c.kind),...prize(c),...told(c),due:day1(c.due),seats:Math.max(0,+c.seats||0)})})}
 };
 function begin(call,ids){const id=newId();run("INSERT INTO starts(id,call,at) VALUES(?,?,?)",id,call,today());ids.forEach(i=>run("INSERT INTO start_people VALUES(?,?)",id,i));uniChanged();return id}
 function endStart(s){run("DELETE FROM start_people WHERE start=?",s.id);run("DELETE FROM starts WHERE id=?",s.id);const c=one("SELECT * FROM calls WHERE id=?",s.call);if(c&&callRow(c).own)run("DELETE FROM calls WHERE id=?",c.id);uniChanged()}

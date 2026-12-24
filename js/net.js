@@ -51,7 +51,7 @@ async function sync(force){
  try{const first=!net.ready,before=JSON.stringify(workOf(rs.work));if(!apply(await call(`research?since=${net.ver}&epoch=${net.epoch||""}`)))return;
   drawBars();if(page!=="research")return;const a=document.activeElement,w=workOf(rs.work);
   // Never redraw under someone who is writing, and do not restart a video for a change elsewhere.
-  if(first||force)drawResearch();else if(rs.mode==="edit"||dlg.open||!$("menu").hidden||mapDrag.on)return;else if(rs.mode==="read"&&w&&JSON.stringify(w)===before)return;else if(a?.closest?.("#research")&&a.matches("input,select"))resBody();else drawResearch();
+  if(first||force)drawResearch();else if(rs.mode==="edit"||a?.id==="uCalc"||dlg.open||!$("menu").hidden||mapDrag.on)return;else if(rs.mode==="read"&&w&&JSON.stringify(w)===before)return;else if(a?.closest?.("#research")&&a.matches("input,select"))resBody();else drawResearch();
  }catch(e){if(e.status===401)signedOut();else if(!net.ready){net.down=true;redraw()}}finally{sync.on=false}
 }
 setInterval(()=>{if(page==="research"&&!document.hidden&&net?.ready)sync()},2e4);
@@ -60,13 +60,13 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&page==="r
 async function enter(d){
  clearTimeout(pt);const want=net.want;Object.assign(net,{me:d.user,setup:d.setup,open:d.open,signup:d.signup,org:d.org||"",want:0,drev:0,dsent:undefined,maxFile:d.maxFile,down:false,gate:"",say:"",ready:false,ver:0,epoch:"",data:{...emptyResearch(),...d.board}});rs={...rs,tab:"",all:false,bd:undefined,topic:0,work:0,mode:"browse",q:"",f:noF(),me:d.user?.name};
  if(d.user){const s=await kvGet(draftKey()).catch(()=>null);if(s)try{const x=JSON.parse(s),old=x.blocks?{rev:0,sent:false,draft:x}:x;Object.assign(net,{drev:old.rev,dsent:old.sent});net.data.draft=old.draft}catch(e){}if(net.dsent!==false)net.dsent=true}
- if(d.user||d.open)await sync();if(d.user&&net.dsent===false)await pullDraft().catch(()=>{});redraw();if(want&&d.user&&roleNow()==="student"&&callOf(want))regForm(want);
+ if(d.user||d.open)await sync();if(d.user&&net.dsent===false)await pullDraft().catch(()=>{});redraw();if(want&&d.user&&callOf(want)){if(roleNow()==="student")regForm(want);else openCall(want)}
 }
 async function netStart(){
  if(!document.querySelector('meta[name="atlas-server"]'))return uniLink();net={data:emptyResearch(),ver:0};document.body.dataset.net="1";let p;try{p=localStorage.getItem("canvasAtlasPage")}catch(e){}if(!p)page="research";
  try{await enter(await call("me"))}catch(e){net.down=true}readHash();
 }
-function readHash(){const m=/^#(join|reset)=([\w-]+)$/.exec(location.hash);if(!net||!m)return;history.replaceState(null,"",location.pathname);net.gate=m[1];net.code=m[2];go("research")}
+function readHash(){const m=/^#(join|reset|topic)=([\w-]+)$/.exec(location.hash);if(!net||!m)return;history.replaceState(null,"",location.pathname);if(m[1]==="topic"){if(callOf(+m[2])&&!net.setup){net.gate="";rs.call=+m[2];rs.mode="call"}else net.want=+m[2];return go("research")}net.gate=m[1];net.code=m[2];go("research")}
 addEventListener("hashchange",readHash);
 
 // Files go straight to the server, with progress for large ones.

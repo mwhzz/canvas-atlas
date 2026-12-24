@@ -81,7 +81,7 @@ Then open **Add detailed map** on the World page and choose the file. Bangladesh
 4. A teacher verifies it or asks for changes.
 5. An admin pays the reward. Projects and tutorials get their full cost back, plus 10%, from the receipts the student added.
 
-Everyone sees their own department first. The others are one press away.
+Each topic has its own page with what to hand in, what the teacher looks for, every step up to the reward, and a calculator for the money. Everyone sees their own department first. The others are one press away.
 
 ## Run it for a college
 
