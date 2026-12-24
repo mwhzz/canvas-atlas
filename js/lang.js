@@ -22,7 +22,7 @@ function bangla(s,deep=0){
  if(out===null)for(const j of[" · ",". ",", "]){if(!s.includes(j))continue;const p=s.split(j),t=p.map(x=>bangla(x,deep+1));if(t.some(x=>x!==null)){out=t.map((x,i)=>x??p[i]).join(j);break}}
  if(w.seen.size>2e4)w.seen.clear();w.seen.set(k,out);return out;
 }
-const HANDS='[dir="auto"],textarea,script,style,code,pre,[translate="no"],.mono',ATTRS=["placeholder","title","aria-label","data-tip","data-hint","aria-valuetext"];
+const HANDS='.s-text,.soc h3,.soc .s-top b,[dir="auto"],textarea,script,style,code,pre,[translate="no"],.mono',ATTRS=["placeholder","title","aria-label","data-tip","data-hint","aria-valuetext"];
 let was=new WeakMap;
 function swapText(n){
  const s=n.data,o=was.get(n);if(o&&o.out===s||!/[A-Za-z]/.test(s))return;const p=n.parentElement;if(!p||p.closest(HANDS))return;

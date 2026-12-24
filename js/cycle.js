@@ -29,11 +29,13 @@ function cleanCycle(c,pids,who){
   judg:A(c.judg).map(x=>({id:id(x),q:+x.q||0,text:S(x.text),odds:Math.max(0,Math.min(6,Number.isFinite(+x.odds)?Math.round(+x.odds):3)),conf:pick1(x.conf,CONF,"low"),why:S(x.why),change:S(x.change),assume:(Array.isArray(x.assume)?x.assume:[]).map(S).filter(Boolean),refs:sides(x.refs),date:S(x.date)})),
   signs:A(c.signs).map(x=>({id:id(x),q:+x.q||0,text:S(x.text),means:S(x.means),state:/^(quiet|watch|seen)$/.test(x.state)?x.state:"quiet",date:S(x.date),refs:posts(x.refs)})),
   // Report: one paper, its main point first.
-  papers:A(c.papers).map(x=>({id:id(x),kind:pick1(x.kind,PAPERS,"assess"),title:S(x.title),lead:S(x.lead),body:S(x.body),gaps:S(x.gaps),next:S(x.next),q:ids(x.q),judg:ids(x.judg),refs:posts(x.refs),state:/^(draft|check|ready)$/.test(x.state)?x.state:"draft",by:S(x.by),checker:S(x.checker),level:pick1(x.level,LEVELS,"inside"),date:S(x.date),time:S(x.time)})),
+  papers:A(c.papers).map(x=>({id:id(x),kind:pick1(x.kind,PAPERS,"assess"),title:S(x.title),lead:S(x.lead),body:S(x.body),gaps:S(x.gaps),next:S(x.next),q:ids(x.q),judg:ids(x.judg),refs:posts(x.refs),state:/^(draft|check|ready)$/.test(x.state)?x.state:"draft",by:S(x.by),checker:S(x.checker),level:pick1(x.level,LEVELS,"inside"),back:S(x.back),date:S(x.date),time:S(x.time)})),
   // Share and act: who got which paper, what was done, and what the reader said.
   sends:A(c.sends).map(x=>({id:id(x),p:+x.p||0,to:S(x.to),how:S(x.how),state:/^(wait|sent|read)$/.test(x.state)?x.state:"wait",date:S(x.date),time:S(x.time)})),
   acts:A(c.acts).map(x=>({id:id(x),p:+x.p||0,text:S(x.text),who:S(x.who),due:S(x.due),state:/^(todo|doing|done|stop)$/.test(x.state)?x.state:"todo",result:S(x.result)})),
   feed:A(c.feed).map(x=>({id:id(x),p:+x.p||0,by:S(x.by),ok:/^(yes|part|no)$/.test(x.ok)?x.ok:"yes",text:S(x.text),date:S(x.date),q:+x.q||0})),
+  // Notes from one shift to the next.
+  hand:A(c.hand).map(x=>({id:id(x),date:S(x.date),time:S(x.time),from:S(x.from),to:S(x.to),note:S(x.note),seen:!!x.seen})),
   // Protection: names that stay hidden in papers, who may read what, and regular checks (key: date last done).
   masks:A(c.masks).map(x=>({id:+x.id,name:S(x.name),why:S(x.why)})).filter(x=>who.has(x.id)&&x.name),
   readers:A(c.readers).map(x=>({id:id(x),name:S(x.name),role:S(x.role),level:pick1(x.level,LEVELS,"inside")})),
@@ -59,11 +61,9 @@ function ring(on,w){
 }
 const deskBar=(k,w)=>`<nav class="cybar" aria-label="Steps">${STEPS.map((s,i)=>`${i?`<i>${icon("down")}</i>`:""}<button data-act="desk" data-v="${s}" class="${s===k?"on":""}" aria-current="${s===k?"step":"false"}">${DESK_INFO[s].n}${w[s].n?'<em class="cyd"></em>':""}</button>`).join("")}<span></span><button data-act="desk" data-v="guard" class="${k==="guard"?"on":""}">${icon("lock")}${DESK_INFO.guard.n}${w.guard.n?'<em class="cyd"></em>':""}</button></nav>`;
 function cycleTab(){
- const w=Object.fromEntries(Object.keys(DESK_INFO).map(k=>[k,waiting(k)])),k=cs.desk??myDesk;
+ const jobs=cycleJobs(),w=jobCount(jobs.now),k=cs.desk??myDesk;
  if(k&&DESK[k]){const f=DESK_INFO[k];return`<div class="cyc">${deskBar(k,w)}<header class="cyh"><button class="ghost sq" data-act="desk" data-v="" aria-label="Whole cycle">${icon("undo")}</button><div><h2>${f.n}</h2><p>${f.d}</p></div><label class="chk cymine"><input type="checkbox" data-mydesk="${k}"${myDesk===k?" checked":""}>This is my desk</label></header><div class="desk desk-${k}">${DESK[k].draw()}</div></div>`}
- // The first step that has something waiting is what comes next.
- const next=[...STEPS,"guard"].find(k=>w[k].n)||(db.plan.length?"":"lead"),f=DESK_INFO[next];
- return`<div class="cyc cyall">${ring("",w)}<div class="cynext">${next?`<small>Next</small><h2>${f.n}</h2><p>${w[next].say||f.d}</p><button class="solid" data-act="desk" data-v="${next}">Open ${f.n}</button>`:`<h2>Nothing is waiting.</h2><p>Every question is answered, shared and followed up.</p><button class="soft" data-act="desk" data-v="lead">Ask something new</button>`}<p class="mute">Work goes round in this order. What readers say at the end becomes the next question.</p></div></div>`;
+ return`<div class="cyc cyall">${ring(jobs.now[0]?.desk||"",w)}<div class="cynext">${jobsHTML(jobs)}</div></div>`;
 }
 document.addEventListener("change",e=>{const k=e.target.dataset?.mydesk;if(!k)return;myDesk=e.target.checked?k:"";cs.desk=k;try{localStorage.setItem("canvasAtlasDesk",myDesk)}catch(x){}toast(myDesk?"This desk opens first from now on":"The whole cycle opens first from now on")});
 Object.assign(ACT,{desk(e){cs.desk=e.dataset.v;drawCase();caseEl.scrollTop=0}});

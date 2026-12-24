@@ -18,7 +18,7 @@ The first time you open it, choose what you do. The app shows only what that wor
 
 ![The cycle for the Battle of Midway: six desks in a ring, and what to do next](docs/cycle.png)
 
-Each step has its own desk with its own tools. The app always shows which one needs you next.
+Each step has its own desk with its own tools. The first page names the one job to do first: urgent warnings, then dates, then your most important question. It also shows what you are waiting for from others. At the end of a shift, **Hand over** writes down where things stand for the next person.
 
 1. **Direction**: what do we need to know, and why?
 2. **Collection**: who or what can tell us?

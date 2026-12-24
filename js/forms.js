@@ -35,14 +35,14 @@ function postForm(id,preset={}){
  let media=[...(p.media||[])],plat=p.platform||(own&&byName(own)?.accounts[0]?.platform)||last.platform||"facebook",link=id?p.link:"",info=parseLink(link),bulk=[],seq=0,meta={};
  const f=(k,l,a="")=>`<label>${l}<input name="${k}" value="${esc(p[k]||"")}" autocomplete="off" ${a}></label>`;
  openDialog(`<div class="qf"><h2>${id?"Edit post":"Save a post"}</h2>
- <div class="smart"><textarea name="text" rows="4" aria-label="Post link or text" autofocus>${esc(p.text)}</textarea><div class="got"></div>
- <div class="smart-bar"><button type="button" class="soft paste">Paste</button><button type="button" class="soft addimg">${icon("board")}Image</button><button type="button" class="soft addfile">${icon("folder")}File</button><small class="hint" role="status"></small></div></div>
+ <div class="qbox"><div class="smart"><textarea name="text" rows="3" aria-label="Post link or text" autofocus>${esc(p.text)}</textarea><div class="got"></div>
+ <div class="smart-bar"><button type="button" class="soft paste">Paste</button><button type="button" class="soft addimg">${icon("board")}Image</button><button type="button" class="soft addfile">${icon("folder")}File</button><small class="hint" role="status"></small>${id?"":'<small class="keys">Enter for next, Shift+Enter for a new line</small>'}</div></div>
  <div class="bulk" hidden></div>
- <div class="two"><div class="fld"><label>Who posted it<input name="who" value="${esc(own)}" list="dw" placeholder="Company or person" autocomplete="off"></label><div class="sug who-s"></div></div>
- <div class="fld"><label>Topic<input name="topic" value="${esc(p.topic||"")}" list="dt" placeholder="Winter fashion" autocomplete="off"></label><div class="sug top-s"></div></div></div>${dlist("dw",posters().map(x=>x.name))}${dlist("dt",topics())}
+ <div class="fld"><label><span>Who posted it</span><input name="who" value="${esc(own)}" placeholder="Company or person" autocomplete="off" enterkeyhint="next" dir="auto"></label><div class="newp" hidden><small>New profile</small>${typeSeg()}</div><div class="sug who-s"></div></div>
+ <div class="fld"><label><span>Topic</span><input name="topic" value="${esc(p.topic||"")}" placeholder="Optional" autocomplete="off" enterkeyhint="done" dir="auto"></label><div class="sug top-s"></div></div></div>
  <p class="err" hidden>Add who posted this.</p>
- <div class="newp" hidden><small>New profile</small>${typeSeg()}<label>What they do<input name="field" list="df" placeholder="Fashion brand" autocomplete="off"></label>${countrySel("")}${dlist("df",fields())}</div>
  <details class="more-d"${id?" open":""}><summary>Details<small></small></summary><div>
+ <div class="two newf" hidden><label>What they do<input name="field" list="df" placeholder="Fashion brand" autocomplete="off"></label>${countrySel("")}${dlist("df",fields())}</div>
  <div class="four">${f("like","Likes",'inputmode="decimal" placeholder="1.2K"')}${f("com","Comments",'inputmode="decimal"')}${f("share","Shares",'inputmode="decimal"')}${f("views","Views",'inputmode="decimal"')}</div>
  <div class="plats" role="radiogroup" aria-label="Platform">${Object.keys(PLAT).map(k=>`<label title="${PLAT[k].n}"><input type="radio" name="platform" value="${k}"${k===plat?" checked":""}><span>${logo(k)}<b>${PLAT[k].n}</b></span></label>`).join("")}</div>
  <label class="yt">Video title<input name="title" value="${esc(p.title)}" autocomplete="off"></label>
@@ -73,23 +73,28 @@ function postForm(id,preset={}){
  const q=s=>dlg.querySelector(s),form=q("form"),el=n=>form.elements[n],auto=n=>!el(n).value.trim()||!!el(n).dataset.auto;
  const fill=(n,v)=>{if(v&&auto(n)){el(n).value=v;el(n).dataset.auto=1}};
  const chip=(v,h)=>`<button type="button" data-v="${esc(v)}">${h}</button>`;
+ // Finishes a known name while it is typed, like the address bar of a browser. Typing on replaces the marked part.
+ const typed=i=>i.selectionEnd===i.value.length&&i.selectionStart<i.value.length&&i.selectionStart?i.value.slice(0,i.selectionStart):i.value;
+ const finish=(i,e,l)=>{if(e.inputType!=="insertText"||e.isComposing)return;const v=i.value;if(v.trim().length<2||i.selectionEnd!==v.length)return;const k=l.find(x=>x.length>v.length&&x.toLowerCase().startsWith(v.toLowerCase()));if(k){i.value=v+k.slice(v.length);i.setSelectionRange(v.length,k.length)}};
+ const mouse=matchMedia("(pointer:fine)").matches,write=()=>{const t=el("text");if(mouse&&!q(".smart").hidden){t.focus();t.setSelectionRange(t.value.length,t.value.length)}};
  const sync=()=>{
   const name=el("who").value.trim(),w=byName(name),many=bulk.length>0,need=many&&bulk.some(b=>!b.dup&&!b.who);
-  q(".newp").hidden=many?!bulk.some(b=>!b.dup&&!(b.who&&(byHandle(b.info)||byName(b.who)))&&!(!b.who&&w)):!!w||!name;q(".yt").hidden=plat!=="youtube";q(".bd").hidden=(w?w.country:el("country").value)!=="Bangladesh";
+  q(".newp").hidden=many?!bulk.some(b=>!b.dup&&!(b.who&&(byHandle(b.info)||byName(b.who)))&&!(!b.who&&w)):!!w||!name;q(".newf").hidden=many||q(".newp").hidden;q(".yt").hidden=plat!=="youtube";q(".bd").hidden=(w?w.country:el("country").value)!=="Bangladesh";
   el("who").closest(".fld").hidden=many&&!need;q(".more-d").hidden=many;q(".live").hidden=many;q(".smart").hidden=many;q(".bulk").hidden=!many;
   q("footer .solid").textContent=id?"Save changes":many?`Save ${plural(bulk.filter(b=>!b.dup).length,"post")}`:"Save";
-  q(".who-s").innerHTML=id||name?"":recent().map(x=>chip(x.name,avatar(x)+esc(x.name))).join("");
-  q(".top-s").innerHTML=id||el("topic").value.trim()?"":uniq([last.topic,...group(db.posts,"topic").map(x=>x.name)]).slice(0,4).map(x=>chip(x,esc(x))).join("");
+  const near=(n,l)=>{const i=el(n),v=fold(typed(i));return v&&!i.dataset.auto&&i===document.activeElement?l.filter(x=>fold(x).includes(v)&&fold(x)!==fold(i.value)).slice(0,3):[]};
+  q(".who-s").innerHTML=id?"":(name?near("who",uniq(posters().map(x=>x.name))).map(byName):recent()).map(x=>chip(x.name,avatar(x)+esc(x.name))).join("");
+  q(".top-s").innerHTML=id?"":(el("topic").value.trim()?near("topic",topics()):uniq([last.topic,...group(db.posts,"topic").map(x=>x.name)]).filter(Boolean).slice(0,4)).map(x=>chip(x,esc(x))).join("");
   const n=["like","com","share","views"].map((k,i)=>num(el(k).value)?short(num(el(k).value))+" "+["likes","comments","shares","views"][i]:"").filter(Boolean);q("summary small").textContent=[PLAT[plat].n,el("date").value?when(el("date").value):"",...n].filter(Boolean).join(" · ");
   el("text").placeholder=link||media.length?"Add the post text if you want it":"Paste a link, the post text or a screenshot";
   if(many)return;
   const acc=w?.accounts.find(a=>a.platform===plat)||{platform:plat,handle:info.handle||meta.handle||"",followers:0};
-  q(".live").innerHTML=social({id:0,platform:plat,title:el("title").value,text:el("text").value,topic:"",area:"",date:el("date").value,link,like:num(el("like").value),com:num(el("com").value),share:num(el("share").value),views:num(el("views").value),media,comments:[]},false,{...(w||{name:name||"Who posted it",field:""}),accounts:[acc]});hydrate(q(".live"));
+  q(".live").innerHTML=social({id:0,platform:plat,title:el("title").value,text:el("text").value,topic:"",area:"",date:el("date").value,link,like:num(el("like").value),com:num(el("com").value),share:num(el("share").value),views:num(el("views").value),media,comments:[]},false,{...(w||{name:name||tx("Who posted it","কে পোস্ট করেছে"),field:""}),accounts:[acc]});hydrate(q(".live"));
  };
  const got=()=>{q(".got").innerHTML=(link?`<span class="lchip">${logo(info.platform)}<span>${esc(host(link))}</span><button type="button" data-unlink aria-label="Remove link">${icon("close")}</button></span>`:"")+media.map((m,i)=>`<figure>${img(m)}<button type="button" data-i="${i}" aria-label="Remove image">${icon("close")}</button></figure>`).join("")+files.filter(f=>!media.some(m=>m.f===f.id)).map(f=>`<span class="lchip">${icon("folder")}<span>${esc(f.name)}</span><button type="button" data-file1="${f.id}" aria-label="Remove file">${icon("close")}</button></span>`).join("");hydrate(q(".got"))};
  const setPlat=k=>{plat=k;el("platform").value=k};
  const hint=(t,dup)=>{q(".hint").innerHTML=esc(t)+(dup?` <button type="button" class="soft" data-act="openPost" data-id="${dup.id}">Open it</button>`:"")};
- const add=async l=>{const mine=form,r=await keepImages(l.filter(f=>f.type.startsWith("image/")));for(const f of l.filter(f=>!f.type.startsWith("image/"))){const k=await keepFile(f,link);if(k)r.files.push(k)}if(mine.isConnected){media.push(...r.media);files.push(...r.files);got();sync()}};dlg.onfiles=add;
+ const add=async l=>{const mine=form,r=await keepImages(l.filter(f=>f.type.startsWith("image/")));for(const f of l.filter(f=>!f.type.startsWith("image/"))){const k=await keepFile(f,link);if(k)r.files.push(k)}if(mine.isConnected){media.push(...r.media);files.push(...r.files);got();sync();if(!document.activeElement?.matches("input,textarea,select"))write()}};dlg.onfiles=add;
  const topicNow=()=>{if(!id&&auto("topic")){el("topic").value=guessTopic([el("text").value,el("title").value,...bulk.map(b=>b.meta?.text||"")].join(" "),byName(el("who").value));el("topic").dataset.auto=1}};
  async function setLink(u){
   link=u;info=parseLink(u);meta={};const me=++seq,dup=savedAs(u);setPlat(info.platform);const w=byHandle(info);if(w||info.handle)fill("who",w?w.name:info.handle);
@@ -115,12 +120,24 @@ function postForm(id,preset={}){
   const c=Object.entries(r.counts);c.forEach(([k,v])=>el(k).value=v>=1e4?short(v):v);if(take.length&&!(link&&!bare)&&take[0]!==link)setLink(take[0]);else if(c.length)hint("Counts moved to details.");
  }
  form.addEventListener("input",e=>{
-  const n=e.target.name;if(n==="who"||n==="topic")delete e.target.dataset.auto;if(n==="platform")plat=e.target.value;
+  const n=e.target.name;if(n==="who"||n==="topic"){delete e.target.dataset.auto;finish(e.target,e,n==="who"?uniq([...recent(),...posters()].map(x=>x.name)):topics())}if(n==="platform")plat=e.target.value;
   if(n==="text"&&(!e.inputType||/paste|drop/i.test(e.inputType)||(e.data||"").length>8||/https?:\/\/\S+\s$/i.test(e.target.value)))absorb();
   if(n==="text"||n==="who")topicNow();sync();
  });
+ // The whole form can be filled in without the mouse: Enter goes to the next empty box, and saves at the end.
+ const save=()=>form.requestSubmit(q("footer .solid"));
+ form.addEventListener("keydown",e=>{
+  const t=e.target,n=t.name;if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing||e.keyCode===229)return;
+  if(e.key!=="Enter"){if(e.key.length===1&&e.key!==" "&&t.matches("button,summary"))write();return}
+  if(n==="text"&&(id||e.shiftKey||!mouse)||!/^(text|who|topic)$/.test(n))return;e.preventDefault();
+  if(n==="text"){absorb();if(bulk.length)return void(el("who").closest(".fld").hidden?q("footer .solid"):el("who")).focus();const at=["who","topic"].find(k=>!el(k).value.trim());return void(at?el(at):q("footer .solid")).focus()}
+  if(n==="who"&&el("who").value.trim()&&!el("topic").value.trim())return el("topic").focus();save();
+ });
+ // A click beside a box does not take the cursor out of it.
+ form.addEventListener("mousedown",e=>{if(!e.target.closest("input,textarea,select,button,a,summary,label"))e.preventDefault()});
+ form.addEventListener("focusin",e=>{if(/^(who|topic)$/.test(e.target.name))sync()});
  form.addEventListener("click",e=>{
-  const b=e.target.closest("button");if(!b)return;
+  const b=e.target.closest("button");if(!b)return;if(b.matches("[data-unlink],[data-i],[data-file1]"))setTimeout(write);
   if(b.matches(".sug button")){const n=b.closest(".who-s")?"who":"topic";el(n).value=b.dataset.v;if(n==="who"){const a=byName(b.dataset.v)?.accounts[0];if(a&&!link)setPlat(a.platform);topicNow()}sync();(!el("who").value?el("who"):!el("topic").value?el("topic"):q("footer .solid")).focus()}
   else if(b.matches(".addimg"))pickImages(add);else if(b.matches(".addfile")){const i=$("anyFile");i.accept="";i.onchange=()=>{const l=[...i.files];i.value="";if(l.length)add(l)};i.click()}else if(b.dataset.file1){files=files.filter(f=>f.id!==+b.dataset.file1);got();sync()}else if(b.matches("[data-unlink]")){link="";info=parseLink("");seq++;hint("");got();sync()}
   else if(b.dataset.i){const[m]=media.splice(+b.dataset.i,1);files=files.filter(f=>f.id!==m.f);got();sync()}else if(b.dataset.b){bulk=bulk.filter((_,i)=>i!==+b.dataset.b);if(!bulk.length)el("text").value="";drawBulk();sync()}
@@ -129,7 +146,7 @@ function postForm(id,preset={}){
  async function pasteNow(){
   const mine=form;try{
    const files=[];let t="";for(const it of await navigator.clipboard.read()){const k=it.types.find(x=>x.startsWith("image/"));if(k)files.push(await it.getType(k));else if(it.types.includes("text/plain"))t+=await(await it.getType("text/plain")).text()}
-   if(!mine.isConnected)return;if(files.length)add(files);if(t){el("text").value=[el("text").value.trim(),t].filter(Boolean).join("\n");absorb();topicNow();sync()}if(!files.length&&!t)toast("The clipboard is empty")
+   if(!mine.isConnected)return;if(files.length)add(files);if(t){el("text").value=[el("text").value.trim(),t].filter(Boolean).join("\n");absorb();topicNow();sync()}if(!files.length&&!t)toast("The clipboard is empty");write()
   }catch(e){el("text").focus();toast("Press Ctrl+V to paste here")}
  }
  if(!navigator.clipboard?.read)q(".paste").hidden=true;
