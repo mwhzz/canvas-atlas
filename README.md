@@ -11,8 +11,27 @@ The first time you open it, choose what you do. The app shows only what that wor
 | **Investigation** | Questions to answer, a timeline, and people and events connected on a canvas |
 | **Forensics** | Numbered files, fingerprint checks, and a history of who had each one |
 | **Journalism** | Claims, with evidence for and against each |
-| **Intelligence** | What you need to know, who finds out, source grades from A1 to F6, grid positions, and explanations compared side by side |
+| **Intelligence** | The whole cycle as a ring you can follow, plus source grades from A1 to F6 and grid positions |
 | **Social media research** | Saved posts from every platform, and what works |
+
+## The intelligence cycle
+
+![The cycle for the Battle of Midway: six desks in a ring, and what to do next](docs/cycle.png)
+
+Each step has its own desk with its own tools. The app always shows which one needs you next.
+
+1. **Direction**: what do we need to know, and why?
+2. **Collection**: who or what can tell us?
+3. **Processing**: clean, translate and grade what came in, one item at a time.
+4. **Analysis**: what does it mean, how likely is it, and what would change our mind?
+5. **Report**: a short paper that leads with the answer.
+6. **Share and act**: who got it, what was done, and what they still need to know. That becomes the next question.
+
+**Protection** sits in the middle. It hides names and checks what is safe to share.
+
+Three real examples show the whole cycle: Midway in 1942, the Cuban missile crisis in 1962, and Cyclone Sidr in 2007.
+
+## More
 
 It does not collect data from other sites for you. You save what you find.
 
@@ -20,7 +39,7 @@ In a case, **Patterns** shows when, where and in what order things keep happenin
 
 The whole app works in English and Bangla (বাংলা). Switch in Settings.
 
-Not sure where to start? Open **Example projects** from the Case page. There are eight real ones, with real pictures, film and sound: the Cuban missile crisis, the ship stuck in the Suez Canal, robberies on ships near Chattogram, and more. Their sources are listed in [js/real/README.md](js/real/README.md).
+Not sure where to start? Open **Example projects** from the Case page. There are ten real ones, with real pictures, film and sound: the Cuban missile crisis, the ship stuck in the Suez Canal, robberies on ships near Chattogram, and more. Their sources are listed in [js/real/README.md](js/real/README.md).
 
 ![Saved pictures and reports from the Cuban missile crisis, with filters on the left](docs/library.png)
 

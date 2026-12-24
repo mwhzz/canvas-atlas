@@ -1,6 +1,6 @@
 // Example projects. Their data is in js/demos.js.
 // The larger examples are only loaded when someone asks for them.
-let demoJob=null;const getDemos=()=>typeof DEMOS!=="undefined"?Promise.resolve():demoJob||=loadScript("js/demos.js").catch(e=>{demoJob=null;throw e});
+let demoJob=null;const getDemos=()=>typeof DEMOS!=="undefined"&&!demoJob?Promise.resolve():demoJob||=loadScript("js/demos.js").then(()=>Promise.all(["js/demo-midway.js","js/demo-storm.js"].map(loadScript))).catch(e=>{demoJob=null;throw e});
 async function openDemo(k){
  toast("Building the example…");const x=DEMOS.find(d=>d.id===k);
  if(x.page==="research"){const r=cleanResearch(await x.make());if(net)return toast("Examples are not added to the college server");change(()=>{db.research={...db.research,topics:[...db.research.topics,...r.topics],works:[...db.research.works,...r.works]}});rs.topic=0;rs.mode="browse";go("research");return toast("Example added",["Undo",undo])}

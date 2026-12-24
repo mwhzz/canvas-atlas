@@ -17,7 +17,8 @@ const safeUrl=u=>/^https?:\/\//i.test(u||"")?u:"";
 const isoToday=()=>new Date().toLocaleDateString("en-CA");
 let lastId=0;
 const uid=()=>lastId=Math.max(lastId+1,Date.now());
-const EMPTY=()=>({name:"My research board",summary:"",ignored:[],report:{},plan:[],claims:[],lastNo:0,profiles:[],posts:[],notes:[],links:[],research:{topics:[],works:[],draft:null}});
+const cleanCycle0=()=>({tasks:[],done:[],drop:[],trans:[],judg:[],signs:[],papers:[],sends:[],acts:[],feed:[],masks:[],readers:[],checks:{}});
+const EMPTY=()=>({name:"My research board",summary:"",ignored:[],report:{},plan:[],claims:[],cycle:cleanCycle0(),lastNo:0,profiles:[],posts:[],notes:[],links:[],research:{topics:[],works:[],draft:null}});
 
 // Storage
 let dbp;
@@ -112,8 +113,8 @@ function normalize(d){
  const ids=new Set(notes.map(n=>n.id));
  const links=d.links.filter(Array.isArray).map(l=>[+l[0],+l[1],...(l[2]&&typeof l[2]==="object"?[{label:str(l[2].label),trust:TRUST[l[2].trust]?l[2].trust:"",why:str(l[2].why)}]:[])]).filter(l=>ids.has(l[0])&&ids.has(l[1]));
  return{name:str(d.name)||"My research board",summary:str(d.summary),ignored:arr(d.ignored).map(str),report:d.report&&typeof d.report==="object"&&!Array.isArray(d.report)?d.report:{},lastNo:+d.lastNo||0,
-  plan:arr(d.plan).map(x=>({id:+x.id||uid(),text:str(x.text),who:str(x.who),due:str(x.due),state:/^(todo|doing|done)$/.test(x.state)?x.state:"todo",note:str(x.note),top:!!x.top,refs:arr(x.refs).map(Number).filter(i=>pids.has(i))})),
-  claims:arr(d.claims).map(c=>({id:+c.id||uid(),text:str(c.text),by:str(c.by),q:str(c.q),verdict:/^(true|mostly|mislead|false|unproven)$/.test(c.verdict)?c.verdict:"",note:str(c.note),refs:arr(c.refs).map(r=>({id:+r?.id,side:r?.side==="against"?"against":"for"})).filter(r=>pids.has(r.id))})),profiles,posts,notes,links,research:cleanResearch(d.research)};
+  plan:arr(d.plan).map(x=>({id:+x.id||uid(),text:str(x.text),who:str(x.who),due:str(x.due),state:/^(todo|doing|done)$/.test(x.state)?x.state:"todo",note:str(x.note),why:str(x.why),by:str(x.by),top:!!x.top,refs:arr(x.refs).map(Number).filter(i=>pids.has(i))})),
+  claims:arr(d.claims).map(c=>({id:+c.id||uid(),text:str(c.text),by:str(c.by),q:str(c.q),verdict:/^(true|mostly|mislead|false|unproven)$/.test(c.verdict)?c.verdict:"",note:str(c.note),refs:arr(c.refs).map(r=>({id:+r?.id,side:r?.side==="against"?"against":"for"})).filter(r=>pids.has(r.id))})),profiles,posts,notes,links,cycle:cleanCycle(d.cycle,pids,byId),research:cleanResearch(d.research)};
 }
 
 let db=EMPTY(),past=[],future=[];

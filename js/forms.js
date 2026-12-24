@@ -177,7 +177,7 @@ function profileForm(id,preset={},then){
 }
 const without=(notes)=>{const gone=new Set(notes.map(n=>n.id));db.notes=db.notes.filter(n=>!gone.has(n.id));db.links=db.links.filter(l=>!l.some(x=>gone.has(x)))};
 // Plans and claims must not point at posts that are gone.
-const dropRefs=l=>{db.plan.forEach(x=>x.refs=x.refs.filter(r=>!l.includes(r)));db.claims.forEach(c=>c.refs=c.refs.filter(r=>!l.includes(r.id)))};
+const dropRefs=l=>{db.plan.forEach(x=>x.refs=x.refs.filter(r=>!l.includes(r)));db.claims.forEach(c=>c.refs=c.refs.filter(r=>!l.includes(r.id)));if(db.cycle)cycleDrop(l)};
 function deletePost(id){
  if(dlg.open)dlg.close();change(()=>{without(db.notes.filter(n=>n.pid===id));db.posts=db.posts.filter(p=>p.id!==id);dropRefs([id])});toast("Post deleted",["Undo",undo]);
 }

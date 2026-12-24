@@ -6,7 +6,8 @@ async function seal(buf){const iv=rnd(12);return{locked:1,iv,data:await crypto.s
 const unseal=(r,key=vault?.key)=>key?crypto.subtle.decrypt({name:"AES-GCM",iv:r.iv},key,r.data):Promise.reject(new Error("Locked"));
 async function kvSet(k,v){const x=v!=null&&vault?.write?await seal(utf(v)):v;return idb("kv","readwrite",o=>v==null?o.delete(k):o.put(x,k))}
 async function kvGet(k){const v=await idb("kv","readonly",o=>o.get(k));return v?.locked?new TextDecoder().decode(await unseal(v)):v}
-async function mediaSet(id,blob){const x=vault?.write?{...await seal(await blob.arrayBuffer()),type:blob.type}:blob;return idb("media","readwrite",o=>o.put(x,id))}
+let mediaAt=-1e9;
+async function mediaSet(id,blob){mediaAt=performance.now();const x=vault?.write?{...await seal(await blob.arrayBuffer()),type:blob.type}:blob;return idb("media","readwrite",o=>o.put(x,id))}
 async function mediaGet(id){const v=await idb("media","readonly",o=>o.get(id));return v?.locked?new Blob([await unseal(v)],{type:v.type}):v||null}
 
 const passKey=async(p,salt,n)=>crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt,iterations:n},await crypto.subtle.importKey("raw",utf(p.normalize("NFKC")),"PBKDF2",false,["deriveKey"]),{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);

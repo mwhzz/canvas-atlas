@@ -1,0 +1,32 @@
+/* Desk: sort. One item on the left, the few missing things on the right. */
+.sort-top{display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:3;padding:8px 0 12px;background:linear-gradient(var(--canvas) 82%,transparent)}
+.sort-top>div{display:flex;align-items:center;gap:8px}.sort-top b{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}.sort-top button{height:40px}.sort-top .solid{padding:0 18px}
+.sort-top kbd{font:500 11px/18px Geist,sans-serif;min-width:18px;padding:0 4px;border-radius:5px;text-align:center;background:color-mix(in srgb,currentColor 13%,transparent);margin-inline-start:4px}
+.sort-two{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:34px;align-items:start}
+.sort-item{outline:0;min-width:0;display:grid;gap:14px;justify-items:start}.sort-item>*{max-width:100%}
+.sort-view{width:100%;max-width:620px;border-radius:14px;box-shadow:var(--shadow)}.sort-view .soc{user-select:text;font-size:17px;line-height:1.5}.sort-view .soc .pm{user-select:none}.sort-view .soc-tiktok{max-width:360px}.sort-view:has(.soc-tiktok){max-width:360px}
+/* Likes and share buttons say nothing here. */
+:is(.sort-view,.sort-pair) :is(.s-act,.s-count,.s-rep:empty,.s-sub){display:none}:is(.sort-view,.sort-pair) .soc:not(.soc-tiktok,.soc-youtube){padding-bottom:6px}
+.sort-tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;width:100%;background:var(--card);box-shadow:var(--shadow);border-radius:16px;padding:16px 18px}.sort-tr h3{font-size:13px;font-weight:600;color:var(--mute);margin-bottom:8px}.sort-tr p{font-size:16px;line-height:1.6;font-weight:400;white-space:pre-line;overflow-wrap:anywhere}
+.desk-sort :is(input,textarea,select):not([type=checkbox]){width:100%;min-width:0;height:42px;border:1px solid transparent;border-radius:11px;background:var(--soft);color:var(--text);padding:0 12px;font-size:14px}.desk-sort textarea{height:auto!important;padding:10px 12px!important;line-height:1.6;resize:vertical;font-size:16px!important;font-weight:400;display:block}.desk-sort :is(input,textarea,select):focus{outline:0;background:var(--card);border-color:var(--text)}
+.sort-by{display:grid;gap:5px;margin-top:10px;font-size:12.5px;color:var(--mute)}
+.sort-file{height:auto;min-height:40px;white-space:normal;text-align:start}.sort-file b{font-weight:500;overflow-wrap:anywhere}
+.sort-more{display:flex;flex-wrap:wrap;gap:4px;margin-inline-start:-10px}.sort-more>*{color:var(--mute);height:34px;padding:0 10px;border-radius:9px;display:inline-flex;align-items:center;gap:6px;text-decoration:none}.sort-more .ic{width:15px;height:15px}
+.sort-side{display:grid;gap:16px;min-width:0;padding-top:8px}
+.sort-note{display:flex;align-items:center;gap:14px;background:var(--soft);border-radius:14px;padding:12px 12px 12px 16px;width:100%}.sort-note p{flex:1;min-width:0;font-weight:400;font-size:14px;line-height:1.5}.sort-note .soft{background:var(--card);flex:none}
+.sort-same b,.sort-same small,.sort-same span{display:block}.sort-same b{font-weight:600}.sort-same span{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;margin-top:3px}
+.sort-rest{margin-bottom:10px}
+.sort-known{font-weight:400;display:grid;gap:2px;justify-items:start}.sort-known p{line-height:1.6;overflow-wrap:anywhere}.sort-known p span+span:before{content:"·";color:var(--mute);margin:0 7px}.sort-known .lnk{color:var(--mute)}
+.sort-fields{display:grid;gap:18px}.sort-f{display:grid;gap:7px;min-width:0}.sort-f>span{font-size:14px;font-weight:600;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 10px}.sort-hint{font-weight:400}
+.sort-pick{display:flex;flex-wrap:wrap;gap:6px}.sort-pick button{background:var(--soft);height:36px;padding:0 8.5px}.sort-pick button:hover{background:var(--soft2)}.sort-pick .on,.sort-pick .on:hover{background:var(--solid);color:var(--on-solid)}
+.sort-spot{display:flex;align-items:center;gap:10px}.sort-spot p{flex:1;font-weight:400}
+.sort-end{display:grid;gap:12px;justify-items:start;margin-top:34px}.sort-aside{width:100%;max-width:620px}.sort-aside>button{color:var(--mute);margin-inline-start:-13px}.sort-aside>button .ic{width:14px;height:14px;transform:rotate(-90deg)}.sort-aside>button[aria-expanded=true] .ic{transform:none}.sort-aside>div{padding-top:6px}.sort-aside .ref{gap:8px}
+.desk-sort .zero>div{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.desk-sort .zero button{height:44px;padding:0 20px}.desk-sort .zero+.sort-aside{margin:24px auto 0}
+dialog.sort-cmp{width:min(980px,calc(100vw - 24px))}.sort-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}.sort-pair>div{display:grid;gap:8px;min-width:0}.sort-pair h3{font-size:13px;font-weight:600;color:var(--mute)}.sort-pair .soc{box-shadow:0 0 0 1px var(--line)}
+@media(hover:none){.sort-top kbd{display:none}}
+@media(max-width:980px){.sort-two{grid-template-columns:minmax(0,1fr) 300px;gap:22px}.sort-tr{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:759px){
+ .sort-two{grid-template-columns:minmax(0,1fr);gap:22px}.sort-top{position:static}.sort-top kbd{display:none}
+ .sort-top .sort-do{position:fixed;left:0;right:0;bottom:0;z-index:6;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--canvas);box-shadow:0 -1px 0 var(--line)}.sort-do button{height:46px}.sort-do .solid{flex:1}
+ .desk-sort{padding-bottom:64px}.sort-pair{gap:8px}.desk-sort :is(input,select):not([type=checkbox]){font-size:16px;height:46px}.sort-pick button{height:40px;padding:0 10px}
+}

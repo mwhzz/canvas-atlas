@@ -1,0 +1,21 @@
+/* Desk: guard */
+.guard{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.guard-part{background:var(--card);box-shadow:var(--shadow);border-radius:18px;min-width:0}
+.guard-part h3 button{width:100%;height:auto;min-height:76px;padding:14px 20px;gap:16px;justify-content:flex-start;text-align:left;white-space:normal;border-radius:18px;font-weight:500}.guard-part h3 button:active{transform:none}
+.guard-part h3 i{flex:none;width:42px;height:42px;border-radius:13px;background:var(--soft);display:grid;place-items:center}
+.guard-part h3 button>span{flex:1;min-width:0;display:grid;gap:2px}.guard-part h3 b{font-size:17px;font-weight:600;letter-spacing:-.02em}.guard-part h3 small{font-size:13.500px;font-weight:400;display:flex;align-items:center;gap:7px}.guard-part h3 .cyd{flex:none}
+.guard :is(h3 button,.guard-tap)>.ic{color:var(--mute);width:16px;height:16px;transform:rotate(-90deg);transition:transform .15s}.guard [aria-expanded=true]>.ic{transform:none}
+.guard-body{padding:2px 20px 20px 78px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;justify-items:start}.guard-body>*{min-width:0;max-width:100%}
+.guard-note{font-weight:400;color:var(--mute);line-height:1.550;max-width:62ch}
+.guard-do{display:flex;flex-wrap:wrap;gap:6px}.guard-body>.guard-do button{height:38px;padding:0 16px}
+.guard-list{list-style:none;padding:0;width:100%}.guard-row{border-top:1px solid var(--line)}.guard-row:last-child{border-bottom:1px solid var(--line)}
+.guard-tap,.guard-chk{width:100%;height:auto;min-height:58px;padding:10px 6px;gap:13px;display:flex;align-items:center;justify-content:flex-start;text-align:left;white-space:normal}.guard-tap:hover{background:var(--soft)}.guard-tap:active{transform:none}
+.guard-tap>span:not(.av),.guard-chk>span{flex:1;min-width:0;display:grid;gap:1px}.guard-row b{font-weight:600;font-size:14px;overflow-wrap:anywhere}.guard-row small{overflow-wrap:anywhere;font-weight:400}.guard-tap em{font-style:normal;color:var(--mute);flex:none}.guard-why{flex:0 1 220px;text-align:right}
+.guard-in{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;justify-items:start;padding:2px 6px 16px}.guard-in .wrow{width:100%;margin:0;justify-content:flex-start;align-items:center;gap:10px}.guard-in .wrow b{flex:1;min-width:0;text-align:left;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.guard-in .wrow small{flex:none;max-width:none}
+.guard-got{display:flex;gap:14px;width:100%;align-items:baseline}.guard-got b{flex:1;min-width:0;font-weight:500}.guard-got small{flex:none}
+.guard-warn{width:100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--soft);border-radius:14px;padding:13px 14px}.guard-warn>div{flex:1 1 260px;min-width:0}.guard-warn b{font-weight:600;font-size:14px}.guard-warn p{font-weight:400;color:var(--mute);display:flex;flex-wrap:wrap;gap:0 8px;align-items:center;overflow-wrap:anywhere}.guard-warn p span{min-width:0}.guard-warn p i{width:3px;height:3px;border-radius:50%;background:var(--mute)}.guard-warn .soft{background:var(--card)}.guard-warn .ghost:hover{background:var(--soft2)}
+.guard-chk>i{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 1.500px var(--line)}.guard-chk>i .ic{width:15px;height:15px}.guard-chk:not(.due)>i{background:var(--soft);box-shadow:none}
+.guard-ask{display:flex;flex-wrap:wrap;gap:12px;align-items:center;width:100%;background:var(--soft);border-radius:14px;padding:10px 14px}.guard-ask span{flex:1}.guard-ask .soft{background:var(--card)}
+.guard-code{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;align-items:end}.guard-code button{height:40px}.guard-who{display:flex;align-items:center;gap:10px;font-size:15px}
+#dlg .guard-picks{max-height:216px;margin:8px 0 0}.guard-picks .wrow{gap:10px;color:var(--text)}.guard-picks b{min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+@media(max-width:759px){.guard-part h3 button{padding:13px 14px;gap:12px}.guard-body{padding:2px 14px 16px}.guard-row .guard-why{display:none}.guard-chk.due{flex-wrap:wrap}.guard-chk.due>span{flex-basis:70%}.guard-chk .soft{margin-left:39px}.guard-in .wrow{flex-wrap:nowrap}.guard-in .wrow b{flex:1 1 0}.guard-in .wrow{padding-left:0;padding-right:0}}

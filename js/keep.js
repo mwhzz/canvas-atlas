@@ -94,7 +94,7 @@ async function fromFolder(){
 let nudged=false;
 function nudge(){
  if(nudged||!db.posts.length)return;nudged=true;navigator.storage?.persist?.().catch(()=>{});
- if(net||db.posts.length+db.profiles.length<15)return;const t=lastBackup();if(!t)return void lastBackup(Date.now()-6*DAY);if(Date.now()-t>7*DAY)setTimeout(()=>toast("It has been a week since your last backup.",["Back up",canFold()?settings:backup]),5e3);
+ if(net||db.posts.length+db.profiles.length<15)return;const t=lastBackup();if(!t)return void lastBackup(Date.now()-6*DAY);if(Date.now()-t>7*DAY)setTimeout(()=>toast("It has been a week since your last backup.",["Back up",canFold()?()=>settings("safe"):backup]),5e3);
 }
 // After the first visit over HTTPS, the app opens without internet. The college server does not need this.
 if("serviceWorker"in navigator&&/^https?:/.test(location.protocol)&&!document.querySelector('meta[name="atlas-server"]'))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));

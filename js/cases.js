@@ -29,9 +29,10 @@ function caseList(){
  openDialog(`<h2>Cases</h2><div class="alist cases">${cases.list.map(c=>`<div><button type="button" class="wrow" data-case="${c.id}"${c.id===caseId?' aria-current="true"':""}><b dir="auto">${esc(c.id===caseId?db.name:c.name)}</b><small>${c.id===caseId?"Open now":plural(c.n||0,"item")}</small></button>${cases.list.length>1?`<button type="button" class="ghost sq" data-gone="${c.id}" aria-label="Delete ${esc(c.name)}">${icon("close")}</button>`:""}</div>`).join("")}</div><footer><button type="button" class="soft" data-close>Close</button><button type="button" class="solid nc">New case</button></footer>`,()=>{});
  dlg.querySelector(".nc").onclick=newCaseForm;dlg.querySelector(".alist").onclick=e=>{const o=e.target.closest("[data-case]"),x=e.target.closest("[data-gone]");if(o){dlg.close();openCase(+o.dataset.case)}else if(x)dropCase(+x.dataset.gone)};
 }
-// Removes pictures and files that no case uses any more. If any case cannot be read, nothing is removed.
+// Removes pictures and files that no case uses any more. It waits while files are being saved, because a restored backup brings back old files before its case is written. If any case cannot be read, nothing is removed.
 async function sweep(){
  const used=new Set(mediaRefs(db).map(m=>m.id)),old=Date.now()-864e5;
  try{for(const k of await idb("kv","readonly",o=>o.getAllKeys())){if(k!=="board"&&!String(k).startsWith("case:"))continue;const d=JSON.parse(await kvGet(k));mediaRefs({posts:[],profiles:[],notes:[],...d}).forEach(m=>used.add(m.id))}
-  const x=(await idb("media","readonly",o=>o.getAllKeys())).filter(i=>i<old&&!used.has(i));if(x.length)await idb("media","readwrite",o=>{x.forEach(i=>o.delete(i))})}catch(e){}
+  const x=(await idb("media","readonly",o=>o.getAllKeys())).filter(i=>i<old&&!used.has(i));// Looked at again just before removing: what is open now, and every step that Undo can bring back.
+  if(!x.length)return;if(dirty||dlg.open||performance.now()-mediaAt<6e4)return void setTimeout(sweep,3e4);mediaRefs(db).forEach(m=>used.add(m.id));const back=[...past,...future].join(),gone=x.filter(i=>!used.has(i)&&!back.includes(i));if(gone.length)await idb("media","readwrite",o=>{gone.forEach(i=>o.delete(i))})}catch(e){}
 }

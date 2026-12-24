@@ -41,7 +41,22 @@ Everything here is free to use. Pictures were made smaller and films were cut an
 | apo2 | [NASA as11-40-5903](https://images.nasa.gov/details/as11-40-5903) | NASA | Public domain |
 | apo3 | [NASA as11-40-5948](https://images.nasa.gov/details/as11-40-5948) | NASA | Public domain |
 | apo4 | [NASA as11-40-5878](https://images.nasa.gov/details/as11-40-5878) | NASA | Public domain |
-| cubs, hins, apos, chas | Single pictures from the films above | | Same as the film |
+| mid1 | [Aerial view of Midway Atoll on 24 November 1941 (80-G-451086).jpg](https://commons.wikimedia.org/wiki/File:Aerial_view_of_Midway_Atoll_on_24_November_1941_%2880-G-451086%29.jpg) | U.S. Navy photo 80-G-451086 | Public domain |
+| mid2 | [Rochefort WWII naval intel.jpg](https://commons.wikimedia.org/wiki/File:Rochefort_WWII_naval_intel.jpg) | U.S. Naval Historical Center NH 84826 | Public domain |
+| mid3 | [Edwin T. Layton.jpg](https://commons.wikimedia.org/wiki/File:Edwin_T._Layton.jpg) | US gov | Public domain |
+| mid4 | [USS Yorktown (CV-5) in a dry dock at the Pearl Harbor Naval Shipyard, 29 May 1942 (80-G-13065).jpg](https://commons.wikimedia.org/wiki/File:USS_Yorktown_%28CV-5%29_in_a_dry_dock_at_the_Pearl_Harbor_Naval_Shipyard,_29_May_1942_%2880-G-13065%29.jpg) | U.S. Navy photo 80-G-13065 | Public domain |
+| mid5 | [PBY-5 Midway 1942.jpg](https://commons.wikimedia.org/wiki/File:PBY-5_Midway_1942.jpg) | Cdr. John Ford, USNR | Public domain |
+| mid6 | [Japanese aircraft carrier Hiryu adrift and burning on 5 June 1942 (NH 73065).jpg](https://commons.wikimedia.org/wiki/File:Japanese_aircraft_carrier_Hiryu_adrift_and_burning_on_5_June_1942_%28NH_73065%29.jpg) | Special Service Ensign Oniwa Kiyoshi | Public domain |
+| mid7 | [Japanese Attack at Dutch Harbor.jpg](https://commons.wikimedia.org/wiki/File:Japanese_Attack_at_Dutch_Harbor.jpg) | U.S. Army | Public domain |
+| midv | [The Battle of Midway (1942).webm](https://commons.wikimedia.org/wiki/File:The_Battle_of_Midway_%281942%29.webm) | US Navy. Directed by John Ford. | Public domain |
+| sto1 | [Sidr 2007-11-12 0455Z.jpg](https://commons.wikimedia.org/wiki/File:Sidr_2007-11-12_0455Z.jpg) | NASA image by Jesse Allen, using data provided courtesy of the MODIS Rapid Response team. | Public domain |
+| sto2 | [Sidr 2007-11-14 0445Z.jpg](https://commons.wikimedia.org/wiki/File:Sidr_2007-11-14_0445Z.jpg) | Image courtesy of MODIS Rapid Response Project at NASA/GSFC | Public domain |
+| sto3 | [Cyclone surgemap lg.jpg](https://commons.wikimedia.org/wiki/File:Cyclone_surgemap_lg.jpg) | Paula Ouder, Louisiana Sea Grant | Public domain |
+| sto4 | [Sidr 2007-11-15 0655Z.jpg](https://commons.wikimedia.org/wiki/File:Sidr_2007-11-15_0655Z.jpg) | NASA image created by Jesse Allen, using data provided courtesy of the MODIS Rapid Response team. | Public domain |
+| sto5 | [Sidr 2007-11-15 1622Z.jpg](https://commons.wikimedia.org/wiki/File:Sidr_2007-11-15_1622Z.jpg) | NASA | Public domain |
+| sto6 | [US Navy 071126-N-1831S-246 (aerial view of damage)](https://commons.wikimedia.org/wiki/File:US_Navy_071126-N-1831S-246_An_aerial_view_of_damage_to_homes_following_Cyclone_Sidr,_which_swept_into_southern_Bangladesh_on_Nov._15.jpg) | U.S. Navy photo by Mass Communication Specialist Seaman Ash Severe | Public domain |
+| sto7 | [Cyclone Shelter (15265520285).jpg](https://commons.wikimedia.org/wiki/File:Cyclone_Shelter_(15265520285).jpg) | Helena Wright | CC BY 2.0 |
+| cubs, hins, apos, chas, mids | Single pictures from the films above | | Same as the film |
 
 **Robberies on ships:** 41 records from *Crime at Sea: A Global Database of Maritime Pirate Attacks* (Paul Benden and others, 2021, [doi.org/10.5334/johd.39](https://doi.org/10.5334/johd.39)), CC BY 4.0, first reported to the International Maritime Bureau. Times written in UTC were changed to Bangladesh time. The short titles were added here.
 
