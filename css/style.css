@@ -167,3 +167,11 @@ dialog footer .again{order:-1;margin-right:auto;padding:0 11px;margin-left:-11px
 @keyframes reveal{from{clip-path:circle(0 at var(--tx) var(--ty))}to{clip-path:circle(150vmax at var(--tx) var(--ty))}}
 @media(max-width:759px){#brand{max-width:calc(100vw - 210px)}}
 #total:empty{display:none}.rep .rmore{width:100%;height:42px;background:#ffffff14;color:#fff}.rep .rmore:hover{background:#ffffff24}
+
+/* Shared pieces: links in a line, tick boxes, lists and rows of buttons */
+.lnk{height:auto;padding:0;display:inline;white-space:normal;color:var(--text)}.lnk:hover{color:var(--text);text-decoration:underline}
+.chk{display:flex;align-items:center;gap:8px;font-weight:400;cursor:pointer}.chk input,dialog .chk input{accent-color:var(--orange);width:16px;height:16px;flex:none}dialog .chk{display:flex;font-size:14px;color:var(--text)}
+.alist{display:grid;gap:9px;max-height:44dvh;overflow:auto}.hold{display:flex;flex-wrap:wrap;gap:6px}
+dialog details summary{cursor:pointer;font-size:13px;color:var(--mute);padding:3px 0}dialog details[open]{display:grid;gap:11px}dialog details label{margin-top:7px}
+input[type=number]{appearance:textfield;-moz-appearance:textfield}input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{appearance:none;margin:0}
+@media(max-width:759px){#pages button{padding:0 8px}}

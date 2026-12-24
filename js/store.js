@@ -18,7 +18,7 @@ const isoToday=()=>new Date().toLocaleDateString("en-CA");
 let lastId=0;
 const uid=()=>lastId=Math.max(lastId+1,Date.now());
 const cleanCycle0=()=>({tasks:[],done:[],drop:[],trans:[],judg:[],signs:[],papers:[],sends:[],acts:[],feed:[],hand:[],masks:[],readers:[],checks:{}});
-const EMPTY=()=>({name:"My research board",summary:"",ignored:[],report:{},plan:[],claims:[],cycle:cleanCycle0(),lastNo:0,profiles:[],posts:[],notes:[],links:[],research:{topics:[],works:[],calls:[],starts:[],people:[],org:"",me:null,draft:null}});
+const EMPTY=()=>({name:"My research board",summary:"",ignored:[],report:{},plan:[],claims:[],cycle:cleanCycle0(),lastNo:0,profiles:[],posts:[],notes:[],links:[]});
 
 // Storage
 let dbp;
@@ -31,10 +31,10 @@ let warned=false,timer=0,dirty=false;
 const channel="BroadcastChannel"in window?new BroadcastChannel("canvasAtlas"):null;
 const failed=()=>{if(!warned)toast("This browser is not saving your changes. Download a backup now.",["Backup",backup]);warned=true};
 // Saves run one after another, so an older one can never land on top of a newer one.
-let saving=Promise.resolve(),lastRes=null;
+let saving=Promise.resolve();
 function flush(){
- if(!dirty)return saving;dirty=false;clearTimeout(timer);const{research,...rest}=db,s=JSON.stringify(rest),k=caseKey(),r=JSON.stringify(research);
- return saving=saving.then(async()=>{try{await kvSet(k,s);if(r!==lastRes){await kvSet("research",r);lastRes=r}warned=false;channel?.postMessage({saved:k});noteCase(k);noteFold(k)}catch(e){dirty=true;failed()}});
+ if(!dirty)return saving;dirty=false;clearTimeout(timer);const s=JSON.stringify(db),k=caseKey();
+ return saving=saving.then(async()=>{try{await kvSet(k,s);warned=false;channel?.postMessage({saved:k});noteCase(k);noteFold(k)}catch(e){dirty=true;failed()}});
 }
 function save(){idx=null;dirty=true;clearTimeout(timer);timer=setTimeout(flush,200)}
 addEventListener("pagehide",flush);document.addEventListener("visibilitychange",()=>{if(document.hidden)flush()});
@@ -46,7 +46,6 @@ const DATA_IMG=/^data:image\/(jpeg|png|webp|gif);base64,[\w+/=]+$/;
 function dataBlob(s){const[h,b]=s.split(","),t=atob(b),a=new Uint8Array(t.length);for(let i=0;i<t.length;i++)a[i]=t.charCodeAt(i);return new Blob([a],{type:h.slice(5,h.indexOf(";"))})}
 function putMedia(blob,w=1,h=1,id=uid()){if(!urls.has(id))urls.set(id,URL.createObjectURL(blob));mediaSet(id,blob).catch(failed);return{id,w,h}}
 async function mediaUrl(id){
- if(id>=FROM_SERVER)return"api/files/"+id;
  if(!urls.has(id)){const b=await mediaGet(id).catch(()=>null);if(!b)return"";if(!urls.has(id))urls.set(id,URL.createObjectURL(b))}
  return urls.get(id);
 }
@@ -54,7 +53,9 @@ const img=(m,alt="")=>`<img data-m="${m.id}" alt="${esc(alt)}" draggable="false"
 const PLAYS=f=>/^(audio|video)\//.test(f.type||"");
 const players=p=>(p.files||[]).filter(PLAYS).map(f=>{const v=f.type[0]==="v";return`<figure class="play">${v?"<video":"<audio"} controls preload="metadata" playsinline data-play="${f.id}" aria-label="${esc(f.name)}"></${v?"video":"audio"}>${v?"":`<figcaption dir="auto">${esc(f.name)}</figcaption>`}</figure>`}).join("");
 const hydrate=root=>{root.querySelectorAll("[data-play]:not([src])").forEach(async v=>{const u=await mediaUrl(+v.dataset.play);if(u)v.src=u;else v.replaceWith("This file is not on this device")});hydrate1(root)},hydrate1=root=>root.querySelectorAll("img[data-m]:not([src])").forEach(async i=>{const u=await mediaUrl(+i.dataset.m);if(u)i.src=u});
-const mediaRefs=d=>[...d.posts.flatMap(p=>[...p.media,...(p.files||[])]),...d.profiles.flatMap(p=>p.avatar?[p.avatar]:[]),...d.notes.flatMap(n=>n.kind==="board"?n.items:[]),...fileRefs(d.research)];
+// Files of university work that was saved here before it moved to Wisdom Atlas. They must never be cleaned up.
+const fileRefs=r=>[...(r?.starts||[]).flatMap(s=>(s.costs||[]).flatMap(c=>c.file?[c.file]:[])),...[...(r?.works||[]),...(r?.draft?[r.draft]:[])].flatMap(w=>(w.blocks||[]).flatMap(b=>[...(b.items||[]),...(b.file?[b.file]:[])]))];
+const mediaRefs=d=>[...d.posts.flatMap(p=>[...p.media,...(p.files||[])]),...d.profiles.flatMap(p=>p.avatar?[p.avatar]:[]),...d.notes.flatMap(n=>n.kind==="board"?n.items:[])];
 // An outline of a picture: its average colours in 8 by 8 squares. Copies that were resized or saved again keep nearly the
 // same one. The averages are worked out here, because one big resize skips pixels and gives another answer for each size.
 function look(src){
@@ -114,24 +115,23 @@ function normalize(d){
  const links=d.links.filter(Array.isArray).map(l=>[+l[0],+l[1],...(l[2]&&typeof l[2]==="object"?[{label:str(l[2].label),trust:TRUST[l[2].trust]?l[2].trust:"",why:str(l[2].why)}]:[])]).filter(l=>ids.has(l[0])&&ids.has(l[1]));
  return{name:str(d.name)||"My research board",summary:str(d.summary),ignored:arr(d.ignored).map(str),report:d.report&&typeof d.report==="object"&&!Array.isArray(d.report)?d.report:{},lastNo:+d.lastNo||0,
   plan:arr(d.plan).map(x=>({id:+x.id||uid(),text:str(x.text),who:str(x.who),due:str(x.due),state:/^(todo|doing|done)$/.test(x.state)?x.state:"todo",note:str(x.note),why:str(x.why),by:str(x.by),top:!!x.top,refs:arr(x.refs).map(Number).filter(i=>pids.has(i))})),
-  claims:arr(d.claims).map(c=>({id:+c.id||uid(),text:str(c.text),by:str(c.by),q:str(c.q),verdict:/^(true|mostly|mislead|false|unproven)$/.test(c.verdict)?c.verdict:"",note:str(c.note),refs:arr(c.refs).map(r=>({id:+r?.id,side:r?.side==="against"?"against":"for"})).filter(r=>pids.has(r.id))})),profiles,posts,notes,links,cycle:cleanCycle(d.cycle,pids,byId),research:cleanResearch(d.research)};
+  claims:arr(d.claims).map(c=>({id:+c.id||uid(),text:str(c.text),by:str(c.by),q:str(c.q),verdict:/^(true|mostly|mislead|false|unproven)$/.test(c.verdict)?c.verdict:"",note:str(c.note),refs:arr(c.refs).map(r=>({id:+r?.id,side:r?.side==="against"?"against":"for"})).filter(r=>pids.has(r.id))})),profiles,posts,notes,links,cycle:cleanCycle(d.cycle,pids,byId)};
 }
+
+async function copy(t){try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement("textarea");a.value=t;(dlg.open?dlg:document.body).append(a);a.select();document.execCommand("copy");a.remove()}toast("Copied")}
 
 let db=EMPTY(),past=[],future=[];
 async function load(){
- let s,res;try{const w=await lockInfo();if(w)await lockScreen(w);await readCases();caseId=cases.now;s=await kvGet(caseKey());res=await kvGet("research")}catch(e){failed()}
+ let s;try{const w=await lockInfo();if(w)await lockScreen(w);await readCases();caseId=cases.now;s=await kvGet(caseKey())}catch(e){failed()}
  // First run: bring over a board from the older version. The old copy is left alone.
  if(!s){try{s=localStorage.getItem(KEY)||localStorage.getItem(OLD_KEY)}catch(e){}if(s)dirty=true}
- const had=!!s;
- if(s)try{db=normalize(JSON.parse(s))}catch(e){console.warn("Could not load the saved board",e)}
- // Research used to be inside the board. It now has its own record, shared by every case.
- if(res){lastRes=res;try{db.research=cleanResearch(JSON.parse(res))}catch(e){}}else if(had)dirty=true;
+ if(s)try{const d=JSON.parse(s);await keepOldWork(d.research);db=normalize(d)}catch(e){console.warn("Could not load the saved board",e)}
  idx=null;if(dirty)save();setTimeout(sweep,8e3);
 }
 // Another tab saved.
 if(channel)channel.onmessage=async({data:m})=>{
  if(m.lock)return location.reload();if(m.cases)return void readCases().then(()=>cases.now=caseId);if(dirty||dlg.open||document.activeElement?.matches("textarea"))return;
- try{const s=m.saved===caseKey()&&await kvGet(caseKey()),r=await kvGet("research");if(dirty||!s&&r===lastRes)return;const research=r?JSON.parse(r):db.research;lastRes=r;db=s?{...JSON.parse(s),research}:{...db,research};idx=null;past=[];future=[];render()}catch(e){}};
+ try{const s=m.saved===caseKey()&&await kvGet(caseKey());if(dirty||!s)return;db=JSON.parse(s);idx=null;past=[];future=[];render()}catch(e){}};
 
 function remember(s=JSON.stringify(db)){
  past.push(s);let size=past.reduce((a,x)=>a+x.length,0);while(past.length>1&&(past.length>40||size>6e7))size-=past.shift().length;future=[];

@@ -24,16 +24,28 @@ const jsonPart=(id,o)=>({id,blob:new Blob([typeof o==="string"?o:JSON.stringify(
 const fileSlug=s=>s.replace(/[^\p{L}\p{M}\p{N}]+/gu,"-").replace(/^-|-$/g,"").toLowerCase().slice(0,60)||"canvas-atlas";
 const lastBackup=v=>{try{if(v)localStorage.setItem("canvasAtlasBackup",v);return+localStorage.getItem("canvasAtlasBackup")||0}catch(e){return 0}};
 async function backup(){
- toast("Making the backup…");const parts=[jsonPart("data",db)],seen=new Set;let gone=0;
- for(const m of mediaRefs(db)){if(seen.has(m.id)||m.id>=FROM_SERVER)continue;seen.add(m.id);const b=await mediaGet(m.id).catch(()=>null);b?parts.push({id:m.id,blob:b}):gone++}
+ toast("Making the backup…");const old=await oldWork(),parts=[jsonPart("data",old?{...db,research:old}:db)],seen=new Set;let gone=0;
+ for(const m of[...mediaRefs(db),...fileRefs(old)]){if(seen.has(m.id))continue;seen.add(m.id);const b=await mediaGet(m.id).catch(()=>null);b?parts.push({id:m.id,blob:b}):gone++}
  const a=document.createElement("a");a.href=URL.createObjectURL(await pack(parts));a.download=`${fileSlug(db.name)}-${isoToday()}.atlas`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);
  lastBackup(Date.now());toast(gone?`Backup downloaded. ${plural(gone,"file")} could not be read and ${gone===1?"is":"are"} not in it.`:"Backup downloaded with every file");
 }
 // Reads the new kind of backup and the older .json kind.
 async function readBackup(file){
- if(await file.slice(0,MAGIC.length).text()!==MAGIC)return normalize(await openBackup(JSON.parse(await file.text())));
- const parts=await readParts(file),d=normalize(JSON.parse(await(await parts.find(p=>p.id==="data").get()).text()));
+ if(await file.slice(0,MAGIC.length).text()!==MAGIC){const o=await openBackup(JSON.parse(await file.text()));return{...normalize(o),research:o.research}}
+ const parts=await readParts(file),o=JSON.parse(await(await parts.find(p=>p.id==="data").get()).text()),d={...normalize(o),research:o.research};
  for(const p of parts)if(+p.id)await mediaSet(+p.id,await p.get());return d;
+}
+
+// University work moved to an app of its own, Wisdom Atlas. What was saved here before stays as it is, and can be taken along.
+const WISDOM="https://mwhzz.github.io/wisdom-atlas/";
+async function oldWork(){const d=JSON.parse(await kvGet("research")||"null");return d?.topics?.length?d:null}
+async function keepOldWork(r){if(r?.topics?.length&&!await oldWork())await kvSet("research",JSON.stringify(r))}
+// Made without a password, because Wisdom Atlas cannot ask for one.
+async function moveOldWork(){
+ const d=await oldWork(),l=[jsonPart("data",{...EMPTY(),research:d})],seen=new Set;let gone=0;
+ for(const m of fileRefs(d)){if(seen.has(m.id))continue;seen.add(m.id);const b=await mediaGet(m.id).catch(()=>null);b?l.push({id:m.id,blob:b}):gone++}
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([MAGIC,JSON.stringify({parts:l.map(p=>({id:p.id,type:p.blob.type,size:p.blob.size}))}),"\n",...l.map(p=>p.blob)],{type:"application/octet-stream"}));a.download=`university-work-${isoToday()}.atlas`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);
+ toast(gone?`Downloaded. ${plural(gone,"file")} could not be read and ${gone===1?"is":"are"} not in it.`:"Downloaded. Open this file in the Settings of Wisdom Atlas.");
 }
 
 // The folder. Each case gets one file a day and the newest seven are kept. Pictures and files are written once.
@@ -54,8 +66,8 @@ async function writeFolder(all){
  const keys=all||fresh?[...cases.list.map(c=>caseKey(c.id)),"research"]:[...foldDue];foldDue.clear();
  const files=await dir.getDirectoryHandle("files",{create:true}),have=new Set(fold1.files);
  try{for(const k of keys){
-  const s=await kvGet(k);if(!s)continue;const m=mark(s);if(fold1.done[k]===m)continue;const d=JSON.parse(s),refs=k==="research"?fileRefs(d):mediaRefs({posts:[],profiles:[],notes:[],...d,research:null});
-  for(const r of refs){if(!r||have.has(r.id)||r.id>=FROM_SERVER)continue;const b=await mediaGet(r.id).catch(()=>null);if(!b)continue;await put(files,r.id+".atlas",await pack([{id:r.id,blob:b}]));have.add(r.id);fold1.files.push(r.id)}
+  const s=await kvGet(k);if(!s)continue;const m=mark(s);if(fold1.done[k]===m)continue;const d=JSON.parse(s),refs=k==="research"?fileRefs(d):mediaRefs({posts:[],profiles:[],notes:[],...d});
+  for(const r of refs){if(!r||have.has(r.id))continue;const b=await mediaGet(r.id).catch(()=>null);if(!b)continue;await put(files,r.id+".atlas",await pack([{id:r.id,blob:b}]));have.add(r.id);fold1.files.push(r.id)}
   const id=k.replace(/\W/g,"-");await put(dir,`${id}--${isoToday()}.atlas`,await pack([jsonPart("data",s)]));fold1.done[k]=m;
   // Files made before the lock was turned on or off must not stay beside the new ones.
   const l=[];for await(const n of dir.keys())if(n.startsWith(id+"--")&&n.endsWith(".atlas"))l.push(n);l.sort().reverse();for(const n of fresh?l.slice(1):l.slice(7))await dir.removeEntry(n).catch(()=>{});
@@ -65,7 +77,7 @@ async function writeFolder(all){
  fold1.at=Date.now();lastBackup(fold1.at);await putFold();
 }
 function foldSoon(){clearTimeout(foldSoon.t);foldSoon.t=setTimeout(()=>syncFolder(),8e3)}
-function noteFold(k){if(fold1){foldDue.add(k);foldDue.add("research");foldSoon()}else nudge()}
+function noteFold(k){if(fold1){foldDue.add(k);foldSoon()}else nudge()}
 async function pickFold(){
  let dir;try{dir=await showDirectoryPicker({id:"canvasAtlas",mode:"readwrite"})}catch(e){if(e.name!=="AbortError")toast("This browser did not allow a folder");return}
  fold1={dir,name:dir.name,done:{},files:[],at:0,mode:""};foldState="on";await putFold();toast("Saving everything to the folder…");await flush();await saving;await syncFolder(true);toast(foldState==="on"?`Backed up to ${dir.name}. It stays up to date by itself.`:"The folder could not be written");
@@ -81,12 +93,12 @@ async function startFold(){
 // Brings cases back from a folder. They open as new cases, so nothing here is replaced.
 async function fromFolder(){
  let dir;try{dir=await showDirectoryPicker({id:"canvasAtlas"})}catch(e){return}const l=[];for await(const[n,h]of dir.entries()){const m=/^(board|case-\d+|research)--(\d{4}-\d\d-\d\d)\.atlas$/.exec(n);if(m)l.push({n,h,k:m[1],day:m[2]})}
- const good=[];let shut=0;for(const x of l.sort((a,b)=>b.day.localeCompare(a.day)))try{x.d=JSON.parse(await(await(await readParts(await x.h.getFile()))[0].get()).text());if(x.k==="research"||[x.d.posts,x.d.profiles,x.d.notes].some(l=>l?.length))good.push(x)}catch(e){if(e===null)return;shut++}
+ const good=[],here=!!await oldWork();let shut=0;for(const x of l.sort((a,b)=>b.day.localeCompare(a.day)))try{x.d=JSON.parse(await(await(await readParts(await x.h.getFile()))[0].get()).text());if(x.k==="research"?!here&&x.d.topics?.length:[x.d.posts,x.d.profiles,x.d.notes].some(l=>l?.length))good.push(x)}catch(e){if(e===null)return;shut++}
  if(!good.length)return toast(shut?"The backups in this folder could not be read":"There are no Canvas Atlas backups in this folder");
- const seen=new Set;openDialog(`<h2>Bring back from ${esc(dir.name)}</h2><p>Each one opens as a new case. Nothing here is replaced.</p><div class="alist picks">${good.map((x,i)=>{const first=!seen.has(x.k);seen.add(x.k);return`<label class="wrow"><input type="checkbox" name="b${i}"${first?" checked":""}><b dir="auto">${x.k==="research"?"Research":esc(x.d.name)}</b><small>${when(x.day,"full")}</small></label>`}).join("")}</div>${shut?`<p class="mute">${plural(shut,"file")} could not be read.</p>`:""}${FOOT("Bring back")}`,d=>{setTimeout(async()=>{
-  const files=await dir.getDirectoryHandle("files").catch(()=>null);let lost=0;const fetch1=async r=>{if(!r||r.id>=FROM_SERVER||await mediaGet(r.id).catch(()=>null))return;try{const p=await readParts(await(await files.getFileHandle(r.id+".atlas")).getFile());await mediaSet(r.id,await p[0].get())}catch(e){lost++}};
-  toast("Bringing back…");for(const[i,x]of good.entries()){if(!d["b"+i])continue;if(x.k==="research"){const r=cleanResearch(x.d);for(const f of fileRefs(r))await fetch1(f);if(!db.research.topics.length)change(()=>db.research=r);else{const old=db.research;db.research={...old,topics:[...old.topics,...r.topics.filter(t=>!old.topics.some(o=>o.id===t.id))],works:[...old.works,...r.works.filter(t=>!old.works.some(o=>o.id===t.id))],calls:[...old.calls,...r.calls.filter(t=>!old.calls.some(o=>o.id===t.id))],starts:[...old.starts,...r.starts.filter(t=>!old.starts.some(o=>o.id===t.id))]};save()}continue}
-   const c=normalize(x.d);for(const m of mediaRefs({...c,research:null}))await fetch1(m);await newCase(c)}
+ const seen=new Set;openDialog(`<h2>Bring back from ${esc(dir.name)}</h2><p>Each one opens as a new case. Nothing here is replaced.</p><div class="alist picks">${good.map((x,i)=>{const first=!seen.has(x.k);seen.add(x.k);return`<label class="wrow"><input type="checkbox" name="b${i}"${first?" checked":""}><b dir="auto">${x.k==="research"?"University work":esc(x.d.name)}</b><small>${when(x.day,"full")}</small></label>`}).join("")}</div>${shut?`<p class="mute">${plural(shut,"file")} could not be read.</p>`:""}${FOOT("Bring back")}`,d=>{setTimeout(async()=>{
+  const files=await dir.getDirectoryHandle("files").catch(()=>null);let lost=0;const fetch1=async r=>{if(!r||await mediaGet(r.id).catch(()=>null))return;try{const p=await readParts(await(await files.getFileHandle(r.id+".atlas")).getFile());await mediaSet(r.id,await p[0].get())}catch(e){lost++}};
+  toast("Bringing back…");for(const[i,x]of good.entries()){if(!d["b"+i])continue;if(x.k==="research"){for(const f of fileRefs(x.d))await fetch1(f);await keepOldWork(x.d);continue}
+   const c=normalize(x.d);for(const m of mediaRefs(c))await fetch1(m);await newCase(c)}
   render();toast(lost?`Done, but ${plural(lost,"picture or file")} could not be found`:"Everything is back")})});
 }
 
@@ -94,7 +106,7 @@ async function fromFolder(){
 let nudged=false;
 function nudge(){
  if(nudged||!db.posts.length)return;nudged=true;navigator.storage?.persist?.().catch(()=>{});
- if(net||db.posts.length+db.profiles.length<15)return;const t=lastBackup();if(!t)return void lastBackup(Date.now()-6*DAY);if(Date.now()-t>7*DAY)setTimeout(()=>toast("It has been a week since your last backup.",["Back up",canFold()?()=>settings("safe"):backup]),5e3);
+ if(db.posts.length+db.profiles.length<15)return;const t=lastBackup();if(!t)return void lastBackup(Date.now()-6*DAY);if(Date.now()-t>7*DAY)setTimeout(()=>toast("It has been a week since your last backup.",["Back up",canFold()?()=>settings("safe"):backup]),5e3);
 }
-// After the first visit over HTTPS, the app opens without internet. The college server does not need this.
-if("serviceWorker"in navigator&&/^https?:/.test(location.protocol)&&!document.querySelector('meta[name="atlas-server"]'))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+// After the first visit over HTTPS, the app opens without internet.
+if("serviceWorker"in navigator&&/^https?:/.test(location.protocol))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));

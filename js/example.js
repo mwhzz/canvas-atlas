@@ -3,7 +3,6 @@
 let demoJob=null;const getDemos=()=>typeof DEMOS!=="undefined"&&!demoJob?Promise.resolve():demoJob||=loadScript("js/demos.js").then(()=>Promise.all(["js/demo-midway.js","js/demo-storm.js"].map(loadScript))).catch(e=>{demoJob=null;throw e});
 async function openDemo(k){
  toast("Building the example…");const x=DEMOS.find(d=>d.id===k);
- if(x.page==="research"){const r=cleanResearch(await x.make());if(net)return toast("Examples are not added to the college server");change(()=>{db.research={...db.research,topics:[...db.research.topics,...r.topics],works:[...db.research.works,...r.works]}});rs.topic=0;rs.mode="browse";go("research");return toast("Example added",["Undo",undo])}
  const d=normalize(await x.make());for(const f of x.page==="library"?USES[x.use].on:["case",...(x.needs||[])])if(!has(f))setFeature(f,true);
  await newCase(d);if(x.tab)cs.tab=x.tab;go(x.page||"case");cs.pf=cs.pq=cs.pt=cs.grp=cs.q=cs.kind=cs.sure=cs.who="";range=0;render();toast(x.made?"This is a made-up example. Delete it any time from All cases.":"This is real information. Delete it any time from All cases.");
 }

@@ -83,13 +83,13 @@ let qt=0;
 $("library").addEventListener("input",e=>{if(e.target.id!=="lq")return;lib.q=e.target.value;lib.shown=48;clearTimeout(qt);qt=setTimeout(results,db.posts.length>800?120:0)});
 let lw=0;addEventListener("resize",()=>{if(page==="library"&&innerWidth!==lw){lw=innerWidth;clearTimeout(qt);qt=setTimeout(drawLibrary,120)}});
 function go(v){
- page=allow(v);document.body.dataset.page=v;stage.inert=v!=="canvas";$("library").hidden=v!=="library";$("research").hidden=v!=="research";$("world").hidden=v!=="world";$("case").hidden=v!=="case";hideMenu();
+ page=allow(v);document.body.dataset.page=v;stage.inert=v!=="canvas";$("library").hidden=v!=="library";$("world").hidden=v!=="world";$("case").hidden=v!=="case";hideMenu();
  try{localStorage.setItem("canvasAtlasPage",v)}catch(e){}
- drawBars();v==="library"?drawLibrary():v==="research"?drawResearch():v==="world"?openWorld():v==="case"?drawCase():drawPanel();
+ drawBars();v==="library"?drawLibrary():v==="world"?openWorld():v==="case"?drawCase():drawPanel();
 }
 function openLibrary(f={},mode="posts"){lib={...lib,mode,q:"",f:{...noFilters(),...f},who:0,shown:48};document.body.classList.remove("rail-on");go("library")}
 function openProfile(id){lib.who=id;lib.plat="";lib.shown=48;go("library")}
-function focusSearch(){if(page==="research"){$("rq")?.focus();return}if(page==="world"){$("wq")?.focus();return}if(page==="case"){lib.who=0;go("library")}if(page!=="library"||lib.who){lib.who=0;go("library")}$("lq")?.focus();$("lq")?.select()}
+function focusSearch(){if(page==="world"){$("wq")?.focus();return}if(page==="case"){lib.who=0;go("library")}if(page!=="library"||lib.who){lib.who=0;go("library")}$("lq")?.focus();$("lq")?.select()}
 
 // One post with its comments.
 function openPost(id){

@@ -60,6 +60,4 @@ Everything here is free to use. Pictures were made smaller and films were cut an
 
 **Robberies on ships:** 41 records from *Crime at Sea: A Global Database of Maritime Pirate Attacks* (Paul Benden and others, 2021, [doi.org/10.5334/johd.39](https://doi.org/10.5334/johd.39)), CC BY 4.0, first reported to the International Maritime Bureau. Times written in UTC were changed to Bangladesh time. The short titles were added here.
 
-**Papers:** titles, authors and summaries from [Europe PMC](https://europepmc.org). All nine papers are CC BY.
-
 **Wikipedia readers:** page view counts from the Wikimedia Foundation, which are free to use (CC0).

@@ -1,13 +1,12 @@
 // What this person uses the app for, and which features are on. Turning a feature off hides it and never deletes anything.
-const PAGE_LIST=[["library","Library","posts"],["canvas","Canvas","connect"],["world","World","globe"],["case","Case","folder"],["research","Research","book"]];
-const FEATURES={library:["Library","Profiles and saved posts"],canvas:["Canvas","Arrange and connect everything by hand"],world:["World","A map that works without internet"],case:["Case","Timeline, matches and PDF report"],research:["Research","Papers, videos and projects by topic"],
+const PAGE_LIST=[["library","Library","posts"],["canvas","Canvas","connect"],["world","World","globe"],["case","Case","folder"]];
+const FEATURES={library:["Library","Profiles and saved posts"],canvas:["Canvas","Arrange and connect everything by hand"],world:["World","A map that works without internet"],case:["Case","Timeline, matches and PDF report"],
  evidence:["Evidence","Original files, fingerprints and how sure you are"],types:["More types","Phones, emails, vehicles, places and events"],numbers:["Popularity","Engagement totals and what works"],cases:["Separate cases","Keep each subject in its own space"],
  lookup:["Look up","Public pages for a username, number, email or website"],cycle:["Cycle","The intelligence cycle, from the question to the action"],plan:["Plan","Questions, who finds out, and by when"],claims:["Claims","Evidence for and against, then a verdict"],exhibits:["Exhibits","Numbered files, fingerprint checks and history"],patterns:["Patterns","When, where and in what order things keep happening"],staff:["Staff grades and grids","Grades such as B2, grid positions and date-time groups"]};
 // These only make sense when the library is there.
 const NEEDS_LIB=["cycle","canvas","case","evidence","types","numbers","cases","lookup","plan","claims","exhibits","staff","patterns"],NEEDS_CASE=["cycle","lookup","plan","claims","exhibits","patterns"];
 const CASE_ON=["library","canvas","world","case","evidence","types","cases"];
 const USES={
- college:{n:"College or university",i:"book",d:"Papers, videos and projects by topic. Teachers mark work as verified.",on:["research"]},
  osint:{n:"OSINT",i:"search",d:"Look up a username, number or website, and see where it turns up again.",tab:"lookup",on:[...CASE_ON,"lookup"]},
  investigate:{n:"Investigation",i:"connect",d:"Plan the questions, connect people and events, build the timeline.",tab:"timeline",on:[...CASE_ON,"plan","lookup","patterns"]},
  forensic:{n:"Forensics",i:"folder",d:"Number every file, prove it has not changed, log who had it.",tab:"exhibits",on:[...CASE_ON,"exhibits"]},
@@ -37,11 +36,11 @@ const useCard=([k,u])=>`<button type="button" data-use="${k}">${icon(u.i)}<b>${u
 // First visit only. Someone who already has saved things keeps everything on and is not asked.
 function chooseUse(k){keepSetup([...USES[k].on],k);if(typeof cs!=="undefined")cs.tab=USES[k].tab||""}
 function welcome(){
- if(setup)return;if(net){chooseUse("college");return refit()}
- if(db.posts.length||db.profiles.length||db.notes.length||db.research.topics.length||db.research.works.length||cases.list.length>1)return;
+ if(setup)return;
+ if(db.posts.length||db.profiles.length||db.notes.length||cases.list.length>1)return;
  return new Promise(done=>{
   const el=document.createElement("section");el.id="hello";el.setAttribute("aria-label","Set up Canvas Atlas");
-  el.innerHTML=`<div><span class="logo">${$("brand").querySelector("svg").outerHTML}Canvas Atlas</span>${langPick()}<h1 tabindex="-1">What will you use it for?</h1><p>The app sets itself up around your answer. You can change it any time in Settings.</p><div class="uses">${Object.entries(USES).map(useCard).join("")}</div></div>`;
+  el.innerHTML=`<div><span class="logo">${$("brand").querySelector("svg").outerHTML}Canvas Atlas</span>${langPick()}<h1 tabindex="-1">What will you use it for?</h1><p>The app sets itself up around your answer. You can change it any time in Settings.</p><div class="uses">${Object.entries(USES).map(useCard).join("")}</div><p class="other">For a college or university, open <a href="${WISDOM}">Wisdom Atlas</a>.</p></div>`;
   const rest=[...document.body.children].filter(x=>!/^(SCRIPT|DIALOG)$/.test(x.tagName)&&!x.inert);rest.forEach(x=>x.inert=true);document.body.append(el);el.querySelector("h1").focus();
   el.onclick=e=>{const b=e.target.closest("[data-use]");if(!b)return;chooseUse(b.dataset.use);rest.forEach(x=>x.inert=false);go(has("case")&&setup.use!=="all"?"case":pagesOn()[0][0]);render();el.classList.add("bye");setTimeout(()=>el.remove(),320);done()};
  });
@@ -61,11 +60,11 @@ function settings(part){
  <section data-sec="safe">${row("Automatic backup",esc(foldText()),canFold()?`<span>${fold1?btn("nofold","Stop","ghost"):""}${btn("fold",fold1?"Change":"Choose folder")}</span>`:""," data-fold")}
  ${row("Backup file","One file with everything in it",`<span>${btn("open","Open")}${btn("backup","Download")}</span>`)}
  ${canFold()?row("Bring back","Cases saved in a backup folder",btn("from","Choose folder")):""}
- ${row("Password lock",vault?"On. The password is asked when the app opens.":"Off. Anyone who uses this computer can open the app.",btn("lock",vault?"Change":"Set a password"))}</section></div>
+ ${row("Password lock",vault?"On. The password is asked when the app opens.":"Off. Anyone who uses this computer can open the app.",btn("lock",vault?"Change":"Set a password"))}<div data-old hidden>${row("University work",`Saved here earlier. It opens in <a href="${WISDOM}" target="_blank" rel="noopener">Wisdom Atlas</a>.`,btn("move","Download"))}</div></section></div>
  <footer><button class="solid">Done</button></footer>`,()=>{},"set-dlg");
  const q=s=>[...dlg.querySelectorAll(s)],press=(b,on)=>{b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)},note=dlg.querySelector("[role=status]"),tell=k=>note.textContent=k?FEATURES[k][1]:say,
   show=()=>{const u=setup?.use||"all";q("[data-part]").forEach(b=>press(b,b.dataset.part===setPart));q("[data-sec]").forEach(s=>s.classList.toggle("off",s.dataset.sec!==setPart));q("[data-ft]").forEach(i=>i.checked=has(i.dataset.ft));q("[data-use]").forEach(b=>press(b,b.dataset.use===u));q("[data-tone]").forEach(b=>press(b,(b.dataset.tone==="dark")===isDark()));dlg.querySelector("[data-usetext]").textContent=USES[u].d};
- tell();show();
+ tell();show();oldWork().then(d=>{const o=dlg.querySelector("[data-old]");if(o)o.hidden=!d}).catch(()=>{});
  const f=dlg.querySelector("form");
  f.addEventListener("change",e=>{const k=e.target.dataset.ft;if(!k)return;if(setFeature(k,e.target.checked))tell(k);else note.textContent="Keep at least one page on.";show();refit()});
  // The line below the tools says what the one under the pointer does.
@@ -73,5 +72,5 @@ function settings(part){
  f.addEventListener("focusin",e=>{if(e.target.dataset.ft)tell(e.target.dataset.ft)});
  f.addEventListener("click",e=>{const b=e.target.closest("[data-use],[data-do],[data-part],[data-tone]");if(!b)return;const d=b.dataset;
   if(d.part){setPart=d.part;tell();return show()}if(d.tone){setTheme(d.tone);return show()}if(d.use){chooseUse(d.use);show();return refit()}
-  const k=d.do;if(k==="backup")return backup();dlg.close();if(k==="fold")return pickFold();if(k==="nofold")return stopFold();if(k==="from")return fromFolder();if(k==="open")$("restoreFile").click();else if(vault){const r=$("setBtn").getBoundingClientRect();setTimeout(()=>lockMenu({getBoundingClientRect:()=>r}))}else lockForm()});
+  const k=d.do;if(k==="backup")return backup();if(k==="move")return moveOldWork();dlg.close();if(k==="fold")return pickFold();if(k==="nofold")return stopFold();if(k==="from")return fromFolder();if(k==="open")$("restoreFile").click();else if(vault){const r=$("setBtn").getBoundingClientRect();setTimeout(()=>lockMenu({getBoundingClientRect:()=>r}))}else lockForm()});
 }

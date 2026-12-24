@@ -1,4 +1,4 @@
-// Cases. Each one is its own library, canvas and report. College research is shared by all of them.
+// Cases. Each one is its own library, canvas and report.
 let caseId=0,cases={now:0,list:[]};
 const caseKey=(id=caseId)=>id?"case:"+id:"board";
 const keepCases=()=>kvSet("cases",JSON.stringify(cases)).then(()=>channel?.postMessage({cases:1})).catch(failed);
@@ -6,8 +6,8 @@ async function readCases(){try{const c=JSON.parse(await kvGet("cases")||"null");
 // Called after each save, so the list always shows the right name and size.
 function noteCase(k){const c=cases.list.find(c=>caseKey(c.id)===k);if(c&&k===caseKey()&&(c.name!==db.name||c.n!==db.posts.length+db.profiles.length)){c.name=db.name;c.n=db.posts.length+db.profiles.length;keepCases()}}
 function showCase(d,id){
- const r=db.research;db=d;db.research=r;caseId=id;cases.now=id;idx=null;past=[];future=[];sel=null;from=null;wsel=null;lib={...lib,who:0,q:"",f:noFilters(),plat:""};flt={q:"",t:"",p:"",a:""};last={at:0};if(typeof cs!=="undefined")cs.shown=200;
- save();keepCases();go(page==="research"&&(has("library")||db.posts.length)?"library":page);render();if(db.notes.length)fit();
+ db=d;caseId=id;cases.now=id;idx=null;past=[];future=[];sel=null;from=null;wsel=null;lib={...lib,who:0,q:"",f:noFilters(),plat:""};flt={q:"",t:"",p:"",a:""};last={at:0};if(typeof cs!=="undefined")cs.shown=200;
+ save();keepCases();go(page);render();if(db.notes.length)fit();
 }
 // A first case that was never changed has nothing on disk yet, so it is written before leaving it.
 async function leaveCase(){if(!await kvGet(caseKey()).catch(()=>1))save();await flush();await saving}
@@ -32,7 +32,7 @@ function caseList(){
 // Removes pictures and files that no case uses any more. It waits while files are being saved, because a restored backup brings back old files before its case is written. If any case cannot be read, nothing is removed.
 async function sweep(){
  const used=new Set(mediaRefs(db).map(m=>m.id)),old=Date.now()-864e5;
- try{for(const k of await idb("kv","readonly",o=>o.getAllKeys())){if(k!=="board"&&!String(k).startsWith("case:"))continue;const d=JSON.parse(await kvGet(k));mediaRefs({posts:[],profiles:[],notes:[],...d}).forEach(m=>used.add(m.id))}
+ try{for(const k of await idb("kv","readonly",o=>o.getAllKeys())){if(k!=="board"&&k!=="research"&&!String(k).startsWith("case:"))continue;const d=JSON.parse(await kvGet(k));if(k==="research"){fileRefs(d).forEach(m=>used.add(m.id));continue}mediaRefs({posts:[],profiles:[],notes:[],...d}).forEach(m=>used.add(m.id))}
   const x=(await idb("media","readonly",o=>o.getAllKeys())).filter(i=>i<old&&!used.has(i));// Looked at again just before removing: what is open now, and every step that Undo can bring back.
   if(!x.length)return;if(dirty||dlg.open||performance.now()-mediaAt<6e4)return void setTimeout(sweep,3e4);mediaRefs(db).forEach(m=>used.add(m.id));const back=[...past,...future].join(),gone=x.filter(i=>!used.has(i)&&!back.includes(i));if(gone.length)await idb("media","readwrite",o=>{gone.forEach(i=>o.delete(i))})}catch(e){}
 }

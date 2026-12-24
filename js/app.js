@@ -18,12 +18,11 @@ function drawBars(){
  $("pages").innerHTML=pagesOn().map(([k,n,i])=>`<button class="${k===page?"on":""}" data-act="page" data-v="${k}" aria-pressed="${k===page}" title="${n}">${icon(i)}<span>${n}</span></button>`).join("");
  $("boardBtn").innerHTML=`<span>${esc(db.name)}</span>${icon("down")}`;
  $("panelBtn").innerHTML=icon("side");$("setBtn").innerHTML=icon("gear");
- if(page==="research"){const w=R().works,v=w.filter(x=>x.status==="verified").length;$("total").innerHTML=`<b class="orb"></b>${plural(w.length,"work")}, ${v} verified`}
- else{const n=db.posts.reduce((a,p)=>a+score(p),0);$("total").innerHTML=n?`<b class="orb"></b>${short(n)} ${MEAS()}`:""}
+ const n=db.posts.reduce((a,p)=>a+score(p),0);$("total").innerHTML=n?`<b class="orb"></b>${short(n)} ${MEAS()}`:"";
  $("tools").innerHTML=TOOLS.map(t=>t?`<button class="${t[0]===tool?"on":""}" data-act="tool" data-v="${t[0]}" aria-label="${t[1]}" data-hint="${t[1]}" data-key="${t[2]}">${icon(t[0])}</button>`:"<hr>").join("");
  $("zoom").innerHTML=`<button class="ghost" data-act="zoomMenu" aria-haspopup="menu" aria-label="Zoom"><span id="pc">${Math.round(view.z*100)}%</span>${icon("down")}</button><hr><button class="ghost sq" data-act="undo" aria-label="Undo" title="Undo (Ctrl+Z)"${past.length?"":" disabled"}>${icon("undo")}</button><button class="ghost sq" data-act="redo" aria-label="Redo" title="Redo (Ctrl+Y)"${future.length?"":" disabled"}>${icon("redo")}</button>`;
 }
-function render(){drawBars();drawCanvas();page==="library"?drawLibrary():page==="research"?drawResearch():page==="world"?openWorld():page==="case"?drawCase():drawPanel()}
+function render(){drawBars();drawCanvas();page==="library"?drawLibrary():page==="world"?openWorld():page==="case"?drawCase():drawPanel()}
 
 // Menu, toast and tooltip
 let menuFns=[];
@@ -45,8 +44,8 @@ const tipFor=e=>{const el=e.target.closest?.("[data-tip]"),t=$("tip");t.hidden=!
  t.style.left=Math.max(8,Math.min(r.left+r.width/2-t.offsetWidth/2,innerWidth-t.offsetWidth-8))+"px";t.style.top=Math.max(8,r.top-t.offsetHeight-8)+"px"};
 addEventListener("pointerover",tipFor);addEventListener("focusin",tipFor);
 
-function loadSample(){change(()=>{const r=db.research;db={...EMPTY(),...sampleBoard(),research:r}});layout();save();render();fit()}
-function newMenu(e){if(page==="research"&&!signed())return ACT.nGate({dataset:{v:"login"}});if(page==="research")return under(e,[...(R().draft&&rs.mode!=="edit"?[["Continue unfinished work",()=>{rs.mode="edit";drawResearch()}],0]:[]),...(rs.topic?[["Work in "+topicOf(rs.topic).name,()=>startWork(rs.topic)],...(staff()?[["Topic inside "+topicOf(rs.topic).name,()=>topicForm(rs.topic)]]:[])]:[]),...(staff()?[["Topic for students",()=>callForm()],["Department",()=>deptForm()]]:rs.topic?[]:[["Open a topic to add work",()=>{}]])]);under(e,[...(page==="world"?[["Place on the map",()=>putting({})]]:[]),["Post",()=>postForm()],["Company or person",()=>profileForm()],...(has("types")?[["Phone, vehicle, event and more",()=>profileForm(0,{type:page==="case"?"event":"phone"})]]:[]),["List from Excel",bringForm],0,["Save faster",helpers],["Example projects",()=>ACT.example()]])}
+function loadSample(){change(()=>{db={...EMPTY(),...sampleBoard()}});layout();save();render();fit()}
+function newMenu(e){under(e,[...(page==="world"?[["Place on the map",()=>putting({})]]:[]),["Post",()=>postForm()],["Company or person",()=>profileForm()],...(has("types")?[["Phone, vehicle, event and more",()=>profileForm(0,{type:page==="case"?"event":"phone"})]]:[]),["List from Excel",bringForm],0,["Save faster",helpers],["Example projects",()=>ACT.example()]])}
 const isDark=()=>document.documentElement.dataset.theme==="dark";
 function paintTheme(t){
  document.documentElement.dataset.theme=t;
@@ -64,7 +63,7 @@ function toggleTheme(){
 
 const ACT={
  tool:e=>useTool(e.dataset.v),newPost:()=>postForm(),newProfile:()=>profileForm(),newMenu,
- page:e=>{if(e.dataset.v==="research"&&page==="research"){rs.topic=0;rs.mode="browse"}if(e.dataset.v==="library"&&page==="library")lib.who=0;go(e.dataset.v)},goLibrary:()=>openLibrary(),libMode(e){lib.mode=e.dataset.v;lib.shown=48;drawLibrary()},
+ page:e=>{if(e.dataset.v==="library"&&page==="library")lib.who=0;go(e.dataset.v)},goLibrary:()=>openLibrary(),libMode(e){lib.mode=e.dataset.v;lib.shown=48;drawLibrary()},
  facet(e){const l=lib.f[e.dataset.k],i=l.indexOf(e.dataset.v);i<0?l.push(e.dataset.v):l.splice(i,1);lib.shown=48;results()},facetAll(e){lib.open[e.dataset.k]=true;results()},
  clearLib(){lib.q="";lib.f=noFilters();drawLibrary()},showMore(){lib.shown+=48;drawLibrary()},showRail(){document.body.classList.toggle("rail-on")},
  repMore(){report.all=!report.all;drawPanel()},
@@ -89,7 +88,7 @@ const ACT={
  boardMenu:e=>under(e,[...(has("cases")||cases.list.length>1?[["All cases",caseList]]:[]),...(has("cases")?[["New case",newCaseForm],0]:[]),["Rename",()=>ask({title:"Rename",label:"Name",ok:"Rename",value:db.name},v=>change(()=>db.name=v))],
   ["Download backup",backup],["Open a backup",()=>$("restoreFile").click()],vault?["Password lock",()=>lockMenu(e)]:["Lock with a password",lockForm],0,
   ["Settings",settings],["Example projects",()=>ACT.example()],0,
-  [has("cases")?"Empty this case":"Empty library",()=>sure(has("cases")?"Empty this case?":"Empty this library?","Its profiles, posts and cards will be removed. You can undo this until you close the page.",has("cases")?"Empty case":"Empty library",()=>{change(()=>{db={...EMPTY(),name:db.name,research:db.research};sel=null;lib.who=0});toast("Emptied",["Undo",undo])}),"bad"]]),
+  [has("cases")?"Empty this case":"Empty library",()=>sure(has("cases")?"Empty this case?":"Empty this library?","Its profiles, posts and cards will be removed. You can undo this until you close the page.",has("cases")?"Empty case":"Empty library",()=>{change(()=>{db={...EMPTY(),name:db.name};sel=null;lib.who=0});toast("Emptied",["Undo",undo])}),"bad"]]),
  nodeMenu(e,id){const n=nodeOf(id),p=n.pid&&postOf(n.pid);pick(id);
   under(e,[...(p?[["Open with comments",()=>openPost(p.id)],["Edit post",()=>postForm(p.id)],["See profile",()=>openProfile(p.profile)]]:[]),...(n.who?[["See profile",()=>openProfile(n.who)],["Edit profile",()=>profileForm(n.who)],["Bring in all posts",()=>putOnCanvas(index().of.get(n.who).slice(0,40).map(p=>p.id),"who",[n.who])]]:[]),...(p&&safeUrl(p.link)?[["Open link",()=>open(p.link,"_blank","noopener")]]:[]),
   ["Connect to another card",()=>{tool="connect";from=id;drawBars();toast("Now choose the card to connect to")}],0,["Remove from canvas",()=>removeNode(id),"bad"]])},
@@ -110,10 +109,10 @@ document.addEventListener("click",e=>{
 $("restoreFile").onchange=async e=>{
  const file=e.target.files[0];e.target.value="";if(!file)return;
  try{const d=await readBackup(file);
-  openDialog(`<h2>Open this backup?</h2><p>${esc(d.name)} has ${plural(d.posts.length,"post")}. It opens as a case of its own, so nothing here changes.</p>${FOOT("Open as new case")}`,()=>{setTimeout(async()=>{const r=d.research,bare=!db.research.topics.length;await newCase(d);if(bare&&r.topics.length){db.research=r;save();render()}})})}
+  openDialog(`<h2>Open this backup?</h2><p>${esc(d.name)} has ${plural(d.posts.length,"post")}. It opens as a case of its own, so nothing here changes.</p>${FOOT("Open as new case")}`,()=>{setTimeout(async()=>{const r=d.research;delete d.research;await newCase(d);await keepOldWork(r)})})}
  catch(x){if(x)toast(x.message==="cut"?"This backup is not complete. The file was cut short.":x.message==="https"?"Open this page over HTTPS to read a locked backup":"This file is not a Canvas Atlas backup")}
 };
-addEventListener("paste",e=>{const all=[...e.clipboardData.files],f=all.filter(f=>f.type.startsWith("image/"));if(dlg.open){if(f.length&&dlg.onfiles){e.preventDefault();dlg.onfiles(f)}return}if(page==="research"){if(e.clipboardData.files.length){e.preventDefault();takeIn([...e.clipboardData.files],"")}else if(!e.target.closest?.("input,textarea,select")){const t=e.clipboardData.getData("text/plain");if(t.trim()){e.preventDefault();takeIn([],t)}}return}if(all.length){e.preventDefault();page==="canvas"&&f.length?addImages(f,sel):takeFiles(all);return}
+addEventListener("paste",e=>{const all=[...e.clipboardData.files],f=all.filter(f=>f.type.startsWith("image/"));if(dlg.open){if(f.length&&dlg.onfiles){e.preventDefault();dlg.onfiles(f)}return}if(all.length){e.preventDefault();page==="canvas"&&f.length?addImages(f,sel):takeFiles(all);return}
  if(e.target.closest?.("input,textarea,select"))return;
  const t=e.clipboardData.getData("text/plain").trim();if(!t)return;e.preventDefault();hideMenu();
  ingest(t)});
@@ -127,13 +126,11 @@ addEventListener("keydown",e=>{
  if(dlg.open||e.target.matches("input,textarea,select"))return;
  if(e.key==="/"){e.preventDefault();focusSearch();return}
  if((e.key==="Enter"||e.key===" ")&&e.target.matches("g[data-act],article[data-act]")){e.preventDefault();ACT[e.target.dataset.act](e.target);return}
- if((e.ctrlKey||e.metaKey)&&net&&page==="research")return;
  if(e.ctrlKey||e.metaKey){
   if(e.code==="KeyZ"){e.preventDefault();e.shiftKey?redo():undo()}else if(e.code==="KeyY"){e.preventDefault();redo()}
   else if(["Equal","NumpadAdd"].includes(e.code)){e.preventDefault();zoomTo(view.z*1.200)}else if(["Minus","NumpadSubtract"].includes(e.code)){e.preventDefault();zoomTo(view.z/1.200)}
   else if(e.code==="Digit0"){e.preventDefault();zoomTo(1)}return}
  if(e.altKey)return;
- if(page==="research"){if(e.code==="KeyD"&&!e.repeat)toggleTheme();return}
  if(page==="world"||page==="case"){if(e.code==="KeyD"&&!e.repeat)toggleTheme();return}
  if(page==="library"){if(e.repeat)return;if(e.code==="KeyD")toggleTheme();else if(e.code==="KeyP"){e.preventDefault();postForm()}else if(e.code==="KeyU"){e.preventDefault();profileForm()}else if(e.key==="Escape"&&lib.who)ACT.backLib();return}
  if(e.code==="Space"&&!e.target.closest("button,a")){e.preventDefault();if(!heldTool&&tool!=="hand"){heldTool=tool;tool="hand";drawBars()}return}
@@ -148,6 +145,6 @@ paintTheme(document.documentElement.dataset.theme);
 matchMedia("(prefers-color-scheme:dark)").addEventListener("change",e=>{let s;try{s=localStorage.getItem("trendBookTheme")}catch(x){}if(!s)paintTheme(e.matches?"dark":"light")});
 try{const v=JSON.parse(localStorage.getItem(PREF));if(v&&[v.x,v.y,v.z].every(Number.isFinite)){view=v;hadView=true}}catch(e){}
 if(innerWidth<760)document.body.classList.add("no-side");
-try{const v=localStorage.getItem("canvasAtlasPage");page=["canvas","research","world","case"].includes(v)?v:"library"}catch(e){}
-const ready=new Promise(r=>addEventListener("DOMContentLoaded",r)).then(load).then(()=>netStart()).then(async()=>{go(has(page)?page:pagesOn()[0][0]);render();drawView();if(!hadView)fit();document.body.classList.add("ready");startFold();await welcome();arrivals()});
+try{const v=localStorage.getItem("canvasAtlasPage");page=["canvas","world","case"].includes(v)?v:"library"}catch(e){}
+const ready=new Promise(r=>addEventListener("DOMContentLoaded",r)).then(load).then(async()=>{go(has(page)?page:pagesOn()[0][0]);render();drawView();if(!hadView)fit();document.body.classList.add("ready");startFold();await welcome();arrivals()});
 document.fonts?.ready.then(()=>document.querySelectorAll("textarea.in").forEach(grow));

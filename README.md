@@ -6,7 +6,6 @@ The first time you open it, choose what you do. The app shows only what that wor
 
 | You choose | You start with |
 |---|---|
-| **College or university** | Topics with rewards, one dashboard each for students, teachers and admins, and a library of verified papers |
 | **OSINT** | Look up a username, phone number, email or website, and see where it turns up again |
 | **Investigation** | Questions to answer, a timeline, and people and events connected on a canvas |
 | **Forensics** | Numbered files, fingerprint checks, and a history of who had each one |
@@ -39,7 +38,7 @@ In a case, **Patterns** shows when, where and in what order things keep happenin
 
 The whole app works in English and Bangla (বাংলা). Switch in Settings.
 
-Not sure where to start? Open **Example projects** from the Case page. There are ten real ones, with real pictures, film and sound: the Cuban missile crisis, the ship stuck in the Suez Canal, robberies on ships near Chattogram, and more. Their sources are listed in [js/real/README.md](js/real/README.md).
+Not sure where to start? Open **Example projects** from the Case page. There are nine real ones, with real pictures, film and sound: the Cuban missile crisis, the ship stuck in the Suez Canal, robberies on ships near Chattogram, and more. Their sources are listed in [js/real/README.md](js/real/README.md).
 
 ![Saved pictures and reports from the Cuban missile crisis, with filters on the left](docs/library.png)
 
@@ -71,21 +70,7 @@ Then open **Add detailed map** on the World page and choose the file. Bangladesh
 
 ## For a university
 
-![Topics offered by an example university](docs/college.png)
-
-**[See the example university](https://mwhzz.github.io/canvas-atlas/#university)**. Its people, topics and rewards are made up. Switch between visitor, student, teacher and admin at the top.
-
-1. The university offers topics, each with a reward and a last date.
-2. A student registers for one topic, alone or with teammates.
-3. They write their paper there, or hand in a PDF.
-4. A teacher verifies it or asks for changes.
-5. An admin pays the reward. Projects and tutorials get their full cost back, plus 10%, from the receipts the student added.
-
-Each topic has its own page with what to hand in, what the teacher looks for, every step up to the reward, and a calculator for the money. Everyone sees their own department first. The others are one press away.
-
-## Run it for a college
-
-The live app has no accounts. For sign-in, teachers and shared research, run the included server: see [server/README.md](server/README.md).
+Topics with rewards, students, teachers and admins are now an app of their own: **[Wisdom Atlas](https://github.com/mwhzz/wisdom-atlas)**. If you saved university work here earlier, it is still here. Download it in Settings, under Backup and lock, and open the file in Wisdom Atlas.
 
 ## License
 
