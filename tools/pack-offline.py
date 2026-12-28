@@ -52,7 +52,7 @@ Clearing "Cookies and site data" in the browser also deletes the work in Dossier
 """
 out = root / "dist" / "Dossier-offline.zip"
 out.parent.mkdir(exist_ok=True)
-listed = subprocess.run(["git", "ls-files", "-z", "index.html", "manifest.json", "LICENSE", "css", "js", "fonts", "docs"], cwd=root, capture_output=True, check=True).stdout.decode().split("\0")
+listed = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "index.html", "manifest.json", "LICENSE", "css", "js", "fonts", "docs"], cwd=root, capture_output=True, check=True).stdout.decode().split("\0")
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     z.writestr("READ ME FIRST.txt", "\ufeff" + guide.replace("\n", "\r\n"))
     for f in filter(None, listed):

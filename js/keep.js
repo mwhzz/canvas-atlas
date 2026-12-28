@@ -13,27 +13,32 @@ async function readParts(file){
  if(await file.slice(0,MAGIC.length).text()!==MAGIC)throw new Error("Not a backup");
  let at=MAGIC.length,head="",end=-1;while(end<0){const t=await file.slice(at+head.length,at+head.length+262144).text();if(!t)throw new Error("Not a backup");head+=t;end=head.indexOf("\n")}
  const h=JSON.parse(head.slice(0,end));at+=utf(head.slice(0,end)).length+1;let key=null;
- if(h.key){if(!canLock())throw new Error("https");key=opened.get(h.key)||await askKey(h);opened.set(h.key,key)}
+ if(h.key){if(!canLock())throw new Error("https");key=opened.get(h.key)||await askKey(h,file.name);opened.set(h.key,key)}
  if(h.parts.reduce((a,p)=>a+p.size,at)>file.size)throw new Error("cut");
  return h.parts.map(p=>{const b=file.slice(at,at+=p.size);return{id:p.id,get:async()=>new Blob([key?await unseal({iv:await unb64(p.iv),data:await b.arrayBuffer()},key):b],{type:p.type})}});
 }
-const askKey=h=>new Promise((ok,no)=>{let done=false;
- openDialog(`<h2>This backup is locked</h2><label>Password it was made with<input name="p" type="password" autofocus></label><p class="err" role="alert" hidden>That password is not right.</p>${FOOT("Open backup")}`,d=>{(async()=>{const raw=await openWrap(d.p,{n:h.n,salt:await unb64(h.salt),iv:await unb64(h.wiv),key:await unb64(h.key)});if(!raw){dlg.querySelector(".err").hidden=false;return}const k=await useKey(raw);done=true;dlg.close();ok(k)})().catch(no);return false});
- dlg.addEventListener("close",()=>{if(!done)no(null)},{once:true})});
+// Several people often use one password, so the last one is tried first while one batch is opened.
+let joinPass="";
+const wrapOf=async h=>({n:h.n,salt:await unb64(h.salt),iv:await unb64(h.wiv),key:await unb64(h.key)});
+const askKey=async(h,name="")=>{const raw=joinPass&&await openWrap(joinPass,await wrapOf(h));return raw?useKey(raw):askKey1(h,name)};
+const askKey1=(h,name)=>new Promise((ok,no)=>{let done=false;
+ openDialog(`<h2>This backup is locked</h2>${name?`<p dir="auto">${esc(name)}</p>`:""}<label>Password it was made with<input name="p" type="password" autofocus></label><p class="err" role="alert" hidden>That password is not right.</p>${FOOT("Open backup")}`,d=>{(async()=>{const raw=await openWrap(d.p,await wrapOf(h));if(!raw){dlg.querySelector(".err").hidden=false;return}joinPass=d.p;const k=await useKey(raw);done=true;dlg.close();ok(k)})().catch(no);return false});
+ dlg.addEventListener("close",()=>{if(!done&&!dlg.open)no(null)},{once:true})});
 const jsonPart=(id,o)=>({id,blob:new Blob([typeof o==="string"?o:JSON.stringify(o)],{type:"application/json"})});
 const fileSlug=s=>s.replace(/[^\p{L}\p{M}\p{N}]+/gu,"-").replace(/^-|-$/g,"").toLowerCase().slice(0,60)||"dossier";
 const lastBackup=v=>{try{if(v)localStorage.setItem("canvasAtlasBackup",v);return+localStorage.getItem("canvasAtlasBackup")||0}catch(e){return 0}};
 async function backup(){
- toast("Making the backup…");const old=await oldWork(),parts=[jsonPart("data",old?{...db,research:old}:db)],seen=new Set;let gone=0;
+ toast("Making the backup…");const old=await oldWork(),parts=[jsonPart("data",{...db,...(old?{research:old}:{}),dev:thisDevice()})],seen=new Set;let gone=0;
  for(const m of[...mediaRefs(db),...fileRefs(old)]){if(seen.has(m.id))continue;seen.add(m.id);const b=await mediaGet(m.id).catch(()=>null);b?parts.push({id:m.id,blob:b}):gone++}
  const a=document.createElement("a");a.href=URL.createObjectURL(await pack(parts));a.download=`${fileSlug(db.name)}-${isoToday()}.atlas`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);
  lastBackup(Date.now());toast(gone?`Backup downloaded. ${plural(gone,"file")} could not be read and ${gone===1?"is":"are"} not in it.`:"Backup downloaded with every file");
 }
-// Reads the new kind of backup and the older .json kind.
-async function readBackup(file){
- if(await file.slice(0,MAGIC.length).text()!==MAGIC){const o=await openBackup(JSON.parse(await file.text()));return{...normalize(o),research:o.research}}
- const parts=await readParts(file),o=JSON.parse(await(await parts.find(p=>p.id==="data").get()).text()),d={...normalize(o),research:o.research};
- for(const p of parts)if(+p.id)await mediaSet(+p.id,await p.get());return d;
+// Reads the new kind of backup and the older .json kind. Nothing is written until the person chooses what to do with it.
+async function readRaw(file){
+ let o,get;
+ if(await file.slice(0,MAGIC.length).text()!==MAGIC){o=await openBackup(JSON.parse(await file.text()));const m=o.media||{};get=async id=>DATA_ANY.test(m[id]||"")?dataBlob(m[id]):null}
+ else{const parts=await readParts(file),by=new Map(parts.map(p=>[+p.id,p]));o=JSON.parse(await(await parts.find(p=>p.id==="data").get()).text());get=async id=>by.has(id)?by.get(id).get():null}
+ const{media,research,dev,...rest}=o;return{d:normalize(rest),get,research,dev:typeof dev==="string"?dev:""};
 }
 
 // University work moved to an app of its own, Wisdom Atlas. What was saved here before stays as it is, and can be taken along.
@@ -93,9 +98,9 @@ async function fromFolder(){
  const good=[],here=!!await oldWork();let shut=0;for(const x of l.sort((a,b)=>b.day.localeCompare(a.day)))try{x.d=JSON.parse(await(await(await readParts(await x.h.getFile()))[0].get()).text());if(x.k==="research"?!here&&x.d.topics?.length:[x.d.posts,x.d.profiles,x.d.notes].some(l=>l?.length))good.push(x)}catch(e){if(e===null)return;shut++}
  if(!good.length)return toast(shut?"The backups in this folder could not be read":"There are no Dossier backups in this folder");
  const seen=new Set;openDialog(`<h2>Bring back from ${esc(dir.name)}</h2><p>Each one opens as a new case. Nothing here is replaced.</p><div class="alist picks">${good.map((x,i)=>{const first=!seen.has(x.k);seen.add(x.k);return`<label class="wrow"><input type="checkbox" name="b${i}"${first?" checked":""}><b dir="auto">${x.k==="research"?"University work":esc(x.d.name)}</b><small>${when(x.day,"full")}</small></label>`}).join("")}</div>${shut?`<p class="mute">${plural(shut,"file")} could not be read.</p>`:""}${FOOT("Bring back")}`,d=>{setTimeout(async()=>{
-  const files=await dir.getDirectoryHandle("files").catch(()=>null);let lost=0;const fetch1=async r=>{if(!r||await mediaGet(r.id).catch(()=>null))return;try{const p=await readParts(await(await files.getFileHandle(r.id+".atlas")).getFile());await mediaSet(r.id,await p[0].get())}catch(e){lost++}};
-  toast("Bringing back…");for(const[i,x]of good.entries()){if(!d["b"+i])continue;if(x.k==="research"){for(const f of fileRefs(x.d))await fetch1(f);await keepOldWork(x.d);continue}
-   const c=normalize(x.d);for(const m of mediaRefs(c))await fetch1(m);await newCase(c)}
+  const files=await dir.getDirectoryHandle("files").catch(()=>null);let lost=0;const get=async id=>{const p=await readParts(await(await files.getFileHandle(id+".atlas")).getFile());return p[0].get()};
+  toast("Bringing back…");for(const[i,x]of good.entries()){if(!d["b"+i])continue;if(x.k==="research"){lost+=await settleMedia(EMPTY(),get,x.d);await keepOldWork(x.d);continue}
+   const c=normalize(x.d);lost+=await settleMedia(c,get);await newCase(c)}
   render();toast(lost?`Done, but ${plural(lost,"picture or file")} could not be found`:"Everything is back")})});
 }
 

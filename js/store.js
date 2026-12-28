@@ -18,7 +18,9 @@ const isoToday=()=>new Date().toLocaleDateString("en-CA");
 let lastId=0;
 const uid=()=>lastId=Math.max(lastId+1,Date.now());
 const cleanCycle0=()=>({tasks:[],done:[],drop:[],trans:[],judg:[],signs:[],papers:[],sends:[],acts:[],feed:[],hand:[],masks:[],readers:[],checks:{}});
-const EMPTY=()=>({name:"My research board",summary:"",ignored:[],report:{},plan:[],claims:[],cycle:cleanCycle0(),lastNo:0,profiles:[],posts:[],notes:[],links:[]});
+// root marks where a case began. Copies of one case share it, so their numbers mean the same things.
+const newRoot=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>(x%36).toString(36)).join("");
+const EMPTY=()=>({root:newRoot(),name:"My research board",summary:"",ignored:[],report:{},plan:[],claims:[],cycle:cleanCycle0(),lastNo:0,profiles:[],posts:[],notes:[],links:[]});
 
 // Storage
 let dbp;
@@ -108,7 +110,7 @@ function normalize(d){
    who=q.id;
   }
   return{id:+p.id||uid(),profile:who,platform,title:str(p.title),text:str(p.text),topic:str(p.topic),area,date:str(p.date),link:str(p.link),like:num(p.like),com:num(p.com),share:num(p.share),views:num(p.views),
-   ...facts(p),saved:+p.saved||0,sha:/^[0-9a-f]{64}$/.test(p.sha)?p.sha:"",old:arr(p.old).slice(-30).map(o=>({at:+o.at||0,text:str(o.text),title:str(o.title),link:str(o.link),date:str(o.date)})),files:arr(p.files).map(file).filter(Boolean),media:arr(p.media).map(ref).filter(Boolean),comments:arr(p.comments).map(c=>({id:+c.id||uid(),name:str(c.name),text:str(c.text),like:num(c.like),...(c.pk?{pk:str(c.pk)}:{}),...(c.re?{re:str(c.re)}:{}),...(c.rn?{rn:str(c.rn)}:{}),...(arr(c.media).length?{media:arr(c.media).map(ref).filter(Boolean)}:{})}))}});
+   ...facts(p),...(p.by?{by:str(p.by)}:{}),saved:+p.saved||0,sha:/^[0-9a-f]{64}$/.test(p.sha)?p.sha:"",old:arr(p.old).slice(-30).map(o=>({at:+o.at||0,text:str(o.text),title:str(o.title),link:str(o.link),date:str(o.date)})),files:arr(p.files).map(file).filter(Boolean),media:arr(p.media).map(ref).filter(Boolean),comments:arr(p.comments).map(c=>({id:+c.id||uid(),name:str(c.name),text:str(c.text),like:num(c.like),...(c.pk?{pk:str(c.pk)}:{}),...(c.re?{re:str(c.re)}:{}),...(c.rn?{rn:str(c.rn)}:{}),...(arr(c.media).length?{media:arr(c.media).map(ref).filter(Boolean)}:{})}))}});
  const pids=new Set(posts.map(p=>p.id));
  const notes=d.notes.map(n=>{const o={id:+n.id||uid(),x:+n.x||0,y:+n.y||0};
   if(n.pid)o.pid=+n.pid;else if(n.who)o.who=+n.who;else if(n.topic)o.topic=str(n.topic);
@@ -118,7 +120,7 @@ function normalize(d){
   return o}).filter(n=>(!n.pid||pids.has(n.pid))&&(!n.who||byId.has(n.who)));
  const ids=new Set(notes.map(n=>n.id));
  const links=d.links.filter(Array.isArray).map(l=>[+l[0],+l[1],...(l[2]&&typeof l[2]==="object"?[{label:str(l[2].label),trust:TRUST[l[2].trust]?l[2].trust:"",why:str(l[2].why)}]:[])]).filter(l=>ids.has(l[0])&&ids.has(l[1]));
- return{name:str(d.name)||"My research board",summary:str(d.summary),ignored:arr(d.ignored).map(str),report:d.report&&typeof d.report==="object"&&!Array.isArray(d.report)?d.report:{},lastNo:+d.lastNo||0,
+ return{root:/^\w{3,20}$/.test(d.root)?d.root:"old",name:str(d.name)||"My research board",summary:str(d.summary),ignored:arr(d.ignored).map(str),report:d.report&&typeof d.report==="object"&&!Array.isArray(d.report)?d.report:{},lastNo:+d.lastNo||0,...(d.joins?{joins:cleanJoins(d.joins)}:{}),
   plan:arr(d.plan).map(x=>({id:+x.id||uid(),text:str(x.text),who:str(x.who),due:str(x.due),state:/^(todo|doing|done)$/.test(x.state)?x.state:"todo",note:str(x.note),why:str(x.why),by:str(x.by),top:!!x.top,refs:arr(x.refs).map(Number).filter(i=>pids.has(i))})),
   claims:arr(d.claims).map(c=>({id:+c.id||uid(),text:str(c.text),by:str(c.by),q:str(c.q),verdict:/^(true|mostly|mislead|false|unproven)$/.test(c.verdict)?c.verdict:"",note:str(c.note),refs:arr(c.refs).map(r=>({id:+r?.id,side:r?.side==="against"?"against":"for"})).filter(r=>pids.has(r.id))})),profiles,posts,notes,links,cycle:cleanCycle(d.cycle,pids,byId)};
 }
@@ -155,7 +157,7 @@ function index(){
  const base=p=>[p.name,p.field,p.country,COUNTRY_ALIAS[p.country]||"",p.type==="person"?"person people মানুষ":p.type==="company"?"company brand কোম্পানি":TYPE[p.type],p.why||"",p.date||""].join(" ");
  const hay=new Map();
  db.posts.forEach(p=>{const w=prof.get(p.profile);of.get(p.profile)?.push(p);if(p.topic&&!topic.has(p.topic))topic.set(p.topic,topic.size);
-  hay.set(p.id,fold([w?base(w):"",acct(p,w||null).handle,PLAT[p.platform].n,PLAT[p.platform].alias,p.title,p.text,p.topic,p.area,p.why||"",...(p.files||[]).map(f=>f.name),...p.comments.map(c=>c.name+" "+c.text)].join(" ")))});
+  hay.set(p.id,fold([w?base(w):"",acct(p,w||null).handle,PLAT[p.platform].n,PLAT[p.platform].alias,p.title,p.text,p.topic,p.area,p.why||"",p.by||"",...(p.files||[]).map(f=>f.name),...p.comments.map(c=>c.name+" "+c.text)].join(" ")))});
  db.profiles.forEach(p=>hay.set(p.id,fold([base(p),p.bio,...p.accounts.map(a=>`${a.handle} ${PLAT[a.platform].n} ${PLAT[a.platform].alias}`),...new Set(of.get(p.id).map(x=>x.topic))].join(" "))));
  return idx={prof,post,of,topic,hay,on};
 }

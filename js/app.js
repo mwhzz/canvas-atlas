@@ -86,7 +86,7 @@ const ACT={
  rangeMenu:e=>under(e,RANGES.map(([n,l])=>[l,()=>{range=n;drawPanel()},n===range?"cur":""])),
  zoomMenu(e){const r=e.getBoundingClientRect();showMenu(r.left,r.top-170,[["Fit everything",fit],0,...[.5,1,1.5].map(z=>[z*100+"%",()=>{glide();zoomTo(z)}])])},
  boardMenu:e=>under(e,[...(has("cases")||cases.list.length>1?[["All cases",caseList]]:[]),...(has("cases")?[["New case",newCaseForm],0]:[]),["Rename",()=>ask({title:"Rename",label:"Name",ok:"Rename",value:db.name},v=>change(()=>db.name=v))],
-  ["Download backup",backup],["Open a backup",()=>$("restoreFile").click()],vault?["Password lock",()=>lockMenu(e)]:["Lock with a password",lockForm],0,
+  ["Download backup",backup],["Open or join backups",()=>$("restoreFile").click()],...(cases.list.length>1?[["Join cases",joinCases]]:[]),...(openDiffs().length?[["See differences",diffList]]:[]),vault?["Password lock",()=>lockMenu(e)]:["Lock with a password",lockForm],0,
   ["Settings",settings],["Example projects",()=>ACT.example()],0,
   [has("cases")?"Empty this case":"Empty library",()=>sure(has("cases")?"Empty this case?":"Empty this library?","Its profiles, posts and cards will be removed. You can undo this until you close the page.",has("cases")?"Empty case":"Empty library",()=>{change(()=>{db={...EMPTY(),name:db.name};sel=null;lib.who=0});toast("Emptied",["Undo",undo])}),"bad"]]),
  nodeMenu(e,id){const n=nodeOf(id),p=n.pid&&postOf(n.pid);pick(id);
@@ -106,12 +106,7 @@ document.addEventListener("click",e=>{
  const wasOpen=!$("menu").hidden&&hideMenu.by===b;hideMenu();if(wasOpen){hideMenu.by=null;return}hideMenu.by=b;
  const n=b.closest(".node");ACT[b.dataset.act](b,n&&+n.dataset.id);
 });
-$("restoreFile").onchange=async e=>{
- const file=e.target.files[0];e.target.value="";if(!file)return;
- try{const d=await readBackup(file);
-  openDialog(`<h2>Open this backup?</h2><p>${esc(d.name)} has ${plural(d.posts.length,"post")}. It opens as a case of its own, so nothing here changes.</p>${FOOT("Open as new case")}`,()=>{setTimeout(async()=>{const r=d.research;delete d.research;await newCase(d);await keepOldWork(r)})})}
- catch(x){if(x)toast(x.message==="cut"?"This backup is not complete. The file was cut short.":x.message==="https"?"Open this page over HTTPS to read a locked backup":"This file is not a Dossier backup")}
-};
+$("restoreFile").onchange=e=>{const l=[...e.target.files];e.target.value="";if(l.length)openBackups(l)};
 addEventListener("paste",e=>{const all=[...e.clipboardData.files],f=all.filter(f=>f.type.startsWith("image/"));if(dlg.open){if(f.length&&dlg.onfiles){e.preventDefault();dlg.onfiles(f)}return}if(all.length){e.preventDefault();page==="canvas"&&f.length?addImages(f,sel):takeFiles(all);return}
  if(e.target.closest?.("input,textarea,select"))return;
  const t=e.clipboardData.getData("text/plain").trim();if(!t)return;e.preventDefault();hideMenu();

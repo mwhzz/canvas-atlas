@@ -58,7 +58,7 @@ function settings(part){
  <section data-sec="tools">${group("Pages",PAGE_LIST.map(p=>p[0]))}${group("Case tools",NEEDS_CASE)}${group("Extras",["evidence","types","numbers","cases","staff"])}<p class="sinfo" role="status"></p></section>
  <section data-sec="look">${row("Language","",langPick())}${row("Colours","",`<div class="seg" role="group" aria-label="Colours"><button type="button" data-tone="light">${icon("sun")}Light</button><button type="button" data-tone="dark">${icon("moon")}Dark</button></div>`)}</section>
  <section data-sec="safe">${row("My folder",esc(foldText()),canFold()?`<span>${fold1?btn("nofold","Stop","ghost"):""}${btn("fold",fold1?"Change":"Choose folder")}</span>`:""," data-fold")}
- ${row("Backup file","One file with everything in it",`<span>${btn("open","Open")}${btn("backup","Download")}</span>`)}
+ ${row("Backup file","One file with everything in it",`<span>${btn("open","Open or join")}${btn("backup","Download")}</span>`)}
  ${canFold()?row("Bring back","Cases saved in a backup folder",btn("from","Choose folder")):""}
  ${row("Password lock",vault?"On. The password is asked when the app opens.":"Off. Anyone who uses this computer can open the app.",btn("lock",vault?"Change":"Set a password"))}<div data-old hidden>${row("University work",`Saved here earlier. It opens in <a href="${WISDOM}" target="_blank" rel="noopener">Wisdom Atlas</a>.`,btn("move","Download"))}</div></section></div>
  <footer><button class="solid">Done</button></footer>`,()=>{},"set-dlg");
