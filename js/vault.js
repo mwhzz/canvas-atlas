@@ -58,9 +58,10 @@ function lockScreen(w){
    vault={key:await useKey(raw),write:w.turning!=="off"};if(w.turning){const{turning,was,...r}=w;if(turning==="key"){vault.old=await useKey(await unseal(was,vault.key));await convertKey();delete vault.old}else await convert();await putLock(turning==="off"?null:r);if(turning==="off")vault=null}if(ownNow&&mySpace)await keepSign(ownNow).catch(()=>{});ownNow=null;el.remove();done()};
  });
 }
-// Locks again after 15 quiet minutes, but never while a form is open.
+// Locks again after 15 quiet minutes. Not while something half written is open, while a film plays, or while the app is at work.
 let lastMove=Date.now();["pointerdown","keydown","pointermove"].forEach(t=>addEventListener(t,()=>{lastMove=Date.now()},{passive:true,capture:true}));
-setInterval(()=>{if(vault?.write&&Date.now()-lastMove>9e5&&!dlg.open)lockNow()},2e4);
+const quiet=()=>{if([...document.querySelectorAll("video,audio")].some(v=>!v.paused&&!v.ended))lastMove=Date.now();return vault?.write&&Date.now()-lastMove>9e5&&!(dlg.open&&(dlg.touched||dlg.oncancel))};
+setInterval(()=>{if(quiet())lockNow()},2e4);
 
 const PASS2=(l="New password")=>`<label>${l}, at least 10 characters<input name="p" type="password" autocomplete="new-password" autofocus></label><label>Type it again<input name="q" type="password" autocomplete="new-password"></label><p class="err" role="alert" hidden></p>`;
 const badPass=d=>{const m=d.p.length<10?"Use at least 10 characters.":d.p!==d.q?"The two passwords are not the same.":"";if(m){const e=dlg.querySelector(".err");e.textContent=m;e.hidden=false}return m};

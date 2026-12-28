@@ -54,7 +54,11 @@ Not sure where to start? Open **Example projects** from the Case page. There are
 
 **[Open the live app](https://mwhzz.github.io/canvas-atlas/)**, or download the repo and open `index.html`. There is nothing to install.
 
-**Sort a post where you read it:** an open post has its topic, labels, how sure you are, date and district beside it. One click sets each, and the library, the timeline and the report filter by them. The arrow keys go to the next post, and **Choose several** sets many at once.
+**Sort a post where you read it:** an open post has its topic, labels, how sure you are, date and district beside it. One click sets each, and the library, the timeline and the report filter by them. The arrow keys go to the next post, and **Choose several** sets many at once. The pen beside Topic or Labels renames, joins or removes one everywhere. Posts can also be found by date, by what is in them (pictures, video, documents, comments) and by what is still not checked.
+
+**Pictures and video:** press a picture of an open post to see all of them large, zoom in and save one. Stop a video where you want it and keep that moment as a picture.
+
+**Report:** print it, save it as PDF, or save it for Word and go on writing there.
 
 **One case, one locked file:** choose **Lock this case in a file** in the menu of the case. All of it (posts, pictures, videos, sound, documents, canvas) moves into a single encrypted `.dossier` file on any disk, with a password of its own. It grows when you add, shrinks when you delete, and is the one thing you send to others. On a computer it works with Chrome or Edge. On a phone, and in Firefox and Safari, the app works on a locked copy in the browser, and **Send file** hands it on when you are done. Opened on the other device, the two are joined.
 
@@ -79,7 +83,7 @@ Not sure where to start? Open **Example projects** from the Case page. There are
 
 After the first visit the live app also opens without internet.
 
-Your work is saved in your browser and nowhere else. Use **Backup** to keep a copy, or choose **My folder** in Settings (Chrome and Edge). Everything is then kept in that folder, on a pen drive or any disk, as ordinary files: posts as text sorted by topic, pictures, videos, people and the canvas. The app itself goes along, so `Open Dossier.html` starts it from the pen drive without internet. The folder also opens in Obsidian. What you change there in a post, a person or a note comes back with **Read changes** in Settings. You can lock it with a password, but a forgotten password cannot be recovered.
+Your work is saved in your browser and nowhere else. Use **Backup** to keep a copy, or choose **My folder** in Settings (Chrome and Edge). Everything is then kept in that folder, on a pen drive or any disk, as ordinary files: posts as text sorted by topic, pictures, videos, people and the canvas. The app itself goes along, so `Open Dossier.html` starts it from the pen drive without internet. The folder also opens in Obsidian. What you change there comes back with **Read changes** in Settings: changed and new notes, people, and posts put into the folder of another topic. For files deleted there it asks first. You can lock it with a password, but a forgotten password cannot be recovered.
 
 ## Save from Facebook
 

@@ -17,7 +17,7 @@ function setPost(id,k,v){
  const p=postOf(id);if(!p)return;if(k==="tags"){v=cleanLabels([v])[0];if(!v)return;const known=[...(p.tags||[]),...usedLabels(),...LABELS].find(t=>fold(t)===fold(v))||v,l=p.tags||[];change(()=>{postOf(id).tags=l.includes(known)?l.filter(t=>t!==known):cleanLabels([...l,known])})}
  else{if(k==="topic"){v=v.trim().replace(/\s+/g," ").slice(0,120);v=topics().find(t=>fold(t)===fold(v))||v}
   change(()=>{const q=postOf(id);if(k==="date"&&q.date!==v)q.old=[...(q.old||[]),{at:Date.now(),text:q.text,title:q.title,link:q.link,date:q.date}].slice(-30);q[k]=v});if(k==="topic"&&v)last={...last,at:Date.now(),topic:v}}
- const box=dlg.querySelector(".pl"),now=postOf(id);if(box&&now)box.outerHTML=sortBox(now);if(k==="date"||k==="area"){const s=dlg.querySelector(".pv .soc");if(s){s.outerHTML=social(now,true);hydrate(dlg.querySelector(".pv"))}}
+ const box=dlg.querySelector(".pl"),now=postOf(id);if(box&&now)box.outerHTML=sortBox(now);if(k==="date"||k==="area"){const s=dlg.querySelector(".pv .soc");if(s){s.outerHTML=social(now,true);hydrate(dlg.querySelector(".pv"));picsOn(id)}}
 }
 ACT.postChip=e=>{const{k,v,id}=e.dataset,p=postOf(+id);if(!p)return;setPost(+id,k,k!=="tags"&&p[k]===v?"":v);[...dlg.querySelectorAll(".pl button")].find(b=>b.dataset.k===k&&b.dataset.v===v)?.focus()};
 // A new name is taken on Enter, on leaving the box, and when one is chosen from the list. A name that is there already is only switched on.
@@ -32,6 +32,24 @@ const aboutName=v=>v===NONE?tx("No topic","টপিক নেই"):v[0]===" "&&
 const aboutOpts=(v="",first="Everything")=>{const t=topics().sort((a,b)=>a.localeCompare(b)),l=usedLabels(),o=(x,n)=>`<option value="${esc(x)}"${x===v?" selected":""} dir="auto">${esc(n)}</option>`,bare=t.length&&db.posts.some(p=>!p.topic);if(v&&v!==NONE&&(v[0]===" "?!l.includes(v.slice(1)):!t.includes(v)))v[0]===" "?l.push(v.slice(1)):t.push(v);
  return`<option value="">${first}</option>${t.length?`<optgroup label="Topics">${t.map(x=>o(x,x)).join("")}${bare||v===NONE?o(NONE,aboutName(NONE)):""}</optgroup>`:""}${l.length?`<optgroup label="Labels">${l.map(x=>o(" "+x,aboutName(" "+x))).join("")}</optgroup>`:""}`};
 const canAbout=()=>topics().length+usedLabels().length>0;
+
+// All names of topics or labels in one list. A changed name changes in every post, two names that become the same are joined, and an
+// empty one is taken away. Undo takes all of it back in one step.
+function tidyForm(k){
+ const tag=k==="tags",has1=(p,x)=>tag?(p.tags||[]).includes(x):p.topic===x,l=tag?usedLabels():countOf(db.posts.map(p=>p.topic)),show=x=>tag?aboutName(" "+x):x;if(!l.length)return toast(tag?"There are no labels yet":"There are no topics yet");
+ openDialog(`<h2>${tag?"Labels":"Topics"}</h2><p>A changed name changes in every post. Give two the same name to join them. Empty a name to take it away.</p><div class="alist tidy">${l.map((x,i)=>`<label><input name="t${i}" value="${esc(show(x))}" maxlength="${tag?40:120}" autocomplete="off" dir="auto"><small>${plural(db.posts.filter(p=>has1(p,x)).length,"post")}</small></label>`).join("")}</div>${FOOT("Save")}`,d=>{
+  const to=new Map,keep=l.filter((x,i)=>d["t"+i].trim()===show(x));
+  l.forEach((x,i)=>{if(keep.includes(x))return;const v=d["t"+i].trim().replace(/\s+/g," ").slice(0,tag?40:120),old=v&&([...keep,...to.values()].find(t=>t&&(fold(t)===fold(v)||fold(show(t))===fold(v)))||tag&&LABELS.find(t=>fold(aboutName(" "+t))===fold(v)));to.set(x,old||v)});if(!to.size)return;
+  const n=db.posts.filter(p=>l.some(x=>to.has(x)&&has1(p,x))).length,turn1=v=>to.has(v)?to.get(v):v;
+  change(()=>{
+   if(tag)db.posts.forEach(p=>{if(p.tags?.some(t=>to.has(t)))p.tags=cleanLabels(p.tags.map(turn1))});
+   else{const names=new Set(to.values());db.posts.forEach(p=>{p.topic=turn1(p.topic)});
+    // The topic cards on the canvas follow. When two become one, the posts are tied to the card that stays.
+    const spare1=[];for(const c of db.notes)if(c.topic&&to.has(c.topic)){const v=to.get(c.topic);if(v&&!db.notes.some(x=>x!==c&&x.topic===v))c.topic=v;else spare1.push(c)}without(spare1);db.notes.filter(c=>c.pid&&names.has(postOf(c.pid)?.topic)).forEach(joinRoots);if(last.topic)last.topic=turn1(last.topic)}
+   const key=v=>v&&(tag?v[0]===" "&&v!==NONE&&to.has(v.slice(1))?to.get(v.slice(1))&&" "+to.get(v.slice(1)):v:turn1(v)),r=db.report;if(r?.about)r.about=key(r.about)||"";if(cs.about)cs.about=key(cs.about)||"";if(flt.t)flt.t=key(flt.t)||"";lib.f[k]=uniq(lib.f[k].map(turn1));
+  });toast(`${plural(n,"post")} changed`,["Undo",undo])});
+}
+ACT.tidy=e=>tidyForm(e.dataset.k);
 
 // Several posts at once. A click picks a post, and the bar below puts all of them under one topic, label or answer in one step that Undo takes back whole.
 const over=(el,items)=>{const r=el.getBoundingClientRect(),m=$("menu");showMenu(r.left,r.bottom,items);m.style.top=Math.max(8,r.top-m.offsetHeight-8)+"px"};

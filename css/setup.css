@@ -22,7 +22,7 @@ dialog.set-dlg{width:min(740px,calc(100vw - 24px))}.set1{display:grid;grid-templ
 .demo i{grid-row:1/4;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--card);box-shadow:var(--shadow)}.demo em{font-style:normal;font-size:12px;color:var(--mute);font-weight:500}.demo b{font-size:15px;font-weight:600;line-height:1.300;letter-spacing:-.01em}.demo small{font-size:13px;line-height:1.450;color:var(--mute);font-weight:400}
 @media(max-width:620px){.demos{grid-template-columns:minmax(0,1fr)}}
 /* Lists inside a window never scroll sideways, and their rows stay inside. */
-.alist{overflow:hidden auto;scrollbar-width:thin}.alist .wrow{width:100%;margin:0;min-width:0}*{scrollbar-color:color-mix(in srgb,var(--mute) 45%,transparent) transparent}dialog{scrollbar-width:thin}
+.gonel{margin:0;padding-left:18px;color:var(--mute);overflow-wrap:anywhere}.alist{overflow:hidden auto;scrollbar-width:thin}.alist .wrow{width:100%;margin:0;min-width:0}*{scrollbar-color:color-mix(in srgb,var(--mute) 45%,transparent) transparent}dialog{scrollbar-width:thin}
 .alist:not(.demos){display:flex;flex-direction:column;gap:4px}.alist>*{flex:none}.demos{grid-auto-rows:max-content}.picks .wrow{padding:9px 8px}.picks .wrow b{line-height:1.400}
 #dlg .find input,#dlg .find input:focus{background:none;border:0;box-shadow:none;padding:0}#dlg .find{height:42px}
 .sug button{justify-content:flex-start;white-space:nowrap;text-overflow:ellipsis}.sug .av{margin-left:-6px;flex:none}

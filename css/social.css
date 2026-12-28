@@ -37,7 +37,7 @@
 
 .s-more{height:auto;padding:0 12px;margin:-6px 0 9px;background:none;color:var(--h);font:inherit;font-size:13.5px;justify-content:flex-start;display:flex}.s-more:hover{text-decoration:underline}.soc-x .s-more{padding:0}
 .s-quote{border:1px solid var(--l);border-radius:14px;margin:0 12px 10px;padding:9px 12px}.soc-x .s-quote{margin:0 0 10px}.s-quote .s-text,.soc-x .s-quote .s-text{padding:0;margin:3px 0 0;-webkit-line-clamp:4;font-size:14px}.s-quote .s-more{padding:0;margin:4px 0 0}
-.s-play{position:absolute;inset:0;margin:auto;width:52px;height:52px;padding:0;border-radius:50%;background:#000000a6;box-shadow:0 0 0 2px #ffffffd9;z-index:2;display:grid;place-items:center}.s-play:hover{background:#000000d9}.s-play svg{width:26px;height:26px}.shots{position:relative}.shots.n1:not(:has(img)){background:#111}.pv .s-play{display:none}.pv:has(video) .shots{display:none}
+.s-play{position:absolute;inset:0;margin:auto;width:52px;height:52px;padding:0;border-radius:50%;background:#000000a6;box-shadow:0 0 0 2px #ffffffd9;z-index:2;display:grid;place-items:center}.s-play:hover{background:#000000d9}.s-play svg{width:26px;height:26px}.shots{position:relative}.shots.n1:not(:has(img)){background:#111}.pv .s-play{display:none}
 .lg-github{background:#1f2328;box-shadow:0 0 0 1px #ffffff2e}.soc-github{--m:#59636e;--l:#d1d9e0;--h:#0969da;--f:#f6f8fa}.soc-github h3{padding:2px 12px 6px}.soc-github .s-act{border-top:1px solid var(--l);padding:9px 12px;gap:16px;font-size:13px}.soc-github .s-act .si,.soc-github .s-act .ic{width:16px;height:16px}[data-theme=dark] .soc-github{--b:#0d1117;--t:#f0f6fc;--m:#9198a1;--l:#3d444d;--h:#4493f8;--f:#151b23}
 
 /* On the canvas the post is the card. */

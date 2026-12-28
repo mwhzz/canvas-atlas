@@ -33,12 +33,12 @@ async function idb(store,mode,fn){
 }
 let warned=false,timer=0,dirty=false;
 const channel="BroadcastChannel"in window?new BroadcastChannel(DB_NAME):null;
-const failed=()=>{if(!warned)toast("This browser is not saving your changes. Download a backup now.",["Backup",backup]);warned=true};
+const failed=e=>{if(!warned)toast(e?.name==="QuotaExceededError"?"The disk is full, so your last changes are not saved. Make some room.":"This browser is not saving your changes. Download a backup now.",["Backup",backup]);warned=true};
 // Saves run one after another, so an older one can never land on top of a newer one.
 let saving=Promise.resolve();
 function flush(){
  if(!dirty)return saving;dirty=false;clearTimeout(timer);const s=JSON.stringify(db),k=caseKey();
- return saving=saving.then(async()=>{try{await kvSet(k,s);warned=false;channel?.postMessage({saved:k});noteCase(k);noteFold(k);keepOlder(k,s)}catch(e){dirty=true;failed()}});
+ return saving=saving.then(async()=>{try{await kvSet(k,s);if(warned)toast("Everything is saved again");warned=false;channel?.postMessage({saved:k});noteCase(k);noteFold(k);keepOlder(k,s)}catch(e){dirty=true;failed(e);clearTimeout(timer);timer=setTimeout(flush,15000)}});
 }
 function save(){idx=null;dirty=true;clearTimeout(timer);timer=setTimeout(flush,200)}
 addEventListener("pagehide",flush);document.addEventListener("visibilitychange",()=>{if(document.hidden)flush()});
@@ -55,7 +55,7 @@ async function mediaUrl(id){
 }
 const img=(m,alt="")=>`<img data-m="${m.id}" alt="${esc(alt)}" draggable="false"${urls.has(m.id)?` src="${urls.get(m.id)}"`:""}>`;
 const PLAYS=f=>/^(audio|video)\//.test(f.type||"");
-const players=p=>(p.files||[]).filter(PLAYS).map(f=>{const v=f.type[0]==="v";return`<figure class="play">${v?"<video":"<audio"} controls preload="metadata" playsinline data-play="${f.id}" aria-label="${esc(f.name)}"></${v?"video":"audio"}>${v?"":`<figcaption dir="auto">${esc(f.name)}</figcaption>`}</figure>`}).join("");
+const players=p=>(p.files||[]).filter(PLAYS).map(f=>{const v=f.type[0]==="v";return`<figure class="play">${v?"<video":"<audio"} controls preload="metadata" playsinline data-play="${f.id}" aria-label="${esc(f.name)}"></${v?"video":"audio"}>${v?`<button type="button" class="soft" data-act="keepFrame" data-id="${p.id}" data-f="${f.id}">Keep this moment as a picture</button>`:`<figcaption dir="auto">${esc(f.name)}</figcaption>`}</figure>`}).join("");
 const hydrate=root=>{root.querySelectorAll("[data-play]:not([src])").forEach(async v=>{const u=await mediaUrl(+v.dataset.play);if(u)v.src=u;else v.replaceWith("This file is not on this device")});hydrate1(root)},hydrate1=root=>root.querySelectorAll("img[data-m]:not([src])").forEach(async i=>{const u=await mediaUrl(+i.dataset.m);if(u)i.src=u});
 // Files of university work that was saved here before it moved to Wisdom Atlas. They must never be cleaned up.
 const fileRefs=r=>[...(r?.starts||[]).flatMap(s=>(s.costs||[]).flatMap(c=>c.file?[c.file]:[])),...[...(r?.works||[]),...(r?.draft?[r.draft]:[])].flatMap(w=>(w.blocks||[]).flatMap(b=>[...(b.items||[]),...(b.file?[b.file]:[])]))];

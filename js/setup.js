@@ -62,11 +62,11 @@ function settings(part){
  ${row("Backup file","One file with everything in it",`<span>${btn("open","Open or join")}${btn("backup","Download")}</span>`)}
  ${canKey()?row("My key","To sign your work and open files locked just for you",`<span>${boxOn()?btn("boxwho","Who can open this"):""}${btn("mykey","Open")}</span>`):""}
  ${canFold()&&!boxOn()?row("Bring back","Cases saved in a backup folder",btn("from","Choose folder")):""}
- ${row("Password lock",vault?"On. The password is asked when the app opens.":"Off. Anyone who uses this computer can open the app.",btn("lock",vault?"Change":"Set a password"))}<div data-old hidden>${row("University work",`Saved here earlier. It opens in <a href="${WISDOM}" target="_blank" rel="noopener">Wisdom Atlas</a>.`,btn("move","Download"))}</div></section></div>
+ ${row("Password lock",vault?"On. The password is asked when the app opens.":"Off. Anyone who uses this computer can open the app.",btn("lock",vault?"Change":"Set a password"))}<div data-room hidden>${row("Space","&nbsp;","")}</div><div data-old hidden>${row("University work",`Saved here earlier. It opens in <a href="${WISDOM}" target="_blank" rel="noopener">Wisdom Atlas</a>.`,btn("move","Download"))}</div></section></div>
  <footer><button class="solid">Done</button></footer>`,()=>{},"set-dlg");
  const q=s=>[...dlg.querySelectorAll(s)],press=(b,on)=>{b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)},note=dlg.querySelector("[role=status]"),tell=k=>note.textContent=k?FEATURES[k][1]:say,
   show=()=>{const u=setup?.use||"all";q("[data-part]").forEach(b=>press(b,b.dataset.part===setPart));q("[data-sec]").forEach(s=>s.classList.toggle("off",s.dataset.sec!==setPart));q("[data-ft]").forEach(i=>i.checked=has(i.dataset.ft));q("[data-use]").forEach(b=>press(b,b.dataset.use===u));q("[data-tone]").forEach(b=>press(b,(b.dataset.tone==="dark")===isDark()));dlg.querySelector("[data-usetext]").textContent=USES[u].d};
- tell();show();oldWork().then(d=>{const o=dlg.querySelector("[data-old]");if(o)o.hidden=!d}).catch(()=>{});
+ tell();show();roomText().then(t=>{const o=dlg.querySelector("[data-room]");if(o&&t){o.querySelector("small").textContent=t;o.hidden=false}});oldWork().then(d=>{const o=dlg.querySelector("[data-old]");if(o)o.hidden=!d}).catch(()=>{});
  const f=dlg.querySelector("form");
  f.addEventListener("change",e=>{const k=e.target.dataset.ft;if(!k)return;if(setFeature(k,e.target.checked))tell(k);else note.textContent="Keep at least one page on.";show();refit()});
  // The line below the tools says what the one under the pointer does.

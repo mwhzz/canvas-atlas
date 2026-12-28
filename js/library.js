@@ -1,8 +1,12 @@
 // Library: every profile and post, with search and filters. The canvas only holds what you put on it.
 const COUNTRIES=(()=>{const n=new Intl.DisplayNames("en",{type:"region"}),c="AD AE AF AG AL AM AO AR AT AU AZ BA BB BE BF BG BH BI BJ BN BO BR BS BT BW BY BZ CA CD CF CG CH CI CL CM CN CO CR CU CV CY CZ DE DJ DK DM DO DZ EC EE EG ER ES ET FI FJ FR GA GB GD GE GH GM GN GQ GR GT GW GY HK HN HR HT HU ID IE IL IQ IR IS IT JM JO JP KE KG KH KI KM KN KP KR KW KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MG MH MK ML MM MN MR MT MU MV MW MX MY MZ NA NE NG NI NL NO NP NR NZ OM PA PE PG PH PL PS PT PW PY QA RO RS RU RW SA SB SC SD SE SG SI SK SL SM SN SO SR SS ST SV SY SZ TD TG TH TJ TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VC VE VN VU WS YE ZA ZM ZW".split(" ").map(x=>n.of(x)).sort();return["Bangladesh","India",...c]})();
-const FACETS={platform:"Platform",country:"Country",field:"What they do",topic:"Topic",tags:"Labels",type:"Type",trust:"How sure"};
+const FACETS={platform:"Platform",country:"Country",field:"What they do",topic:"Topic",tags:"Labels",has:"What is in it",type:"Type",trust:"How sure"};
 const SORTS={new:"Newest first",top:"Most popular",name:"Name A to Z"};
-const noFilters=()=>({platform:[],country:[],field:[],topic:[],tags:[],type:[],trust:[]});
+const noFilters=()=>({platform:[],country:[],field:[],topic:[],tags:[],has:[],type:[],trust:[],when:[]});
+// What a post holds. "when" is the first and the last day, not a list of choices.
+const HOLDS={pic:"Pictures",film:"Video or sound",doc:"Documents",cmt:"Comments",spot:"A place",nodate:"No date"};
+const holds=p=>[p.media.length&&"pic",(p.files||[]).some(PLAYS)&&"film",(p.files||[]).some(f=>!PLAYS(f)&&!/^image\//.test(f.type||""))&&"doc",p.comments.length&&"cmt",(p.lat!=null||p.area)&&"spot",dayNo(p.date||"")===null&&"nodate"].filter(Boolean);
+const inDays=(p,[a,b])=>dayNo(p.date||"")!==null&&(!a||p.date>=a)&&(!b||p.date<=b);
 let page="library",lib={mode:"profiles",q:"",f:noFilters(),sort:"new",who:0,plat:"",shown:48,open:{}};
 const TYPE={company:"Company",person:"Person",unit:"Group or unit",phone:"Phone number",email:"Email",website:"Website",vehicle:"Vehicle",place:"Place",event:"Event",other:"Other"};
 const TYPE_ICON={phone:"phone",email:"mail",website:"globe",vehicle:"car",place:"map",event:"clock",other:"topic"};
@@ -10,10 +14,10 @@ const isPoster=w=>w.type==="company"||w.type==="person"||w.type==="unit";
 const isPosts=()=>lib.mode==="posts",NONE=" "; // NONE stands for posts that have no topic yet
 let chosen=null; // the ids picked while choosing several posts, or null
 function facetVals(x,k,posts=isPosts()){
- const w=posts?profOf(x.profile):x;if(!w)return[];if(k==="trust")return x.trust?[x.trust]:[];if(k==="tags")return posts?x.tags||[]:uniq(index().of.get(w.id).flatMap(p=>p.tags||[]));
+ const w=posts?profOf(x.profile):x;if(!w)return[];if(k==="trust")return[x.trust||NONE];if(k==="has")return posts?holds(x):uniq(index().of.get(w.id).flatMap(holds));if(k==="tags")return posts?x.tags||[]:uniq(index().of.get(w.id).flatMap(p=>p.tags||[]));
  return k==="platform"?(posts?[x.platform]:uniq(w.accounts.map(a=>a.platform))):k==="topic"?(posts?[x.topic||NONE]:uniq(index().of.get(w.id).map(p=>p.topic||NONE))):k==="field"&&!isPoster(w)?[]:[w[k]];
 }
-const fits=(x,skip,posts)=>Object.entries(lib.f).every(([k,v])=>k===skip||!v.length||facetVals(x,k,posts).some(y=>v.includes(y)));
+const fits=(x,skip,posts=isPosts())=>Object.entries(lib.f).every(([k,v])=>k===skip||!v.length||k==="when"?!v.length||k===skip||(posts?inDays(x,v):index().of.get(x.id).some(p=>inDays(p,v))):facetVals(x,k,posts).some(y=>v.includes(y)));
 const engagement=w=>index().of.get(w.id).reduce((a,p)=>a+score(p),0);
 function found(posts=isPosts()){
  const w=words(lib.q),l=(posts?db.posts:db.profiles).filter(x=>hits(x.id,w));return{pool:l,list:l.filter(x=>fits(x,"",posts))};
@@ -23,14 +27,20 @@ function sorted(l){
  const by={new:(a,b)=>posts?b.date.localeCompare(a.date)||b.id-a.id:b.id-a.id,top:(a,b)=>posts?score(b)-score(a):engagement(b)-engagement(a),name:(a,b)=>nm(a).localeCompare(nm(b))}[lib.sort];
  return[...l].sort((a,b)=>lead(a)-lead(b)||by(a,b));
 }
-const facetName=(k,v)=>k==="platform"?PLAT[v].n:k==="type"?TYPE[v]:k==="trust"?TRUST[v]:v===NONE?"No topic":v;
+const facetName=(k,v)=>k==="platform"?PLAT[v].n:k==="type"?TYPE[v]:k==="trust"?TRUST[v]||"Not checked":k==="has"?HOLDS[v]:v===NONE?"No topic":v;
 function rail(pool){
  return Object.entries(FACETS).map(([k,title])=>{
   if(k==="trust"&&!has("evidence"))return"";const n={};pool.filter(x=>fits(x,k)).forEach(x=>facetVals(x,k).forEach(v=>{if(v)n[v]=(n[v]||0)+1}));lib.f[k].forEach(v=>n[v]??=0);if(!isPosts()&&!lib.f[k].includes(NONE))delete n[NONE];
-  const l=Object.entries(n).sort((a,b)=>(a[0]===NONE)-(b[0]===NONE)||b[1]-a[1]||a[0].localeCompare(b[0]));if(!l.length||l.length===1&&l[0][1]>=pool.length&&!lib.f[k].length)return"";const all=lib.open[k]||l.length<7;return facetBox(k,title,l,all)}).join("");
+  const l=Object.entries(n).sort((a,b)=>(a[0]===NONE)-(b[0]===NONE)||b[1]-a[1]||a[0].localeCompare(b[0]));if(!l.length||l.length===1&&l[0][1]>=pool.length&&!lib.f[k].length)return"";const all=lib.open[k]||l.length<7;return facetBox(k,title,l,all)}).join("")+dayBox(pool);
 }
+// The first and the last day. Shown when the posts are from different days.
+function dayBox(pool){
+ const[a="",b=""]=lib.f.when,l=(isPosts()?pool:pool.flatMap(w=>index().of.get(w.id)||[])).map(p=>p.date).filter(d=>dayNo(d||"")!==null);if(!a&&!b&&new Set(l).size<2)return"";
+ return`<fieldset class="days"><legend>Date</legend><label>From<input type="date" data-day="0" value="${esc(a)}"></label><label>To<input type="date" data-day="1" value="${esc(b)}"></label></fieldset>`;
+}
+const dayText2=([a,b])=>[a,b].map(d=>d?when(d,"full"):"…").join(" – ");
 function facetBox(k,title,l,all){
- return`<fieldset><legend>${title}</legend>${(all?l:l.filter((x,i)=>i<5||x[0]===NONE)).map(([v,c])=>`<button class="fc" data-act="facet" data-k="${k}" data-v="${esc(v)}" aria-pressed="${lib.f[k].includes(v)}">${k==="platform"?logo(v):'<i class="ck"></i>'}<span>${esc(facetName(k,v))}</span><small>${c}</small></button>`).join("")}${all?"":`<button class="more" data-act="facetAll" data-k="${k}">Show all ${l.length}</button>`}</fieldset>`;
+ return`<fieldset><legend>${title}${k==="topic"||k==="tags"?`<button class="tdy" data-act="tidy" data-k="${k}" aria-label="Change these names" title="Change these names">${icon("pen")}</button>`:""}</legend>${(all?l:l.filter((x,i)=>i<5||x[0]===NONE)).map(([v,c])=>`<button class="fc" data-act="facet" data-k="${k}" data-v="${esc(v)}" aria-pressed="${lib.f[k].includes(v)}">${k==="platform"?logo(v):'<i class="ck"></i>'}<span>${esc(facetName(k,v))}</span><small>${c}</small></button>`).join("")}${all?"":`<button class="more" data-act="facetAll" data-k="${k}">Show all ${l.length}</button>`}</fieldset>`;
 }
 const accounts=w=>w.accounts.map(a=>`<span>${logo(a.platform)}${a.followers?short(a.followers):""}</span>`).join("");
 const byline=w=>[w.field||TYPE[w.type],w.date?when(w.date)+(w.time?" "+w.time:""):"",w.country].filter(Boolean).map(esc).join(" · ");
@@ -50,12 +60,12 @@ function masonry(l){
 }
 const more=n=>n>lib.shown?`<button class="soft next" data-act="showMore">Show more (${n-lib.shown} left)</button>`:"";
 function results(){
- const posts=isPosts(),{pool,list}=found(),l=sorted(list),active=Object.entries(lib.f).flatMap(([k,v])=>v.map(x=>[k,x])),other=found(!posts).list.length,count={posts:posts?l.length:other,profiles:posts?other:l.length};
+ const posts=isPosts(),{pool,list}=found(),l=sorted(list),active=Object.entries(lib.f).flatMap(([k,v])=>k==="when"?v.length?[[k,dayText2(v)]]:[]:v.map(x=>[k,x])),other=found(!posts).list.length,count={posts:posts?l.length:other,profiles:posts?other:l.length};
  if(!posts)chosen=null;else if(chosen){const s=new Set(l.map(p=>p.id));chosen=new Set([...chosen].filter(i=>s.has(i)))}
  $("rail").innerHTML=rail(pool);
  $("libHead").innerHTML=`<div class="seg">${["profiles","posts"].map(m=>`<button class="${m===lib.mode?"on":""}" data-act="libMode" data-v="${m}" aria-pressed="${m===lib.mode}">${m==="posts"?"Posts":"Profiles"}<small>${count[m]}</small></button>`).join("")}</div>
  <div class="hold"><button class="ghost only-s" data-act="showRail">Filters${active.length?` (${active.length})`:""}</button><button class="ghost" data-act="sortMenu" aria-haspopup="menu">${SORTS[lib.sort]}${icon("down")}</button>${posts&&l.length>1?`<button class="ghost" data-act="chooseMany" aria-pressed="${!!chosen}">${chosen?"Stop choosing":"Choose several"}</button>`:""}${l.length?`<button class="ghost hide-s" data-act="saveList">Save to Excel</button><button class="soft hide-s" data-act="putAll">Put ${posts?"posts":"profiles"} on canvas</button>`:""}</div>
- ${active.length?`<div class="chips">${active.map(([k,v])=>`<button data-act="facet" data-k="${k}" data-v="${esc(v)}" aria-label="Remove filter ${esc(facetName(k,v))}">${esc(facetName(k,v))}${icon("close")}</button>`).join("")}<button class="clear" data-act="clearLib">Clear all</button></div>`:""}`;
+ ${active.length?`<div class="chips">${active.map(([k,v])=>`<button data-act="facet" data-k="${k}" data-v="${esc(v)}" aria-label="Remove filter ${esc(k==="when"?v:facetName(k,v))}">${esc(k==="when"?v:facetName(k,v))}${icon("close")}</button>`).join("")}<button class="clear" data-act="clearLib">Clear all</button></div>`:""}`;
  $("libBody").innerHTML=!l.length?`<div class="zero"><h2>Nothing matches yet.</h2><p>${lib.q?`No ${lib.mode} contain “${esc(lib.q)}” with these filters.`:"Try removing a filter."}${other?` There ${other===1?"is":"are"} ${other} in ${posts?"profiles":"posts"}.`:""}</p><div>${other?`<button class="solid" data-act="libMode" data-v="${posts?"profiles":"posts"}">See ${posts?"profiles":"posts"}</button>`:""}<button class="soft" data-act="clearLib">Clear search and filters</button></div></div>`
   :(posts?masonry(l.slice(0,lib.shown)):`<div class="pgrid">${l.slice(0,lib.shown).map(profileCard).join("")}</div>`)+more(l.length)+(chosen?`<div id="many" class="pill" role="group" aria-label="Chosen posts"></div>`:"");
  if(chosen)manyBar();hydrate($("libBody"));
@@ -85,6 +95,7 @@ function drawLibrary(){
  el.scrollTop=drawLibrary.key===key?top:0;drawLibrary.key=key;
 }
 let qt=0;
+$("library").addEventListener("change",e=>{const i=e.target.dataset.day;if(i===undefined)return;const v=[...$("rail").querySelectorAll("[data-day]")].map(x=>x.value);if(v[0]&&v[1]&&v[0]>v[1])v.reverse();lib.f.when=v[0]||v[1]?v:[];lib.shown=48;results();$("rail").querySelector(`[data-day="${i}"]`)?.focus({preventScroll:true})});
 $("library").addEventListener("input",e=>{if(e.target.id!=="lq")return;lib.q=e.target.value;lib.shown=48;clearTimeout(qt);qt=setTimeout(results,db.posts.length>800?120:0)});
 let lw=0;addEventListener("resize",()=>{if(page==="library"&&innerWidth!==lw){lw=innerWidth;clearTimeout(qt);qt=setTimeout(drawLibrary,120)}});
 function go(v){
@@ -114,5 +125,6 @@ function openPost(id){
  <footer><button type="button" class="ghost bad" data-act="deletePost" data-id="${p.id}">Delete</button><span></span><button type="button" class="soft" data-act="editPost" data-id="${p.id}">Edit</button><button type="button" class="soft" data-act="locate" data-id="${p.id}">${index().on.has(p.id)?"Find on canvas":"Put on canvas"}</button></footer></div>`;
  openDialog(html,d=>{if(d.ct.trim()){allFor=id;change(()=>postOf(id).comments.push({id:uid(),name:d.cn.trim()||"Someone",text:d.ct.trim(),like:0}));openPost(id);dlg.querySelector("[name=cn]").focus()}return false},"post-dlg");
  // Several comments copied together are split up and added at once.
+ picsOn(id);
  dlg.querySelectorAll("[name=cn],[name=ct]").forEach(i=>i.addEventListener("paste",e=>{const l=readComments(e.clipboardData.getData("text/plain"));if(!l.length)return;e.preventDefault();change(()=>postOf(id).comments.push(...l.map(c=>({id:uid(),...c}))));openPost(id);toast(`${plural(l.length,"comment")} added`,["Undo",undo])}));
 }

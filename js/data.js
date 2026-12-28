@@ -22,7 +22,7 @@ const ICONS={
  posts:'<rect x="4" y="4" width="16" height="6.500" rx="2"/><rect x="4" y="13.500" width="16" height="6.500" rx="2"/>',
  map:'<path d="M12 21s-7-6-7-11a7 7 0 0114 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.300"/>',
  more:'<path d="M5.500 12h.01M12 12h.01M18.500 12h.01" stroke-width="2.600"/>',
- down:'<path d="M7 10l5 5 5-5"/>', plus:'<path d="M12 5v14M5 12h14"/>', close:'<path d="M6 6l12 12M18 6L6 18"/>',
+ down:'<path d="M7 10l5 5 5-5"/>', plus:'<path d="M12 5v14M5 12h14"/>', minus:'<path d="M5 12h14"/>', save:'<path d="M12 4v11M7 10.500l5 5 5-5M5 19.500h14"/>', pen:'<path d="M5 19l1-4L16 5l3 3L9 18z"/>', close:'<path d="M6 6l12 12M18 6L6 18"/>',
  undo:'<path d="M8.500 5L4 9.500 8.500 14M4.500 9.500H15a5 5 0 010 10h-3"/>',
  redo:'<path d="M15.500 5L20 9.500 15.500 14M19.500 9.500H9a5 5 0 000 10h3"/>',
  side:'<rect x="3.500" y="4.500" width="17" height="15" rx="3"/><path d="M14.500 4.500v15"/>',

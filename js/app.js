@@ -35,8 +35,11 @@ const under=(el,items)=>{const r=el.getBoundingClientRect();showMenu(r.left,r.bo
 function hideMenu(){$("menu").hidden=true}
 $("menu").onclick=e=>{const b=e.target.closest("[data-m]");if(b){hideMenu();menuFns[b.dataset.m]()}};
 $("menu").onkeydown=e=>{const d={ArrowDown:1,ArrowUp:-1}[e.key];if(!d)return;e.preventDefault();const b=[...$("menu").querySelectorAll("button")];b[(b.indexOf(document.activeElement)+d+b.length)%b.length].focus()};
+// It shows inside the window that is open, because everything behind a window is out of reach.
+const toastEl=$("toast");
 function toast(msg,act){
- const t=$("toast");t.innerHTML=`<span>${esc(msg)}</span>${act?`<button>${esc(act[0])}</button>`:""}`;t.hidden=false;t.style.animation="none";t.offsetWidth;t.style.animation="";
+ const t=toastEl,home1=viewEl.open?viewEl:dlg.open?dlg:document.body;if(t.parentNode!==home1)home1.append(t);
+ t.innerHTML=`<span>${esc(msg)}</span>${act?`<button>${esc(act[0])}</button>`:""}`;t.hidden=false;t.style.animation="none";t.offsetWidth;t.style.animation="";
  if(act)t.querySelector("button").onclick=()=>{t.hidden=true;act[1]()};
  clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,act?6000:2800);
 }
@@ -64,7 +67,7 @@ function toggleTheme(){
 const ACT={
  tool:e=>useTool(e.dataset.v),newPost:()=>postForm(),newProfile:()=>profileForm(),newMenu,
  page:e=>{if(e.dataset.v==="library"&&page==="library")lib.who=0;go(e.dataset.v)},goLibrary:()=>openLibrary(),libMode(e){lib.mode=e.dataset.v;lib.shown=48;drawLibrary()},
- facet(e){const l=lib.f[e.dataset.k],i=l.indexOf(e.dataset.v);i<0?l.push(e.dataset.v):l.splice(i,1);lib.shown=48;results()},facetAll(e){lib.open[e.dataset.k]=true;results()},
+ facet(e){if(e.dataset.k==="when"){lib.f.when=[];lib.shown=48;return results()}const l=lib.f[e.dataset.k],i=l.indexOf(e.dataset.v);i<0?l.push(e.dataset.v):l.splice(i,1);lib.shown=48;results()},facetAll(e){lib.open[e.dataset.k]=true;results()},
  clearLib(){lib.q="";lib.f=noFilters();drawLibrary()},showMore(){lib.shown+=48;drawLibrary()},showRail(){document.body.classList.toggle("rail-on")},
  repMore(){report.all=!report.all;drawPanel()},
  sortMenu:e=>under(e,Object.entries(SORTS).filter(([k])=>k!=="top"||has("numbers")).map(([k,n])=>[n,()=>{lib.sort=k;results()},k===lib.sort?"cur":""])),
@@ -144,5 +147,5 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",e=>{let s;tr
 try{const v=JSON.parse(localStorage.getItem(PREF));if(v&&[v.x,v.y,v.z].every(Number.isFinite)){view=v;hadView=true}}catch(e){}
 if(innerWidth<760)document.body.classList.add("no-side");
 try{const v=localStorage.getItem("canvasAtlasPage");page=["canvas","world","case"].includes(v)?v:"library"}catch(e){}
-const ready=new Promise(r=>addEventListener("DOMContentLoaded",r)).then(load).then(async()=>{go(has(page)?page:pagesOn()[0][0]);render();drawView();if(!hadView)home();document.body.classList.add("ready");startFold();await welcome();arrivals();appReady=true;callExt(true)});
+const ready=new Promise(r=>addEventListener("DOMContentLoaded",r)).then(load).then(async()=>{go(has(page)?page:pagesOn()[0][0]);render();drawView();if(!hadView)home();document.body.classList.add("ready");startFold();await welcome();arrivals();appReady=true;callExt(true);setTimeout(holdWork,5000)});
 document.fonts?.ready.then(()=>document.querySelectorAll("textarea.in").forEach(grow));

@@ -106,14 +106,43 @@ function readEdit(was,now,o){
 }
 async function foldEdits(){
  if(!plainFold()||foldState!=="on")return;await syncFolder();while(foldBusy)await new Promise(r=>setTimeout(r,60));if(foldState!=="on")return toast("The folder could not be written");
- const root=fold1.dir,k=caseKey(),l=[];let odd=0;working("Reading the folder…");
+ const root=fold1.dir,k=caseKey(),l=[],fresh=[],listed=caseFile(k)+".files.json";let odd=0,again=false,gone=[],sig={},all=0;working("Reading the folder…");
  try{
-  const dir=(await jsonAt(root,SYS+"/index.json"))?.cases[k]?.dir,listed=caseFile(k)+".files.json",sig=await jsonAt(root,listed)||{};if(dir){const{files,made}=await layCase(db,dir,new Set);
-   for(const[p,o]of made){const f=await fileAt(root,p);if(!f||!sig[p])continue;const t=await f.text();if(mark(t)===sig[p])continue;const r=readEdit(files.get(p).text,t.replace(/\r\n?/g,"\n"),o);if(r.odd)odd++;if(Object.keys(r.set).length){l.push([o,r.set]);if(!r.odd)sig[p]=mark(t)}}
-   if(l.length)await putAt(root,listed,jsonPart(0,sig).blob)}
+  const dir=(await jsonAt(root,SYS+"/index.json"))?.cases[k]?.dir,home1=dir&&await kidOf(root,dir);sig=await jsonAt(root,listed)||{};if(home1){
+   const{files,made}=await layCase(db,dir,new Set),there=new Set,byId=new Map;let own=false;
+   const list=async(d,pre)=>{for await(const[n,h]of d.entries())if(h.kind==="directory")await list(h,pre+n+"/");else if(/\.md$/i.test(n))there.add(pre+n)};await list(home1,dir+"/");
+   const take=async(p,was,o,more)=>{const f=await fileAt(root,p);if(!f)return;const raw=await f.text();if(p===was&&mark(raw)===sig[p])return;const r=readEdit(files.get(was).text,raw.replace(/\r\n?/g,"\n"),o);more?.(r);if(r.odd)odd++;if(Object.keys(r.set).length)l.push([o,r.set]);if(!r.odd){sig[p]=mark(raw);own=true}};
+   for(const[p,o]of made)if(sig[p]){all++;if(o.p||o.w)byId.set(o.p||o.w,p);if(there.has(p))await take(p,p,o);else gone.push(p)}
+   for(const p of there){
+    if(made.has(p)||sig[p]||/ \(your copy( \d+)?\)\.md$/i.test(p))continue;const f=await fileAt(root,p);if(!f||f.size>5e5)continue;const raw=await f.text(),t=raw.replace(/\r\n?/g,"\n"),seg=p.slice(dir.length+1).split("/"),was=byId.get(+readHead(t).h.dossier);
+    // The same post or person under another name or in another folder. The folder of a post is its topic.
+    if(was){if(there.has(was)||!gone.includes(was))continue;gone=gone.filter(x=>x!==was);again=true;const o=made.get(was);await take(p,was,o,r=>{if(o.p&&seg[0]==="Posts"&&seg.length>2&&r.set.topic===undefined&&seg[1]!==was.split("/")[2])r.set.topic=seg[1]==="No topic"?"":topics().find(t=>fileName(t,50)===seg[1])||seg[1]});delete sig[was];own=true;continue}
+    // Written there by hand: a person in the folder of the people, a note anywhere else.
+    if(!t.trim())continue;const name=seg.at(-1).slice(0,-3).trim(),bare1=/^untitled( \d+)?$/i.test(name);
+    if(seg[0]==="People"){const h=readHead(t);fresh.push({who:String(h.h.name||name).slice(0,200),bio:h.body.replace(/^# [^\n]*\n+/,"").trim()})}
+    else fresh.push({text:(bare1||fold(t.replace(/^[#\s]+/,"")).startsWith(fold(name))?t:name+"\n\n"+t).trimEnd()});sig[p]=mark(raw);own=true;
+   }
+   if(own||again)await putAt(root,listed,jsonPart(0,sig).blob)}
  }catch(e){console.warn("Reading the folder",e);worked();return toast("The folder could not be read")}
- worked();const left=odd?` ${plural(odd,"file")} ${l.length?"also ":""}${odd>1?"have":"has"} changes that have no place here. A copy stays in the folder.`:"";if(!l.length)return toast(odd?left.trim():"Nothing was changed in the folder");
- change(()=>{for(const[o,s]of l){const x=o.p?postOf(o.p):o.w?profOf(o.w):nodeOf(o.n);if(!x)continue;if(o.p&&["text","title","link","date"].some(k=>k in s&&s[k]!==x[k]))x.old=[...(x.old||[]),{at:Date.now(),text:x.text,title:x.title,link:x.link,date:x.date}].slice(-30);Object.assign(x,s)}});toast(`${plural(l.length,"file")} taken in.${left}`,["Undo",undo]);
+ worked();const back=async()=>{if(fold1?.sync?.[k]){fold1.sync[k].mark="";await putFold()}await syncFolder(true)};
+ const left=odd?` ${plural(odd,"file")} ${l.length+fresh.length?"also ":""}${odd>1?"have":"has"} changes that have no place here. A copy stays in the folder.`:"",n=l.length+fresh.length;
+ if(n){change(()=>{
+   for(const[o,s]of l){const x=o.p?postOf(o.p):o.w?profOf(o.w):nodeOf(o.n);if(!x)continue;if(o.p&&["text","title","link","date"].some(k=>k in s&&s[k]!==x[k]))x.old=[...(x.old||[]),{at:Date.now(),text:x.text,title:x.title,link:x.link,date:x.date}].slice(-30);Object.assign(x,s)}
+   for(const f of fresh)if(f.who)db.profiles.push({id:uid(),name:f.who,type:"person",trust:"",source:"",why:"",time:"",date:"",color:"",who:0,field:"",country:"",bio:f.bio,avatar:null,accounts:[]});else place({text:f.text});
+  });if(fresh.length)sel=null;toast(`${plural(n,"file")} taken in.${left}`,["Undo",undo])}
+ else if(!gone.length&&!again)toast(odd?left.trim():"Nothing was changed in the folder");
+ else if(!gone.length)toast("The app names these files itself, so the old names are back");
+ if(again)await back();
+ if(gone.length)foldGone(gone,k,listed,all,back);
+}
+// Files that were deleted there. Nothing is deleted here without an answer, and never when all of them are missing at once.
+function foldGone(gone,k,listed,all,back){
+ const root=fold1.dir,name=p=>p.split("/").at(-1).slice(0,-3),whole=gone.length===all&&all>1,put1=async()=>{const sig=await jsonAt(root,listed)||{};for(const p of gone)delete sig[p];await putAt(root,listed,jsonPart(0,sig).blob);await back();toast("The files are back in the folder")};
+ openDialog(`<h2>${plural(gone.length,"file")} ${gone.length>1?"are":"is"} no longer in the folder</h2><p>${whole?"Everything is missing there, so nothing is deleted here.":"Was that on purpose? You can undo this until you close the page."}</p><ul class="gonel">${gone.slice(0,6).map(p=>`<li dir="auto">${esc(name(p))}</li>`).join("")}${gone.length>6?`<li>${tx(`and ${gone.length-6} more`,`আরও ${gone.length-6}টি`)}</li>`:""}</ul><footer><button type="button" class="soft gonb">Put the files back</button>${whole?"":'<button class="solid">Delete here too</button>'}</footer>`,()=>{if(whole)return;setTimeout(async()=>{
+  const{made}=await layCase(db,(await jsonAt(root,SYS+"/index.json")).cases[k].dir,new Set),o=gone.map(p=>made.get(p)).filter(Boolean),P=new Set(o.map(x=>x.p).filter(Boolean)),N=new Set(o.map(x=>x.n).filter(Boolean)),W=new Set(o.map(x=>x.w).filter(Boolean).filter(id=>!db.posts.some(q=>q.profile===id&&!P.has(q.id)))),n=P.size+N.size+W.size;
+  if(n){change(()=>{without(db.notes.filter(x=>P.has(x.pid)||N.has(x.id)||W.has(x.who)));db.posts=db.posts.filter(q=>!P.has(q.id));dropRefs([...P]);db.profiles=db.profiles.filter(w=>!W.has(w.id))});toast(n<o.length?"Deleted. People who still have posts were kept.":`${n} deleted`,["Undo",undo])}else{toast("People who still have posts were kept.")}
+ })});
+ dlg.querySelector(".gonb").onclick=()=>{dlg.close();put1().catch(e=>{console.warn(e);toast("The folder could not be written")})};
 }
 // Takes in what changed in the folder on another computer, then writes what changed here.
 async function syncOpen(){
