@@ -1,0 +1,48 @@
+{
+ "manifest_version": 3,
+ "name": "Save to Dossier",
+ "version": "1.1.0",
+ "description": "Saves the one Facebook post you pick to Dossier. It reads nothing until you click.",
+ "icons": {
+  "16": "icon-16.png",
+  "48": "icon-48.png",
+  "128": "icon-128.png"
+ },
+ "action": {
+  "default_title": "Save a post to Dossier",
+  "default_icon": {
+   "16": "icon-16.png",
+   "48": "icon-48.png"
+  }
+ },
+ "commands": {
+  "_execute_action": {
+   "suggested_key": {
+    "default": "Alt+S"
+   }
+  }
+ },
+ "background": {
+  "service_worker": "background.js"
+ },
+ "permissions": [
+  "activeTab",
+  "scripting",
+  "storage",
+  "unlimitedStorage",
+  "contextMenus"
+ ],
+ "content_scripts": [
+  {
+   "matches": [
+    "https://mwhzz.github.io/canvas-atlas/*",
+    "file:///*/index.html"
+   ],
+   "js": [
+    "bridge.js"
+   ],
+   "run_at": "document_start"
+  }
+ ],
+ "minimum_chrome_version": "127"
+}

@@ -2,7 +2,7 @@
 const dlg=$("dlg");
 const hush=()=>dlg.querySelectorAll("audio,video").forEach(m=>m.pause());
 function openDialog(html,submit,cls=""){
- hush(); dlg.className=cls;dlg.onfiles=null;dlg.innerHTML=`<form method="dialog" novalidate>${html}</form>`;hydrate(dlg);
+ hush(); dlg.className=cls;dlg.onfiles=dlg.onlink=null;dlg.innerHTML=`<form method="dialog" novalidate>${html}</form>`;hydrate(dlg);
  dlg.querySelector("form").onsubmit=e=>{e.preventDefault();const again=e.submitter?.dataset.again;if(submit(Object.fromEntries(new FormData(e.target)))!==false){dlg.close();if(again)postForm(0,{who:last.who,topic:last.topic,platform:last.platform,auto:true})}};
  if(!dlg.open)dlg.showModal();
 }
@@ -32,7 +32,7 @@ const recent=()=>uniq([...db.posts].sort((a,b)=>b.id-a.id).slice(0,40).map(p=>p.
 function postForm(id,preset={}){
  const byName=byPoster;let files=[...((id?postOf(id):preset).files||[])];
  const p=id?postOf(id):{date:isoToday(),media:[],text:"",...preset},own=p.profile?profOf(p.profile)?.name:p.who||"";
- let media=[...(p.media||[])],plat=p.platform||(own&&byName(own)?.accounts[0]?.platform)||last.platform||"facebook",link=id?p.link:"",info=parseLink(link),bulk=[],seq=0,meta={};
+ let media=[...(p.media||[])],plat=p.platform||(own&&byName(own)?.accounts[0]?.platform)||last.platform||"facebook",link=id?p.link:"",info=parseLink(link),bulk=[],seq=0,meta={},cmts=id?[]:[...(preset.comments||[])];
  const f=(k,l,a="")=>`<label>${l}<input name="${k}" value="${esc(p[k]||"")}" autocomplete="off" ${a}></label>`;
  openDialog(`<div class="qf"><h2>${id?"Edit post":"Save a post"}</h2>
  <div class="qbox"><div class="smart"><textarea name="text" rows="3" aria-label="Post link or text" autofocus>${esc(p.text)}</textarea><div class="got"></div>
@@ -61,7 +61,7 @@ function postForm(id,preset={}){
    if(!a)w.accounts.push({platform:k,handle:h,url,followers:0});else if(!a.handle&&h)Object.assign(a,{handle:h,url});
    const v={profile:w.id,platform:k,topic:d.topic,area:w.country==="Bangladesh"?area:"",date:d.date,link:b.link,...(bulk.length?{title:m.title||"",text:k==="youtube"?"":m.text||"",media:[],like:0,com:0,share:0,views:0,files:[]}:{title:d.title,text:d.text,media,files,trust:d.trust,source:d.source,why:d.why,time:d.time,like:num(d.like),com:num(d.com),share:num(d.share),views:num(d.views)})};
    if(id){const o=postOf(id);if(["text","title","link","date"].some(k=>o[k]!==v[k]))o.old=[...(o.old||[]),{at:Date.now(),text:o.text,title:o.title,link:o.link,date:o.date}].slice(-30);Object.assign(o,v);return}
-   const pid=uid();db.posts.push({id:pid,comments:[],saved:Date.now(),old:[],trust:"",source:"",why:"",time:"",...v});made.push(pid);idx=null;
+   const pid=uid();db.posts.push({id:pid,comments:bulk.length?[]:cmts.map(c=>({id:uid(),name:c.name||"Someone",text:c.text,like:num(c.like)})),saved:Date.now(),old:[],trust:"",source:"",why:"",time:"",...v});made.push(pid);idx=null;
    if(page==="canvas"&&!bulk.length)joinRoots(place({pid}));
   }));
   if(!id)last={at:Date.now(),who:w.name,topic:d.topic,platform:plat};
@@ -91,14 +91,15 @@ function postForm(id,preset={}){
   const acc=w?.accounts.find(a=>a.platform===plat)||{platform:plat,handle:info.handle||meta.handle||"",followers:0};
   q(".live").innerHTML=social({id:0,platform:plat,title:el("title").value,text:el("text").value,topic:"",area:"",date:el("date").value,link,like:num(el("like").value),com:num(el("com").value),share:num(el("share").value),views:num(el("views").value),media,comments:[]},false,{...(w||{name:name||tx("Who posted it","কে পোস্ট করেছে"),field:""}),accounts:[acc]});hydrate(q(".live"));
  };
- const got=()=>{q(".got").innerHTML=(link?`<span class="lchip">${logo(info.platform)}<span>${esc(host(link))}</span><button type="button" data-unlink aria-label="Remove link">${icon("close")}</button></span>`:"")+media.map((m,i)=>`<figure>${img(m)}<button type="button" data-i="${i}" aria-label="Remove image">${icon("close")}</button></figure>`).join("")+files.filter(f=>!media.some(m=>m.f===f.id)).map(f=>`<span class="lchip">${icon("folder")}<span>${esc(f.name)}</span><button type="button" data-file1="${f.id}" aria-label="Remove file">${icon("close")}</button></span>`).join("");hydrate(q(".got"))};
+ const got=()=>{q(".got").innerHTML=(link?`<span class="lchip">${logo(info.platform)}<span>${esc(host(link))}</span><button type="button" data-unlink aria-label="Remove link">${icon("close")}</button></span>`:"")+media.map((m,i)=>`<figure>${img(m)}<button type="button" data-i="${i}" aria-label="Remove image">${icon("close")}</button></figure>`).join("")+files.filter(f=>!media.some(m=>m.f===f.id)).map(f=>`<span class="lchip">${icon("folder")}<span>${esc(f.name)}</span><button type="button" data-file1="${f.id}" aria-label="Remove file">${icon("close")}</button></span>`).join("")+(cmts.length?`<details class="cmts"${q(".cmts")?.open?" open":""}><summary>${plural(cmts.length,"comment")}</summary>${cmts.map((c,i)=>`<div><span dir="auto"><b>${esc(c.name)}</b> ${esc(c.text)}</span><button type="button" class="ghost sq" data-cm="${i}" aria-label="Delete comment">${icon("close")}</button></div>`).join("")}</details>`:"");hydrate(q(".got"))};
  const setPlat=k=>{plat=k;el("platform").value=k};
  const hint=(t,dup)=>{q(".hint").innerHTML=esc(t)+(dup?` <button type="button" class="soft" data-act="openPost" data-id="${dup.id}">Open it</button>`:"")};
- const add=async l=>{const mine=form,r=await keepImages(l.filter(f=>f.type.startsWith("image/")));for(const f of l.filter(f=>!f.type.startsWith("image/"))){const k=await keepFile(f,link);if(k)r.files.push(k)}if(mine.isConnected){media.push(...r.media);files.push(...r.files);got();sync();if(!document.activeElement?.matches("input,textarea,select"))write()}};dlg.onfiles=add;
+ const add=async l=>{const mine=form,r=await keepImages(l.filter(f=>f.type.startsWith("image/")));for(const f of l.filter(f=>!f.type.startsWith("image/"))){const k=await keepFile(f,link);if(k)r.files.push(k)}if(mine.isConnected){media.push(...r.media);files.push(...r.files);got();sync();if(!document.activeElement?.matches("input,textarea,select"))write()}};dlg.onfiles=add;dlg.onlink=u=>{if(!link&&!bulk.length)setLink(u)};
  const topicNow=()=>{if(!id&&auto("topic")){el("topic").value=guessTopic([el("text").value,el("title").value,...bulk.map(b=>b.meta?.text||"")].join(" "),byName(el("who").value));el("topic").dataset.auto=1}};
  async function setLink(u){
   link=u;info=parseLink(u);meta={};const me=++seq,dup=savedAs(u);setPlat(info.platform);const w=byHandle(info);if(w||info.handle)fill("who",w?w.name:info.handle);
   if(dup&&dup.id!==id)hint("You already saved this one.",dup);else hint("");got();topicNow();sync();
+  if(info.platform==="facebook"&&!dup&&!id&&!el("text").value.trim()&&!media.length)hint("Facebook does not give text or pictures from a link. Drag the picture here, or use the Save to Dossier extension.");
   if(!/^(youtube|tiktok|x)$/.test(info.platform))return;
   if(!dup)hint("Reading the link…");const m=await readLink(u);if(me!==seq||!form.isConnected)return;if(!dup)hint(m?"Filled in from the link.":"");if(!m)return;
   meta=m;const k=byHandle({platform:info.platform,handle:m.handle||info.handle});fill("who",k?k.name:m.author);if(!el("title").value)el("title").value=m.title;if(!el("text").value.trim()&&info.platform!=="youtube")el("text").value=m.text;topicNow();sync();
@@ -140,6 +141,7 @@ function postForm(id,preset={}){
   const b=e.target.closest("button");if(!b)return;if(b.matches("[data-unlink],[data-i],[data-file1]"))setTimeout(write);
   if(b.matches(".sug button")){const n=b.closest(".who-s")?"who":"topic";el(n).value=b.dataset.v;if(n==="who"){const a=byName(b.dataset.v)?.accounts[0];if(a&&!link)setPlat(a.platform);topicNow()}sync();(!el("who").value?el("who"):!el("topic").value?el("topic"):q("footer .solid")).focus()}
   else if(b.matches(".addimg"))pickImages(add);else if(b.matches(".addfile")){const i=$("anyFile");i.accept="";i.onchange=()=>{const l=[...i.files];i.value="";if(l.length)add(l)};i.click()}else if(b.dataset.file1){files=files.filter(f=>f.id!==+b.dataset.file1);got();sync()}else if(b.matches("[data-unlink]")){link="";info=parseLink("");seq++;hint("");got();sync()}
+  else if(b.dataset.cm){cmts.splice(+b.dataset.cm,1);got()}
   else if(b.dataset.i){const[m]=media.splice(+b.dataset.i,1);files=files.filter(f=>f.id!==m.f);got();sync()}else if(b.dataset.b){bulk=bulk.filter((_,i)=>i!==+b.dataset.b);if(!bulk.length)el("text").value="";drawBulk();sync()}
   else if(b.matches(".paste"))pasteNow();
  });

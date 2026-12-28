@@ -1,4 +1,4 @@
-# Canvas Atlas
+# Dossier
 
 A research workspace that works offline and keeps everything on your own computer.
 
@@ -57,6 +57,10 @@ Not sure where to start? Open **Example projects** from the Case page. There are
 After the first visit the live app also opens without internet.
 
 Your work is saved in your browser and nowhere else. Use **Backup** to keep a copy, or choose a folder in Settings and the app keeps a daily copy there (Chrome and Edge). You can lock it with a password, but a forgotten password cannot be recovered.
+
+## Save from Facebook
+
+Pick a post, check what was read beside it, and save its text, pictures and open comments without leaving Facebook. See [extension/README.md](extension/README.md) to add it to Chrome or Edge.
 
 ## Detailed maps
 

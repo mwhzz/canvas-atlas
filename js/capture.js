@@ -69,18 +69,80 @@ const saver=()=>{
 };
 function helpers(){
  openDialog(`<h2>Save faster</h2>
- <div class="ways"><div><h3>From any website</h3><p>Drag this button to your bookmarks bar. On a post, select its text if you like, then click it.</p><a class="solid drag" href="${esc(saver())}" draggable="true">Save to Atlas</a></div>
- <div><h3>From your phone</h3><p>Open the <a href="${HOME}" target="_blank" rel="noopener">live site</a> in Chrome on Android and choose Install app from the menu. Canvas Atlas then appears when you tap Share in other apps.</p></div>
+ <div class="ways"><div><h3>From Facebook, in one go</h3><p>Click the Dossier button in Chrome or Edge, then click a post. Check its text, pictures and comments beside it and save, without leaving Facebook.</p><p><a href="https://github.com/mwhzz/canvas-atlas/tree/main/extension#readme" target="_blank" rel="noopener">How to add the button</a></p></div>
+ <div><h3>Drag and paste</h3><p>Drag a picture from any page and drop it here. To add many comments, copy them together and paste them in the comment box of a saved post.</p></div>
+ <div><h3>From any website</h3><p>Drag this button to your bookmarks bar. On a post, select its text if you like, then click it.</p><a class="solid drag" href="${esc(saver())}" draggable="true">Save to Dossier</a></div>
+ <div><h3>From your phone</h3><p>Open the <a href="${HOME}" target="_blank" rel="noopener">live site</a> in Chrome on Android and choose Install app from the menu. Dossier then appears when you tap Share in other apps.</p></div>
  <div><h3>Keep the whole page</h3><p>In Chrome or Edge press Ctrl+S, choose Webpage, Single File, then drop that file anywhere here. The link, text and date are read from it, and the page is kept as evidence even if the post is deleted.</p></div>
  <div><h3>Many at once</h3><p>Copy several post links, one per line, and paste them anywhere here. They are saved together.</p></div></div>
  <footer><button type="button" class="solid" data-close>Done</button></footer>`,()=>{});
  dlg.querySelector(".drag").onclick=e=>{e.preventDefault();toast("Drag this to your bookmarks bar. On a phone, use the share option.")};
 }
 if(/^https?:$/.test(location.protocol)){const l=document.createElement("link");l.rel="manifest";l.href="manifest.json";document.head.append(l)}
-// Links and text dragged in from another window.
-addEventListener("dragover",e=>{if(!dlg.open)e.preventDefault()});
-addEventListener("drop",e=>{
- if(e.defaultPrevented||dlg.open)return;
- const f=[...e.dataTransfer.files],t=e.dataTransfer.getData("text/uri-list")||e.dataTransfer.getData("text/plain");
- if(!f.length&&!t)return;e.preventDefault();if(f.length)takeFiles(f);else if(!t.startsWith("javascript:"))ingest(t);
+// Comments copied from a page: a name, the words, then a line such as "3h Like Reply". Without such a line it is ordinary text.
+function readComments(raw){
+ const T="[\\d০-৯]+\\s*(?:s|m|mins?|h|hrs?|d|w|y|yrs?|সে|মি|মিনিট|ঘ|ঘণ্টা|ঘন্টা|দিন|সপ্তাহ|বছর)",B="like|reply|share|see translation|hide|edited|লাইক|উত্তর দিন|উত্তর|রিপ্লাই|শেয়ার|অনুবাদ দেখুন|সম্পাদিত";
+ const end=new RegExp(`^(?:(?:${T}|${B})(?:\\s*[·•]\\s*|\\s+|$))+$`,"i"),skip=/^(author|top fan|follow|following|admin|moderator|verified account|most relevant|all comments|newest|view (all|more|\d+).*|\d+ repl(y|ies)|see more|write a (public )?comment.*|·|•|লেখক|ফলো করুন|সবচেয়ে প্রাসঙ্গিক|সব কমেন্ট|আরও দেখুন)$/i,out=[];
+ let now=[],shut=false;
+ for(const x of raw.split(/\r?\n/)){const t=x.trim();if(!t||skip.test(t))continue;
+  if(end.test(t)){if(now.length>1)out.push({name:now[0],text:now.slice(1).join("\n"),like:0});if(now.length)shut=now.length>1;now=[];continue}
+  if(!now.length&&shut&&/^[\d০-৯][\d০-৯.,]*\s*[KM]?$/i.test(t)){out.at(-1).like=num(t);continue}
+  now.push(t)}
+ return out;
+}
+// A post sent by the browser extension in the extension folder. It waits there until it is taken here, and until any open window is closed.
+let appReady=false,taking=0,taken="";
+const callExt=()=>{if(appReady&&!dlg.open)postMessage({dossier:"ready",lang,topics:topics().slice(0,200)},"*")};
+async function fromExtension(p){
+ const old=p.direct&&/^https:\/\//.test(p.link)?savedAs(cleanUrl(p.link)):null;if(old)return addToOld(old,p);
+ const s=(v,n=20000)=>String(v||"").slice(0,n),files=[];
+ for(const[i,d]of(Array.isArray(p.images)?p.images:[]).slice(0,10).entries())if(/^data:image\/(jpeg|png|webp|gif|avif);base64,/.test(d))files.push(new File([await(await fetch(d)).blob()],`facebook-${i+1}.${d.slice(11,d.indexOf(";"))}`,{type:d.slice(5,d.indexOf(";"))}));
+ const link=/^https:\/\//.test(p.link)?cleanUrl(s(p.link)):"",kept=await keepImages(files);kept.files.forEach(f=>f.from=link);
+ const v={platform:"facebook",url:link,time:/^\d\d:\d\d$/.test(p.time)?p.time:"",topic:s(p.topic,120),text:s(p.text),guess:s(p.who,120),date:/^\d{4}-\d\d-\d\d$/.test(p.date)?p.date:"",...Object.fromEntries(["like","com","share","views"].map(k=>[k,s(p[k],20)])),comments:(Array.isArray(p.comments)?p.comments:[]).slice(0,300).map(c=>({name:s(c.name,120),text:s(c.text),like:num(c.like)})).filter(c=>c.text),...kept};if(p.direct)return saveDirect(v,p.kind==="person"?"person":"company");
+ postForm(0,v);
+ if(p.missed)toast("Some pictures could not be read. Drag them here from the post.");
+}
+// Checked on Facebook already, so it is saved without asking again.
+function saveDirect(v,type){
+ const l=parseLink(v.url),name=v.guess.trim()||"Someone";
+ change(()=>{
+  let w=byHandle(l)||byPoster(name);if(!w){w={id:uid(),name,type,field:"",country:"",bio:"",avatar:null,accounts:[]};db.profiles.push(w)}
+  const a=w.accounts.find(a=>a.platform==="facebook");if(!a)w.accounts.push({platform:"facebook",handle:l.handle,url:l.profileUrl,followers:0});else if(!a.handle&&l.handle)Object.assign(a,{handle:l.handle,url:l.profileUrl});
+  db.posts.push({id:uid(),saved:Date.now(),old:[],trust:"",source:"",why:"",profile:w.id,platform:"facebook",topic:v.topic||guessTopic(v.text,w),area:"",date:v.date,time:v.time,link:v.url,title:"",text:v.text,media:v.media,files:v.files,like:num(v.like),com:num(v.com),share:num(v.share),views:num(v.views),comments:v.comments.map(c=>({id:uid(),...c,name:c.name||"Someone"}))});idx=null;
+ });
+ toast("Saved from Facebook",["Undo",undo]);return{state:"saved"};
+}
+function addToOld(o,p){
+ const k=c=>c.name+"\n"+c.text,have=new Set(o.comments.map(k)),l=(Array.isArray(p.comments)?p.comments:[]).slice(0,300).map(c=>({id:uid(),name:String(c.name||"Someone").slice(0,120),text:String(c.text||"").slice(0,20000),like:num(c.like)})).filter(c=>c.text&&!have.has(k(c)));
+ if(l.length)change(()=>postOf(o.id).comments.push(...l));toast(l.length?`${plural(l.length,"comment")} added`:"You already saved this one.");return{state:"old",added:l.length};
+}
+addEventListener("message",async e=>{
+ if(e.source!==window||e.data?.dossier!=="post"||!appReady||!e.data.post||taking||e.data.post.id===taken)return;
+ if(dlg.open)return toast("Another post is waiting. It opens when you finish this one.");
+ taking=1;taken=e.data.post.id;try{const r=await fromExtension(e.data.post);postMessage({dossier:"got",id:e.data.post.id,...r},"*")}catch(x){taken="";throw x}finally{taking=0}setTimeout(callExt,300)
+});
+dlg.addEventListener("close",()=>setTimeout(callExt,300));
+
+// Links, text and pictures dragged in from another window. A picture from a website can come as a file or only as its address.
+const pageImages=h=>h?uniq([...new DOMParser().parseFromString(h,"text/html").images].map(i=>i.getAttribute("src")||"").filter(u=>/^(https?:|data:image\/)/.test(u))).slice(0,10):[];
+async function getImages(l){
+ const out=[];for(const u of l)try{const b=await(await fetch(u,{credentials:"omit",referrerPolicy:"no-referrer"})).blob();if(/^image\//.test(b.type))out.push(new File([b],"picture."+b.type.slice(6).split("+")[0],{type:b.type}))}catch(e){}
+ if(!out.length)toast("This site did not hand over the picture. Right-click it, choose Copy image, then press Ctrl+V here.");return out;
+}
+function dragged(e){
+ const d=e.dataTransfer,files=[...d.files],pics=files.length?[]:pageImages(d.getData("text/html")),u=d.getData("text/uri-list").split(/\r?\n/).find(x=>/^https?:/.test(x))||"";
+ return{files,pics,text:d.getData("text/plain"),link:u&&parseLink(cleanUrl(u)).platform!=="web"&&!/\.(jpe?g|png|webp|gif)$/i.test(u.split("?")[0])?cleanUrl(u):""};
+}
+addEventListener("dragover",e=>{if(!dlg.open||dlg.onfiles&&(!e.target.matches?.("input,textarea")||[...e.dataTransfer.types].some(t=>t==="Files"||t==="text/html")))e.preventDefault()});
+addEventListener("drop",async e=>{
+ if(e.defaultPrevented)return;
+ if(dlg.open){
+  const typing=e.target.matches?.("input,textarea"),g=dragged(e),post=dlg.onlink,take=dlg.onfiles;
+  if(!g.files.length&&!g.pics.length&&typing)return;e.preventDefault();if(!take)return;
+  if(post&&g.link)post(g.link);const l=g.files.length?g.files:await getImages(g.pics),ok=post?l:l.filter(f=>f.type.startsWith("image/"));if(ok.length&&dlg.onfiles===take)take(ok);return;
+ }
+ const g=dragged(e),t=e.dataTransfer.getData("text/uri-list")||g.text;if(!g.files.length&&!g.pics.length&&!t)return;e.preventDefault();
+ if(g.files.length&&!(g.link&&g.files.every(f=>f.type.startsWith("image/"))))return takeFiles(g.files);
+ if(g.files.length||g.pics.length){const l=g.files.length?g.files:await getImages(g.pics);if(l.length&&!dlg.open)return postForm(0,{...(g.link?{url:g.link}:{}),...await keepImages(l)});if(!g.link)return}
+ if(t&&!t.startsWith("javascript:"))ingest(g.link||t);
 });

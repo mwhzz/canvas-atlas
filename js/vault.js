@@ -31,7 +31,7 @@ async function lockNow(){await flush();await saving;channel?.postMessage({lock:1
 
 function lockScreen(w){
  return new Promise(done=>{
-  const el=document.createElement("div");el.id="lock";el.innerHTML=`<form><span class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16.500l5-6 3.500 3.500L20 6"/></svg>Canvas Atlas</span><label>Password<input type="password" autocomplete="current-password" autofocus></label><p class="err" role="alert" hidden></p><button class="solid">Unlock</button><small>The password cannot be recovered. Without it, use a backup.</small></form>`;document.body.append(el);
+  const el=document.createElement("div");el.id="lock";el.innerHTML=`<form><span class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19.500v-15h4.500l2 2.500h1.250a6.250 6.250 0 0 1 0 12.500zM9 13.250h4.500"/></svg>Dossier</span><label>Password<input type="password" autocomplete="current-password" autofocus></label><p class="err" role="alert" hidden></p><button class="solid">Unlock</button><small>The password cannot be recovered. Without it, use a backup.</small></form>`;document.body.append(el);
   const i=el.querySelector("input"),b=el.querySelector("button"),e=el.querySelector(".err");i.focus();
   el.querySelector("form").onsubmit=async ev=>{ev.preventDefault();b.disabled=true;b.textContent="Unlocking…";e.hidden=true;const raw=canLock()&&await openWrap(i.value,w);b.disabled=false;b.textContent="Unlock";
    if(!raw){e.textContent=canLock()?"That password is not right.":"Open this page over HTTPS to unlock it.";e.hidden=false;i.select();return}

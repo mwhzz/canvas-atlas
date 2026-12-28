@@ -1,0 +1,243 @@
+// Lets the person point at one post, then reads that post from the screen. Nothing is opened, scrolled or clicked for them.
+(()=>{
+if(window.dossierPick){window.dossierPick();return}
+let bn=/^bn/i.test(document.documentElement.lang||navigator.language),topics=[];const say=(en,b)=>bn?b:en;
+// Fails quietly when the extension was updated while this page was open.
+const send=async m=>{try{return await chrome.runtime.sendMessage(m)}catch(e){return null}};
+const ART='[role="article"]',UNIT='[aria-posinset],[data-pagelet^="FeedUnit"],[data-pagelet^="TimelineFeedUnit"]';
+const MSG='[data-ad-rendering-role="story_message"],[data-ad-comet-preview="message"],[data-ad-preview="message"]';
+const NAME='[data-ad-rendering-role="profile_name"]',VIEWER=/^\/(photo|reel|watch)|\/(videos|photos)\//,BIG='img[data-visualcompletion="media-vc-image"]';
+const MORE=/^(see more|আরও দেখুন|আরো দেখুন)$/i,clean=s=>(s||"").replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g,"").trim();
+const isNote=a=>/comment|reply|কমেন্ট|মন্তব্য|উত্তর/i.test(a.getAttribute("aria-label")||"");
+const seen=e=>{const r=e.getBoundingClientRect();return r.width>1&&r.height>1};
+const text=e=>clean(e?.innerText);
+
+// Comments are articles inside the article of the post, so the outermost one is the post.
+function postAt(el){
+ let best=el?.closest(UNIT);if(best)return best;
+ for(let e=el?.closest(ART);e;e=e.parentElement?.closest(ART))best=e;
+ if(best&&!isNote(best))return best;
+ const box=el?.closest('[role="dialog"]')||(postLink(location.href)?el?.closest('[role="main"]'):null);if(box?.querySelector(MSG))return box;
+ // Some pages do not mark their posts. There, a post is the largest part of the page with one author in it.
+ for(let e=el;e&&e!==document.body;e=e.parentElement){const n=e.querySelectorAll(NAME).length;if(n>1)break;if(n===1)best=e}
+ if(best&&!isNote(best))return best;
+ return VIEWER.test(location.pathname)&&el?document.body:null;
+}
+function postLink(h){
+ try{
+  const u=new URL(h,location.href);if(!/(^|\.)facebook\.com$/.test(u.hostname))return"";
+  if(!/\/(posts|permalink|videos|reel)\/[^/]+|\/(permalink|story)\.php|\/photo(\.php)?\/?$|\/watch\/?$/.test(u.pathname))return"";
+  if(/\/(permalink|story)\.php/.test(u.pathname)&&!u.searchParams.get("story_fbid"))return"";
+  if(/\/photo/.test(u.pathname)&&!u.searchParams.get("fbid")||/\/watch/.test(u.pathname)&&!u.searchParams.get("v"))return"";
+  const keep=["story_fbid","id","fbid","v"];[...u.searchParams.keys()].forEach(k=>keep.includes(k)||u.searchParams.delete(k));u.hash="";return u.href;
+ }catch(e){return""}
+}
+// One comment that is open on the screen.
+function note(a){
+ const own=e=>e.closest(ART)===a,name=[...a.querySelectorAll("a[href]")].filter(own).map(text).find(s=>s&&!dateOf(s))||"";
+ const box=[...a.querySelectorAll('div[dir="auto"]')].filter(e=>own(e)&&!e.closest('[role="button"],[role="textbox"],form')&&!e.parentElement.closest('div[dir="auto"]')&&text(e)!==name);
+ const like=[...a.querySelectorAll("[aria-label]")].filter(own).map(e=>/([\d০-৯][\d০-৯.,]*\s*[KM]?)\s*(reactions?|টি প্রতিক্রিয়া|জন)/i.exec(e.getAttribute("aria-label"))?.[1]).find(Boolean)||"";
+ return{name:name.slice(0,120),text:box.map(text).filter(Boolean).join("\n").replace(/\s*(see more|আরও দেখুন)$/i,""),like};
+}
+// Only dates that are written out for the reader are used. An unclear one is left empty rather than guessed.
+function dateOf(s){
+ s=clean(s).replace(/[০-৯]/g,c=>c.charCodeAt(0)-0x9e6);const now=new Date,iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`,back=ms=>iso(new Date(now-ms));
+ let m=/^(\d+)\s*(m|mins?|minutes?|h|hrs?|hours?|d|days?|w|weeks?|মিনিট|ঘণ্টা|ঘন্টা|দিন|সপ্তাহ)(\s*(ago|আগে))?$/i.exec(s);
+ if(m)return back(m[1]*(/^(m|মি)/i.test(m[2])?6e4:/^(h|ঘ)/i.test(m[2])?36e5:/^(d|দি)/i.test(m[2])?864e5:6048e5));
+ if(/^(just now|এইমাত্র)$/i.test(s))return iso(now);if(/^(yesterday|গতকাল)/i.test(s))return back(864e5);
+ const EN=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"],BN=["জানু","ফেব","মার্চ","এপ্রি","মে","জুন","জুল","আগ","সেপ","অক্ট","নভে","ডিসে"];
+ const mon=w=>{const e=EN.indexOf(w.slice(0,3).toLowerCase());return e>=0?e:BN.findIndex(b=>w.startsWith(b))};
+ const W="([A-Za-z\\u0980-\\u09ff]{2,})";let d,w,y;
+ if(m=new RegExp(`^(?:${W},?\\s+)?(\\d{1,2})\\s+${W}(?:,?\\s+(\\d{4}))?(?=$|[\\s,])`).exec(s)){d=m[2];w=m[3];y=m[4]}
+ if((!w||mon(w)<0)&&(m=new RegExp(`^(?:${W},\\s+)?${W}\\s+(\\d{1,2})(?:,?\\s+(\\d{4}))?(?=$|[\\s,])`).exec(s))){w=m[2];d=m[3];y=m[4]}
+ if(!w||mon(w)<0||d<1||d>31)return"";
+ const r=new Date(y||now.getFullYear(),mon(w),d);if(!y&&r>now)r.setFullYear(r.getFullYear()-1);return iso(r);
+}
+const timeOf=s=>{const m=/(\d{1,2}):(\d\d)\s*(am|pm)?/i.exec(clean(s).replace(/[০-৯]/g,c=>c.charCodeAt(0)-0x9e6).replace(/\u202f/g," "));if(!m)return"";let h=+m[1];if(m[3])h=h%12+(/pm/i.test(m[3])?12:0);return h<24?String(h).padStart(2,"0")+":"+m[2]:""};
+function read(post){
+ const inner=[...post.querySelectorAll(ART)].filter(a=>a!==post&&(isNote(a)||a.parentElement.closest(ART)));
+ const own=e=>!inner.some(a=>a.contains(e)),all=s=>[...post.querySelectorAll(s)].filter(own);
+ let msg=all(MSG)[0];if(msg)msg=all(MSG).reduce((a,b)=>text(b).length>text(a).length?b:a);
+ else msg=all('div[dir="auto"]').filter(e=>seen(e)&&!e.closest('h1,h2,h3,h4,a,[role="button"],[role="textbox"],form')).sort((a,b)=>text(b).length-text(a).length)[0];
+ const more=msg&&[...msg.querySelectorAll('[role="button"]')].find(b=>MORE.test(text(b)));
+ const words=text(msg).replace(/(…|\.\.\.)?\s*(see more|আরও দেখুন|আরো দেখুন)$/i,"").replace(/\s*(see less|কম দেখুন)$/i,"").trim();
+ const name=all('[data-ad-rendering-role="profile_name"]')[0]||all("h2,h3,h4").find(h=>h.querySelector("a,strong")&&text(h));
+ const who=text(name?.querySelector("strong")||name?.querySelector("a")||name).split("\n")[0].slice(0,120);
+ // A post's own link comes before the links of its photos.
+ const as=all("a[href]").filter(a=>!msg?.contains(a)),links=as.map(a=>postLink(a.href)).filter(Boolean),rank=u=>/\/posts\/|permalink|story/.test(u)?0:/videos|reel|watch/.test(u)?1:2;
+ const here=postLink(location.href),link=(here&&!post.matches(UNIT)?here:"")||links.sort((a,b)=>rank(a)-rank(b))[0]||"";
+ let date="",time="";for(const a of as.filter(a=>postLink(a.href)||/[?&]__cft__/.test(a.href))){const s=[a.getAttribute("aria-label"),text(a)].find(dateOf);if(s){date=dateOf(s);time=timeOf(s);break}}
+ // Resting the mouse on the time of a post makes Facebook show the full date.
+ const tip=[...document.querySelectorAll('[role="tooltip"]')].map(text).find(s=>dateOf(s)&&/\d{4}|[০-৯]{4}/.test(s));
+ if(tip&&as.some(a=>a.matches(":hover")||a.getAttribute("aria-describedby"))){date=dateOf(tip);time=timeOf(tip)}
+ // Who can see it, from the label of the small icon beside the date.
+ const mark=all("[aria-label],svg title").map(e=>clean(e.getAttribute("aria-label")||e.textContent)).filter(s=>/^shared with|শেয়ার করা হয়েছে|এর সাথে শেয়ার/i.test(s)).join(" ");
+ const open=!mark?"unknown":/public|পাবলিক|সবাই|সর্বজনীন/i.test(mark)?"public":"private";
+ const N="([\\d০-৯][\\d০-৯.,]*\\s*[KMB]?)",count={},lines=(post.innerText||"").split("\n").map(clean),took=(k,v)=>{if(v&&!count[k])count[k]=v.trim()};
+ const skip=new Set([...text(msg).split("\n").map(clean),...inner.flatMap(a=>text(a).split("\n").map(clean))]);
+ lines.forEach((l,i)=>{
+  if(/^(all reactions|সব প্রতিক্রিয়া|সকল প্রতিক্রিয়া):?$/i.test(l))took("like",new RegExp(`^${N}$`,"i").exec(lines[i+1]||"")?.[1]);if(skip.has(l))return;
+  took("com",new RegExp(`^${N}\\s*(comments?|টি কমেন্ট|টি মন্তব্য|কমেন্ট|মন্তব্য)$`,"i").exec(l)?.[1]);took("share",new RegExp(`^${N}\\s*(shares?|টি শেয়ার|শেয়ার)$`,"i").exec(l)?.[1]);took("views",new RegExp(`^${N}\\s*(views?|plays?|ভিউ)$`,"i").exec(l)?.[1]);
+ });
+ const big=VIEWER.test(location.pathname)?[...document.querySelectorAll(BIG)].filter(seen):[],pics=big.length?big:all("img").filter(i=>{const r=i.getBoundingClientRect();return i.complete&&r.width>=140&&r.height>=100&&i.naturalWidth>=140&&!msg?.contains(i)&&/^https:/.test(i.currentSrc||i.src)});
+ const vids=all("video").filter(seen),left=all("div,span").map(e=>e.childElementCount?"":clean(e.textContent)).find(s=>/^\+\s?[\d০-৯]+$/.test(s))||"";
+ return{more:!!more,open,vids,left,pics:pics.filter((p,i)=>pics.findIndex(q=>q.src===p.src)===i).slice(0,10),post:{text:words,who,link,date,time,...count,comments:inner.filter(a=>isNote(a)&&seen(a)).map(note).filter(c=>c.text).slice(0,300)}};
+}
+
+const asData=b=>new Promise((ok,no)=>{const r=new FileReader;r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(b)});
+const load=src=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>ok(i);i.onerror=no;i.src=src});
+// The picture the browser has already shown. If it cannot be read, the part of the screen that shows it is used.
+async function picture(img){
+ if(img.tagName==="VIDEO"){try{const c=document.createElement("canvas");c.width=img.videoWidth;c.height=img.videoHeight;if(c.width){c.getContext("2d").drawImage(img,0,0);return c.toDataURL("image/jpeg",.92)}}catch(e){}}
+ else try{const r=await fetch(img.currentSrc||img.src,{cache:"force-cache",credentials:"omit"}),b=await r.blob();if(r.ok&&/^image\//.test(b.type)&&b.size<8e6)return asData(b)}catch(e){}
+ try{
+  const r=img.getBoundingClientRect(),x=Math.max(0,r.left),y=Math.max(0,r.top),w=Math.min(innerWidth,r.right)-x,h=Math.min(innerHeight,r.bottom)-y;if(w<80||h<80)return null;
+  host.style.visibility="hidden";await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));const s=await send({do:"shot"});host.style.visibility="";if(!s?.url)return null;
+  const p=await load(s.url),k=p.width/innerWidth,c=document.createElement("canvas");c.width=w*k;c.height=h*k;c.getContext("2d").drawImage(p,x*k,y*k,w*k,h*k,0,0,c.width,c.height);return c.toDataURL("image/jpeg",.92);
+ }catch(e){host.style.visibility="";return null}
+}
+
+// The panel and the frame. Built without HTML strings, so nothing on the page can end up in it as code.
+const h=(tag,o={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(o))k.startsWith("on")?e.addEventListener(k.slice(2),v):k in e&&k!=="list"?e[k]=v:e.setAttribute(k,v);e.append(...kids.flat().filter(x=>x||x===0));return e};
+document.querySelectorAll("dossier-save").forEach(e=>e.remove());
+const host=document.createElement("dossier-save"),root=host.attachShadow({mode:"closed"}),css=new CSSStyleSheet;
+css.replaceSync(`:host{all:initial;--b:#fff;--t:#0b0b0b;--m:#66666a;--l:#e4e4e3;--f:#f3f3f2;--s:#0b0b0b;--st:#fff;--a:#c2410c}:host(.dark){--b:#1c1c1e;--t:#f4f4f5;--m:#a8a8ad;--l:#38383b;--f:#2a2a2d;--s:#f4f4f5;--st:#0b0b0b;--a:#ff9a66}
+*{box-sizing:border-box;font:400 14px/1.45 system-ui,"Segoe UI","Noto Sans Bengali",sans-serif}
+.ring{position:fixed;border:3px solid #ff7a33;border-radius:12px;pointer-events:none;z-index:2147483646}
+.pill{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:2147483647;background:#0b0b0b;color:#fff;padding:12px 18px;border-radius:14px;box-shadow:0 8px 30px #0006;max-width:min(560px,90vw);font-weight:500;font-size:15px;display:flex;gap:14px;align-items:center}.pill button{background:#ffffff24;color:#fff;border:0;border-radius:9px;padding:7px 12px;cursor:pointer;white-space:nowrap;font-weight:500}
+.panel{position:fixed;top:68px;right:16px;width:min(370px,calc(100vw - 32px));max-height:calc(100vh - 84px);z-index:2147483647;background:var(--b);color:var(--t);border-radius:18px;box-shadow:0 12px 48px #0005,0 0 0 1px var(--l);display:flex;flex-direction:column}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 12px 8px 18px}header b{font-size:17px;font-weight:600}
+.body{overflow:auto;overscroll-behavior:contain;padding:4px 18px 14px;display:grid;gap:12px;flex:1;min-height:0}
+label{display:grid;gap:4px;min-width:0}label>span{color:var(--m);font-size:13px}input,textarea{width:100%;min-width:0;border:1px solid var(--l);background:var(--b);color:var(--t);border-radius:10px;padding:8px 10px;color-scheme:light}:host(.dark) input,:host(.dark) textarea{color-scheme:dark}textarea{resize:vertical;min-height:84px}
+:focus-visible{outline:2px solid #ff7a33;outline-offset:1px}.two{display:grid;grid-template-columns:1.25fr 1fr;gap:10px}
+.kind{display:flex;gap:6px}.kind button,.link{border:0;background:var(--f);color:var(--t);border-radius:9px;padding:6px 12px;cursor:pointer}.kind [aria-pressed=true]{background:var(--s);color:var(--st)}
+.pics{display:flex;flex-wrap:wrap;gap:8px}.pics div{position:relative}.pics img{width:74px;height:74px;object-fit:cover;border-radius:10px;display:block;background:var(--f)}
+.x{border:0;background:none;color:var(--m);cursor:pointer;border-radius:8px;width:30px;height:30px;font-size:18px;line-height:1;flex:none}.pics .x{position:absolute;top:3px;right:3px;width:24px;height:24px;background:#000b;color:#fff;font-size:15px}
+summary{cursor:pointer;font-weight:500}.notes>div{display:flex;gap:6px;justify-content:space-between;align-items:start;padding:5px 0;overflow-wrap:anywhere;white-space:pre-wrap}.notes b{font-weight:600}
+ul{margin:0;padding:10px 12px 10px 28px;background:var(--f);border-radius:12px;display:grid;gap:5px;font-size:13px}ul:empty{display:none}.mute{color:var(--m);font-size:13px;margin:0}.err{color:var(--a);margin:0}.err:empty{display:none}
+footer{padding:12px 18px 14px;border-top:1px solid var(--l);display:grid;gap:8px}.row{display:flex;gap:8px}.go{flex:1;border:0;background:var(--s);color:var(--st);border-radius:11px;height:42px;font-weight:600;cursor:pointer}.go:disabled{opacity:.55;cursor:default}.soft{border:0;background:var(--f);color:var(--t);border-radius:11px;height:42px;padding:0 14px;cursor:pointer}.tiny{border:0;background:none;color:var(--m);font-size:12.5px;text-decoration:underline;cursor:pointer;padding:2px;justify-self:start}[hidden]{display:none!important}`);
+root.adoptedStyleSheets=[css];
+const ring=h("div",{className:"ring",hidden:true}),pill=h("div",{className:"pill",role:"status",hidden:true});root.append(ring,pill);
+const show=()=>{host.classList.toggle("dark",document.documentElement.classList.contains("__fb-dark-mode"));if(!host.isConnected)document.documentElement.append(host)};
+let pillEnd=0;
+const tell=(s,btn,ms)=>{show();clearTimeout(pillEnd);pill.replaceChildren(h("span",{},s),...(btn?[btn]:[]));pill.hidden=false;if(ms)pillEnd=setTimeout(()=>{pill.hidden=true;tidy()},ms)};
+const tidy=()=>{if(!picking&&!S&&pill.hidden)host.remove()};
+
+// Step 1: point at a post.
+let picking=false,now=null,xy=[0,0],S=null;
+const draw=e=>{const r=e?.isConnected&&e!==document.body&&e.getBoundingClientRect();ring.hidden=!r;if(r)Object.assign(ring.style,{left:r.left-3+"px",top:r.top-3+"px",width:r.width+6+"px",height:r.height+6+"px"})};
+const look=()=>{now=postAt(document.elementFromPoint(...xy));draw(now)};
+const move=e=>{xy=[e.clientX,e.clientY];look()};
+const OPENS=/^(see more|আরও দেখুন|আরো দেখুন|view .*(comment|repl).*|.*\d+ (comments?|repl(y|ies))|most relevant|newest|all comments|.*(টি কমেন্ট|টি মন্তব্য|টি উত্তর).*|আরও .*(কমেন্ট|মন্তব্য|উত্তর).*|সব কমেন্ট.*|সবচেয়ে প্রাসঙ্গিক)$/i;
+// Buttons that only open more of the text or the comments keep working while pointing.
+const passes=e=>{if(e.target===host)return true;const b=e.target.closest?.('[role="button"],[role="menuitem"]');return b&&OPENS.test(text(b).replace(/\s+/g," "))};
+const block=e=>{if(passes(e))return;e.preventDefault();e.stopImmediatePropagation()};
+const EV=["pointerdown","mousedown","pointerup","mouseup"];
+function endPick(){picking=false;now=null;ring.hidden=true;pill.hidden=true;removeEventListener("mousemove",move,true);removeEventListener("scroll",look,true);removeEventListener("click",choose,true);EV.forEach(k=>removeEventListener(k,block,true));tidy()}
+function pick(note){
+ closePanel();if(!picking){picking=true;addEventListener("mousemove",move,true);addEventListener("scroll",look,true);addEventListener("click",choose,true);EV.forEach(k=>addEventListener(k,block,true))}
+ tell((note?note+" ":"")+say("Click the post you want to save.","যে পোস্টটি সেভ করবেন সেটিতে ক্লিক করুন।"),h("button",{type:"button",onclick:endPick},say("Cancel","বাতিল")));
+}
+function choose(e){
+ if(passes(e))return;block(e);if(!e.isTrusted)return;move(e);
+ if(!now)return pick(say("No post here.","এখানে কোনো পোস্ট নেই।"));openPanel(now);
+}
+
+// Step 2: see what was read, fix it, save it. The post stays usable, and what the person opens there is added here.
+const key=c=>c.name+"\n"+c.text;
+function openPanel(post){
+ const r=read(post);
+ if(r.open==="private")return pick(say("That post is not public, so it cannot be saved.","ওই পোস্টটি পাবলিক নয়, তাই সেভ করা যাবে না।"));
+ endPick();closePanel();
+ const s=S={el:post,v:{},own:new Set,notes:new Map,cut:new Set,pics:[],seen:new Set,kind:"company",busy:false,r};
+ const field=(k,label,o={},tag="input")=>h("label",{},h("span",{},label),s[k]=h(tag,{autocomplete:"off",dir:"auto",...o,oninput:()=>{s.own.add(k);hints()}}));
+ const kind=(k,t)=>h("button",{type:"button","aria-pressed":String(s.kind===k),onclick:e=>{s.kind=k;[...e.currentTarget.parentElement.children].forEach(b=>b.setAttribute("aria-pressed",String(b===e.currentTarget)))}},t);
+ s.panel=h("section",{className:"panel",role:"dialog","aria-label":say("Save to Dossier","Dossier-এ সেভ")},
+  h("header",{},h("b",{},say("Save to Dossier","Dossier-এ সেভ")),h("button",{className:"x",type:"button","aria-label":say("Close","বন্ধ করুন"),onclick:()=>{closePanel();tidy()}},"×")),
+  h("div",{className:"body"},
+   s.hint=h("ul"),field("who",say("Who posted it","কে পোস্ট করেছে")),h("div",{className:"kind"},kind("company",say("Page or company","পেজ বা কোম্পানি")),kind("person",say("Person","ব্যক্তি"))),
+   field("text",say("Text","লেখা"),{rows:4},"textarea"),s.picBox=h("div",{className:"pics"}),s.addPic=h("button",{type:"button",className:"link",hidden:true,onclick:()=>addPics([...document.querySelectorAll(BIG)].filter(seen))},say("Add the open picture","খোলা ছবিটি যোগ করুন")),
+   h("div",{className:"two"},field("date",say("Date","তারিখ"),{type:"date"}),field("time",say("Time","সময়"),{type:"time"})),
+   field("topic",say("Topic (optional)","টপিক (ঐচ্ছিক)"),{list:"tp"}),h("datalist",{id:"tp"},topics.map(t=>h("option",{value:t}))),
+   s.noteBox=h("details",{className:"notes"}),s.nums=h("p",{className:"mute"})),
+  h("footer",{},s.err=h("p",{className:"err",role:"alert"}),h("div",{className:"row"},s.go=h("button",{type:"button",className:"go",onclick:()=>save(true)},say("Save","সেভ")),h("button",{type:"button",className:"soft",onclick:()=>pick()},say("Pick another","অন্যটি বাছুন"))),
+   h("div",{className:"row"},h("button",{type:"button",className:"tiny",onclick:()=>save(false)},say("Open in Dossier to add more","আরও তথ্য দিতে Dossier-এ খুলুন")),h("button",{type:"button",className:"tiny",onclick:report},say("Something missing?","কিছু বাদ পড়েছে?")))));
+ root.append(s.panel);show();take(r);s.go.focus();s.tick=setInterval(watch,900);
+}
+function closePanel(){if(!S)return;clearInterval(S.tick);S.panel.remove();S=null}
+function take(r){
+ const s=S;s.r=r;
+ for(const k of["who","text","date","time"]){const v=r.post[k];if(v&&!s.own.has(k)&&(k!=="text"||v.length>s.text.value.length)&&s[k].value!==v)s[k].value=v}
+ for(const k of["like","com","share","views","link"])if(r.post[k])s.v[k]=r.post[k];
+ let more=false;for(const c of r.post.comments)if(!s.cut.has(key(c))&&!s.notes.has(key(c))){s.notes.set(key(c),c);more=true}
+ if(more||!s.noteBox.childElementCount)drawNotes();addPics([...r.pics,...r.vids]);hints();
+}
+function watch(){
+ const s=S;if(!s||s.busy)return;
+ const big=[...document.querySelectorAll(BIG)].filter(seen);s.addPic.hidden=!big.some(i=>!s.seen.has(i.currentSrc||i.src));
+ if(!s.el.isConnected||s.el===document.body)return;
+ // Facebook reuses parts of the page while scrolling. If another post is there now, leave what was read alone.
+ const r=read(s.el);if(s.r.post.who&&r.post.who!==s.r.post.who||s.v.link&&r.post.link&&/\/posts\/|permalink|story|videos|reel/.test(s.v.link)&&r.post.link!==s.v.link)return;take(r);
+}
+async function addPics(l){
+ const s=S;for(const i of l){const k=i.tagName==="VIDEO"?"video"+(s.r.vids.indexOf(i)):i.currentSrc||i.src;if(s.seen.has(k)||s.pics.length>=10)continue;s.seen.add(k);
+  const p={data:null};s.pics.push(p);p.wait=picture(i).then(d=>{p.data=d;if(!d){s.pics.splice(s.pics.indexOf(p),1);s.missed=(s.missed||0)+1}if(S===s){drawPics();hints()}});await p.wait}
+}
+const drawPics=()=>S.picBox.replaceChildren(...S.pics.filter(p=>p.data).map(p=>h("div",{},h("img",{src:p.data,alt:""}),h("button",{type:"button",className:"x","aria-label":say("Remove picture","ছবি সরান"),onclick:()=>{S.pics.splice(S.pics.indexOf(p),1);drawPics()}},"×"))));
+function drawNotes(){
+ const s=S,n=s.notes.size;s.noteBox.hidden=!n;
+ s.noteBox.replaceChildren(h("summary",{},say(`${n} ${n===1?"comment":"comments"}`,`${n}টি কমেন্ট`)),...[...s.notes].map(([k,c])=>h("div",{},h("span",{dir:"auto"},h("b",{},c.name)," "+c.text),h("button",{type:"button",className:"x","aria-label":say("Remove comment","কমেন্ট সরান"),onclick:()=>{s.notes.delete(k);s.cut.add(k);drawNotes();hints()}},"×"))));
+}
+// Says only what is still missing, and how to get it.
+function hints(){
+ const s=S,r=s.r,l=[];
+ if(r.open==="unknown")l.push(say("Could not tell if this post is public. Save it only if it is.","পোস্টটি পাবলিক কি না বোঝা যায়নি। পাবলিক হলে তবেই সেভ করুন।"));
+ if(r.more&&!s.own.has("text"))l.push(say("Part of the text is hidden. Click “See more” on the post.","লেখার কিছু অংশ লুকানো। পোস্টে “আরও দেখুন”-এ ক্লিক করুন।"));
+ if(!s.date.value)l.push(say("No date yet. Rest the mouse on the time of the post, or type it.","তারিখ পাওয়া যায়নি। পোস্টের সময়ের ওপর মাউস রাখুন, অথবা লিখে দিন।"));
+ if(r.left)l.push(say(`${r.left} more pictures. Open one on the post, then add it here.`,`আরও ${r.left}টি ছবি আছে। পোস্টে একটি খুলে এখানে যোগ করুন।`));
+ if(s.missed)l.push(say("Some pictures could not be read. Drag them into Dossier after saving.","কিছু ছবি পড়া যায়নি। সেভ করার পর সেগুলো টেনে Dossier-এ নিন।"));
+ if(r.vids.length)l.push(say("Videos are saved as one still picture.","ভিডিওর শুধু একটি স্থির ছবি সেভ হয়।"));
+ if(s.v.com&&!/^[0০]/.test(s.v.com)&&!s.notes.size)l.push(say(`${s.v.com} comments. Open the ones you want on the post and they are added here.`,`${s.v.com}টি কমেন্ট আছে। যেগুলো চান পোস্টে খুলুন, এখানে যোগ হয়ে যাবে।`));
+ if(s.last!==l.join()){s.last=l.join();s.hint.replaceChildren(...l.map(t=>h("li",{},t)))}
+ const v=s.v;s.nums.textContent=[v.like&&say(v.like+" likes",v.like+" লাইক"),v.com&&say(v.com+" comments",v.com+" কমেন্ট"),v.share&&say(v.share+" shares",v.share+" শেয়ার"),v.views&&say(v.views+" views",v.views+" ভিউ")].filter(Boolean).join(" · ");
+}
+async function save(direct){
+ const s=S;if(!s||s.busy)return;s.err.textContent="";
+ if(!s.who.value.trim()){s.err.textContent=say("Add who posted this.","কে পোস্ট করেছে লিখুন।");return s.who.focus()}
+ if(!s.text.value.trim()&&!s.pics.length){s.err.textContent=say("Add some text or a picture first.","আগে কিছু লেখা বা ছবি দিন।");return s.text.focus()}
+ s.busy=true;s.go.disabled=true;s.go.textContent=say("Saving…","সেভ হচ্ছে…");await Promise.all(s.pics.map(p=>p.wait));
+ const a=await send({do:"save",post:{direct,kind:s.kind,...s.v,who:s.who.value.trim(),text:s.text.value.trim(),date:s.date.value,time:s.time.value,topic:s.topic.value.trim(),comments:[...s.notes.values()],images:s.pics.map(p=>p.data).filter(Boolean),missed:s.missed||0}});
+ if(S!==s)return;
+ if(!a?.ok){s.busy=false;s.go.disabled=false;s.go.textContent=say("Save","সেভ");s.err.textContent=say("Could not save. Copy anything you typed, reload this page and try again.","সেভ হয়নি। কিছু লিখে থাকলে কপি করে রাখুন, পেজ রিলোড করে আবার চেষ্টা করুন।");return}
+ closePanel();if(!direct)return tidy();
+ const b=h("button",{type:"button",onclick:()=>{pill.hidden=true;tidy();send({do:"open"})}},say("Open Dossier","Dossier খুলুন"));
+ tell(a.state==="old"?a.added?say(`Already saved. New comments added: ${a.added}.`,`আগেই সেভ করা ছিল। নতুন ${a.added}টি কমেন্ট যোগ হয়েছে।`):say("You already saved this post.","এই পোস্ট আগেই সেভ করা আছে।"):a.state==="saved"?say("Saved to Dossier.","Dossier-এ সেভ হয়েছে।"):say("Kept here. It goes into Dossier when you open it.","রাখা হয়েছে। Dossier খুললে সেখানে চলে যাবে।"),b,7000);
+}
+// The shape of the post without its words, names or addresses, for finding out why something was not read.
+async function report(){
+ const out=[],walk=(e,d)=>{if(out.length>900||d>45)return;const a=["role","dir","aria-posinset","data-pagelet","data-ad-rendering-role","data-ad-preview","data-ad-comet-preview","data-visualcompletion"].filter(k=>e.hasAttribute(k)).map(k=>`${k}=${e.getAttribute(k).replace(/\d+/g,"0").slice(0,40)}`),l=/^(comment|reply|shared with|like|all reactions)/i.exec(e.getAttribute("aria-label")||"");if(l)a.push("label="+l[0]);else if(e.hasAttribute("aria-label"))a.push("label");const n=[...e.childNodes].filter(x=>x.nodeType===3).reduce((n,x)=>n+x.data.trim().length,0);if(a.length||n||/^(A|IMG|VIDEO|H\d)$/.test(e.tagName))out.push(" ".repeat(d)+e.tagName.toLowerCase()+(a.length?` [${a.join("; ")}]`:"")+(n?` text:${n}`:""));for(const c of e.children)walk(c,d+1)};
+ walk(S.el,0);const s=S;
+ try{await navigator.clipboard.writeText("Save to Dossier report\n"+out.join("\n"));s.err.textContent=say("A report was copied. It has no names or text. Paste it to the person who looks after Dossier.","একটি রিপোর্ট কপি হয়েছে। এতে কোনো নাম বা লেখা নেই। যিনি Dossier দেখাশোনা করেন তাকে পেস্ট করে দিন।")}catch(e){s.err.textContent=say("The report could not be copied.","রিপোর্ট কপি করা যায়নি।")}
+}
+// Facebook has one-key shortcuts, such as L for like. Typing in the panel must never reach them.
+for(const k of["keydown","keypress","keyup"])addEventListener(k,e=>{
+ if(k==="keydown"&&e.key==="Escape"&&(picking||S&&e.target===host)){e.preventDefault();e.stopImmediatePropagation();picking?endPick():(closePanel(),tidy());return}
+ if(e.target===host){e.stopImmediatePropagation();if(k==="keydown"&&e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();save(true)}}
+},true);
+// An open post on Facebook pulls the cursor back into itself, which would make the panel impossible to type in.
+for(const k of["focusin","focusout"])addEventListener(k,e=>{if(e.target===host||e.relatedTarget===host)e.stopImmediatePropagation()},true);
+for(const k of["pointerdown","mousedown","mouseup","click"])host.addEventListener(k,e=>e.stopPropagation());
+
+// Start: go straight to the post when it is clear which one is meant, otherwise ask.
+async function begin(){
+ if(picking)return endPick();if(S){closePanel();return tidy()}
+ try{const d=await chrome.storage.local.get(["lang","topics"]);if(d.lang)bn=d.lang==="bn";topics=d.topics||[]}catch(e){}
+ const hint=window.dossierHint;window.dossierHint=null;let el=null;
+ if(hint?.src)el=[...document.images].find(i=>i.currentSrc===hint.src||i.src===hint.src);
+ if(!el&&hint?.link)el=[...document.links].find(a=>a.href===hint.link);
+ if(!el&&hint?.sel)el=getSelection().anchorNode?.parentElement;
+ if(!el){const m=[...document.querySelectorAll('[role="dialog"]')].filter(d=>seen(d)&&d.querySelector(MSG)).pop()||(postLink(location.href)?document.querySelector('[role="main"]'):null);el=m?.querySelector(MSG)||(VIEWER.test(location.pathname)?document.querySelector(BIG+",video"):null)}
+ const post=el&&postAt(el);post?openPanel(post):pick();
+}
+window.dossierPick=begin;begin();
+})();

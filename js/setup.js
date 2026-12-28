@@ -39,8 +39,8 @@ function welcome(){
  if(setup)return;
  if(db.posts.length||db.profiles.length||db.notes.length||cases.list.length>1)return;
  return new Promise(done=>{
-  const el=document.createElement("section");el.id="hello";el.setAttribute("aria-label","Set up Canvas Atlas");
-  el.innerHTML=`<div><span class="logo">${$("brand").querySelector("svg").outerHTML}Canvas Atlas</span>${langPick()}<h1 tabindex="-1">What will you use it for?</h1><p>The app sets itself up around your answer. You can change it any time in Settings.</p><div class="uses">${Object.entries(USES).map(useCard).join("")}</div><p class="other">For a college or university, open <a href="${WISDOM}">Wisdom Atlas</a>.</p></div>`;
+  const el=document.createElement("section");el.id="hello";el.setAttribute("aria-label","Set up Dossier");
+  el.innerHTML=`<div><span class="logo">${$("brand").querySelector("svg").outerHTML}Dossier</span>${langPick()}<h1 tabindex="-1">What will you use it for?</h1><p>The app sets itself up around your answer. You can change it any time in Settings.</p><div class="uses">${Object.entries(USES).map(useCard).join("")}</div><p class="other">For a college or university, open <a href="${WISDOM}">Wisdom Atlas</a>.</p></div>`;
   const rest=[...document.body.children].filter(x=>!/^(SCRIPT|DIALOG)$/.test(x.tagName)&&!x.inert);rest.forEach(x=>x.inert=true);document.body.append(el);el.querySelector("h1").focus();
   el.onclick=e=>{const b=e.target.closest("[data-use]");if(!b)return;chooseUse(b.dataset.use);rest.forEach(x=>x.inert=false);go(has("case")&&setup.use!=="all"?"case":pagesOn()[0][0]);render();el.classList.add("bye");setTimeout(()=>el.remove(),320);done()};
  });

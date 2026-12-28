@@ -110,7 +110,7 @@ $("restoreFile").onchange=async e=>{
  const file=e.target.files[0];e.target.value="";if(!file)return;
  try{const d=await readBackup(file);
   openDialog(`<h2>Open this backup?</h2><p>${esc(d.name)} has ${plural(d.posts.length,"post")}. It opens as a case of its own, so nothing here changes.</p>${FOOT("Open as new case")}`,()=>{setTimeout(async()=>{const r=d.research;delete d.research;await newCase(d);await keepOldWork(r)})})}
- catch(x){if(x)toast(x.message==="cut"?"This backup is not complete. The file was cut short.":x.message==="https"?"Open this page over HTTPS to read a locked backup":"This file is not a Canvas Atlas backup")}
+ catch(x){if(x)toast(x.message==="cut"?"This backup is not complete. The file was cut short.":x.message==="https"?"Open this page over HTTPS to read a locked backup":"This file is not a Dossier backup")}
 };
 addEventListener("paste",e=>{const all=[...e.clipboardData.files],f=all.filter(f=>f.type.startsWith("image/"));if(dlg.open){if(f.length&&dlg.onfiles){e.preventDefault();dlg.onfiles(f)}return}if(all.length){e.preventDefault();page==="canvas"&&f.length?addImages(f,sel):takeFiles(all);return}
  if(e.target.closest?.("input,textarea,select"))return;
@@ -146,5 +146,5 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",e=>{let s;tr
 try{const v=JSON.parse(localStorage.getItem(PREF));if(v&&[v.x,v.y,v.z].every(Number.isFinite)){view=v;hadView=true}}catch(e){}
 if(innerWidth<760)document.body.classList.add("no-side");
 try{const v=localStorage.getItem("canvasAtlasPage");page=["canvas","world","case"].includes(v)?v:"library"}catch(e){}
-const ready=new Promise(r=>addEventListener("DOMContentLoaded",r)).then(load).then(async()=>{go(has(page)?page:pagesOn()[0][0]);render();drawView();if(!hadView)fit();document.body.classList.add("ready");startFold();await welcome();arrivals()});
+const ready=new Promise(r=>addEventListener("DOMContentLoaded",r)).then(load).then(async()=>{go(has(page)?page:pagesOn()[0][0]);render();drawView();if(!hadView)fit();document.body.classList.add("ready");startFold();await welcome();arrivals();appReady=true;callExt()});
 document.fonts?.ready.then(()=>document.querySelectorAll("textarea.in").forEach(grow));

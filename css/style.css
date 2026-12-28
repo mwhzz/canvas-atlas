@@ -72,7 +72,7 @@ small{color:var(--mute);font-size:12px}
 .bar{position:fixed;top:22px;z-index:5}
 #brand{left:22px}#actions{right:22px;display:flex;gap:8px}
 .logo{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600;letter-spacing:-.02em;padding:0 8px 0 7px;white-space:nowrap}
-.logo svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:3.600;stroke-linejoin:round;stroke-linecap:round}
+.logo svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.400;stroke-linejoin:round;stroke-linecap:round}
 #boardBtn{border-left:1px solid var(--line);border-radius:0 9px 9px 0}#boardBtn span{max-width:200px;overflow:hidden;text-overflow:ellipsis}#boardBtn .ic,#zoom .ic:not(.sq .ic){width:15px;color:var(--mute)}
 #total{padding:0 14px;gap:8px;font-size:14px}
 #tools{position:fixed;left:22px;top:50%;transform:translateY(-50%);flex-direction:column;z-index:5}

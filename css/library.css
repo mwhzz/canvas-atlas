@@ -77,3 +77,5 @@ dialog .seg label{display:block;cursor:pointer}dialog .seg{justify-self:start}
 #brand{max-width:calc(100vw - 300px)}#boardBtn{min-width:0;flex-shrink:1}
 @media(max-width:759px){#brand{max-width:none}}
 .pv:has(video) .shots{display:none}
+
+.cmts{flex-basis:100%;width:100%}.cmts summary{cursor:pointer;font-weight:500}.cmts>div{display:flex;gap:8px;align-items:start;justify-content:space-between;padding:6px 0}.cmts span{white-space:pre-wrap;overflow-wrap:anywhere}.cmts[open]{max-height:220px;overflow:auto}

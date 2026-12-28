@@ -101,4 +101,6 @@ function openPost(id){
  <div class="ca"><input name="cn" placeholder="Name" aria-label="Commenter name" autocomplete="off"><input name="ct" placeholder="What they said" aria-label="Comment" autocomplete="off"><button class="solid">Add</button></div>
  <footer><button type="button" class="ghost bad" data-act="deletePost" data-id="${p.id}">Delete</button><span></span><button type="button" class="soft" data-act="editPost" data-id="${p.id}">Edit</button><button type="button" class="soft" data-act="locate" data-id="${p.id}">${index().on.has(p.id)?"Find on canvas":"Put on canvas"}</button></footer></div>`;
  openDialog(html,d=>{if(d.ct.trim()){change(()=>postOf(id).comments.push({id:uid(),name:d.cn.trim()||"Someone",text:d.ct.trim(),like:0}));openPost(id);dlg.querySelector("[name=cn]").focus()}return false},"post-dlg");
+ // Several comments copied together are split up and added at once.
+ dlg.querySelectorAll("[name=cn],[name=ct]").forEach(i=>i.addEventListener("paste",e=>{const l=readComments(e.clipboardData.getData("text/plain"));if(!l.length)return;e.preventDefault();change(()=>postOf(id).comments.push(...l.map(c=>({id:uid(),...c}))));openPost(id);toast(`${plural(l.length,"comment")} added`,["Undo",undo])}));
 }

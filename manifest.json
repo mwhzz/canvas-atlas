@@ -1,6 +1,6 @@
 {
- "name": "Canvas Atlas",
- "short_name": "Atlas",
+ "name": "Dossier",
+ "short_name": "Dossier",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",

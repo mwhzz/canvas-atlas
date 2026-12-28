@@ -21,7 +21,7 @@ const askKey=h=>new Promise((ok,no)=>{let done=false;
  openDialog(`<h2>This backup is locked</h2><label>Password it was made with<input name="p" type="password" autofocus></label><p class="err" role="alert" hidden>That password is not right.</p>${FOOT("Open backup")}`,d=>{(async()=>{const raw=await openWrap(d.p,{n:h.n,salt:await unb64(h.salt),iv:await unb64(h.wiv),key:await unb64(h.key)});if(!raw){dlg.querySelector(".err").hidden=false;return}const k=await useKey(raw);done=true;dlg.close();ok(k)})().catch(no);return false});
  dlg.addEventListener("close",()=>{if(!done)no(null)},{once:true})});
 const jsonPart=(id,o)=>({id,blob:new Blob([typeof o==="string"?o:JSON.stringify(o)],{type:"application/json"})});
-const fileSlug=s=>s.replace(/[^\p{L}\p{M}\p{N}]+/gu,"-").replace(/^-|-$/g,"").toLowerCase().slice(0,60)||"canvas-atlas";
+const fileSlug=s=>s.replace(/[^\p{L}\p{M}\p{N}]+/gu,"-").replace(/^-|-$/g,"").toLowerCase().slice(0,60)||"dossier";
 const lastBackup=v=>{try{if(v)localStorage.setItem("canvasAtlasBackup",v);return+localStorage.getItem("canvasAtlasBackup")||0}catch(e){return 0}};
 async function backup(){
  toast("Making the backup…");const old=await oldWork(),parts=[jsonPart("data",old?{...db,research:old}:db)],seen=new Set;let gone=0;
@@ -94,7 +94,7 @@ async function startFold(){
 async function fromFolder(){
  let dir;try{dir=await showDirectoryPicker({id:"canvasAtlas"})}catch(e){return}const l=[];for await(const[n,h]of dir.entries()){const m=/^(board|case-\d+|research)--(\d{4}-\d\d-\d\d)\.atlas$/.exec(n);if(m)l.push({n,h,k:m[1],day:m[2]})}
  const good=[],here=!!await oldWork();let shut=0;for(const x of l.sort((a,b)=>b.day.localeCompare(a.day)))try{x.d=JSON.parse(await(await(await readParts(await x.h.getFile()))[0].get()).text());if(x.k==="research"?!here&&x.d.topics?.length:[x.d.posts,x.d.profiles,x.d.notes].some(l=>l?.length))good.push(x)}catch(e){if(e===null)return;shut++}
- if(!good.length)return toast(shut?"The backups in this folder could not be read":"There are no Canvas Atlas backups in this folder");
+ if(!good.length)return toast(shut?"The backups in this folder could not be read":"There are no Dossier backups in this folder");
  const seen=new Set;openDialog(`<h2>Bring back from ${esc(dir.name)}</h2><p>Each one opens as a new case. Nothing here is replaced.</p><div class="alist picks">${good.map((x,i)=>{const first=!seen.has(x.k);seen.add(x.k);return`<label class="wrow"><input type="checkbox" name="b${i}"${first?" checked":""}><b dir="auto">${x.k==="research"?"University work":esc(x.d.name)}</b><small>${when(x.day,"full")}</small></label>`}).join("")}</div>${shut?`<p class="mute">${plural(shut,"file")} could not be read.</p>`:""}${FOOT("Bring back")}`,d=>{setTimeout(async()=>{
   const files=await dir.getDirectoryHandle("files").catch(()=>null);let lost=0;const fetch1=async r=>{if(!r||await mediaGet(r.id).catch(()=>null))return;try{const p=await readParts(await(await files.getFileHandle(r.id+".atlas")).getFile());await mediaSet(r.id,await p[0].get())}catch(e){lost++}};
   toast("Bringing back…");for(const[i,x]of good.entries()){if(!d["b"+i])continue;if(x.k==="research"){for(const f of fileRefs(x.d))await fetch1(f);await keepOldWork(x.d);continue}
