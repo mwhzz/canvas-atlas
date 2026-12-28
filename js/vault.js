@@ -19,8 +19,8 @@ async function passKey(p,salt,n){
 }
 const passKey1=async(p,salt,n)=>crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt,iterations:n},await crypto.subtle.importKey("raw",utf(p.normalize("NFKC")),"PBKDF2",false,["deriveKey"]),{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
 async function wrapKey(p,raw){const salt=rnd(16),iv=rnd(12);let n=ARGON,k;try{k=await passKey(p,salt,n)}catch(e){k=await passKey(p,salt,n=ROUNDS)}return{salt,iv,n,key:await crypto.subtle.encrypt({name:"AES-GCM",iv},k,raw)}}
-// Gives the raw key, or null when the password is wrong.
-async function openWrap(p,w){try{return await crypto.subtle.decrypt({name:"AES-GCM",iv:w.iv},await passKey(p,w.salt,w.n),w.key)}catch(e){return null}}
+// Gives the raw key, or null when the password is wrong. The password of one's own key opens what was locked for that key.
+async function openWrap(p,w){try{return await crypto.subtle.decrypt({name:"AES-GCM",iv:w.iv},await passKey(p,w.salt,w.n),w.key)}catch(e){return w.to?.length?openByKey(p,w):null}}
 const useKey=raw=>crypto.subtle.importKey("raw",raw,"AES-GCM",true,["encrypt","decrypt"]);
 const lockInfo=()=>idb("kv","readonly",o=>o.get("lock")),putLock=v=>idb("kv","readwrite",o=>v?o.put(v,"lock"):o.delete("lock"));
 
@@ -36,8 +36,8 @@ async function rekey(key,lock){
  await flush();await saving;const iv=rnd(12),was={iv,data:await crypto.subtle.encrypt({name:"AES-GCM",iv},key,await crypto.subtle.exportKey("raw",vault.key))};
  await putLock({...lock,turning:"key",was});channel?.postMessage({lock:1});vault={key,write:true,old:vault.key};await convertKey();delete vault.old;await putLock(lock);
 }
-async function changePass(p){
- if(boxOn()){if(!await boxSettle())throw new Error("The file is not saved");while(filling)await new Promise(r=>setTimeout(r,60));await boxFill();const f=await fold1.dir.getFile();fold1.fresh={at:f.lastModified,size:f.size};await putFold()}
+async function changePass(p,also){
+ if(boxOn()){if(!await boxSettle())throw new Error("The file is not saved");while(filling)await new Promise(r=>setTimeout(r,60));await boxFill();const f=await fold1.dir.getFile();fold1.fresh={at:f.lastModified,size:f.size};await putFold();await also?.()}
  const raw=rnd(32),lock=await wrapKey(p,raw);await rekey(await useKey(raw),lock);if(boxOn())await syncFolder();else if(fold1)syncFolder(true);
 }
 async function lockOn(p){
@@ -50,12 +50,12 @@ async function lockNow(){await flush();await saving;if(boxOn())await boxSettle()
 
 function lockScreen(w){
  return new Promise(done=>{
-  const el=document.createElement("div");el.id="lock";el.innerHTML=`<form><span class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19.500v-15h4.500l2 2.500h1.250a6.250 6.250 0 0 1 0 12.500zM9 13.250h4.500"/></svg>Dossier</span><label>Password<input type="password" autocomplete="current-password" autofocus></label><p class="err" role="alert" hidden></p><button class="solid">Unlock</button><small>The password cannot be recovered.${mySpace?"":" Without it, use a backup."}</small>${mySpace?`<button type="button" class="ghost lkb">Back to my own work</button>`:""}</form>`;document.body.append(el);
-  const own=el.querySelector(".lkb");if(own)own.onclick=()=>{const s=spaces();s.now="";spaces(s);boxReload()};const fl=mySpace&&Object.values(spaces().files).find(f=>f.space===mySpace);if(fl)el.querySelector("form label").insertAdjacentHTML("beforebegin",`<b dir="auto">${esc(fl.name)}</b>`);
+  const el=document.createElement("div");el.id="lock";el.innerHTML=`<form><span class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19.500v-15h4.500l2 2.500h1.250a6.250 6.250 0 0 1 0 12.500zM9 13.250h4.500"/></svg>Dossier</span><label><span class="lkt">Password</span><input type="password" autocomplete="current-password" autofocus></label><p class="err" role="alert" hidden></p><button class="solid">Unlock</button><small>The password cannot be recovered.${mySpace?"":" Without it, use a backup."}</small>${mySpace?`<button type="button" class="ghost lkb">Back to my own work</button>`:""}</form>`;document.body.append(el);
+  if(w.to?.length)readMe().then(m=>{if(m)el.querySelector(".lkt").textContent="Password of this file, or of your own key"});const own=el.querySelector(".lkb");if(own)own.onclick=()=>{const s=spaces();s.now="";spaces(s);boxReload()};const fl=mySpace&&Object.values(spaces().files).find(f=>f.space===mySpace);if(fl)el.querySelector("form label").insertAdjacentHTML("beforebegin",`<b dir="auto">${esc(fl.name)}</b>`);
   const i=el.querySelector("input"),b=el.querySelector("button"),e=el.querySelector(".err");i.focus();
-  el.querySelector("form").onsubmit=async ev=>{ev.preventDefault();b.disabled=true;b.textContent="Unlocking…";e.hidden=true;const raw=canLock()&&await openWrap(i.value,w);b.disabled=false;b.textContent="Unlock";
+  el.querySelector("form").onsubmit=async ev=>{ev.preventDefault();b.disabled=true;b.textContent="Unlocking…";e.hidden=true;ownNow=null;const raw=canLock()&&await openWrap(i.value,w);b.disabled=false;b.textContent="Unlock";
    if(!raw){e.textContent=canLock()?"That password is not right.":"Open this page over HTTPS to unlock it.";e.hidden=false;i.select();return}
-   vault={key:await useKey(raw),write:w.turning!=="off"};if(w.turning){const{turning,was,...r}=w;if(turning==="key"){vault.old=await useKey(await unseal(was,vault.key));await convertKey();delete vault.old}else await convert();await putLock(turning==="off"?null:r);if(turning==="off")vault=null}el.remove();done()};
+   vault={key:await useKey(raw),write:w.turning!=="off"};if(w.turning){const{turning,was,...r}=w;if(turning==="key"){vault.old=await useKey(await unseal(was,vault.key));await convertKey();delete vault.old}else await convert();await putLock(turning==="off"?null:r);if(turning==="off")vault=null}if(ownNow&&mySpace)await keepSign(ownNow).catch(()=>{});ownNow=null;el.remove();done()};
  });
 }
 // Locks again after 15 quiet minutes, but never while a form is open.

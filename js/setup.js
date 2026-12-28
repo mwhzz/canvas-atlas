@@ -60,6 +60,7 @@ function settings(part){
  <section data-sec="safe">${row("Locked files",boxOn()?esc(foldText()):"Each case is one encrypted file that only its password opens",canBox()?`<span>${boxOn()?btn("boxclose","Close","ghost"):btn("boxnew","Lock this case")}${btn("boxopen",boxOn()?"Open another":"Open")}</span>`:"",boxOn()?" data-fold":"")}
  ${boxOn()?"":row("My folder",esc(foldText()),canFold()?`<span>${fold1?btn("nofold","Stop","ghost"):""}${btn("fold",fold1?"Change":"Choose folder")}</span>`:""," data-fold")}
  ${row("Backup file","One file with everything in it",`<span>${btn("open","Open or join")}${btn("backup","Download")}</span>`)}
+ ${canKey()?row("My key","To sign your work and open files locked just for you",`<span>${boxOn()?btn("boxwho","Who can open this"):""}${btn("mykey","Open")}</span>`):""}
  ${canFold()&&!boxOn()?row("Bring back","Cases saved in a backup folder",btn("from","Choose folder")):""}
  ${row("Password lock",vault?"On. The password is asked when the app opens.":"Off. Anyone who uses this computer can open the app.",btn("lock",vault?"Change":"Set a password"))}<div data-old hidden>${row("University work",`Saved here earlier. It opens in <a href="${WISDOM}" target="_blank" rel="noopener">Wisdom Atlas</a>.`,btn("move","Download"))}</div></section></div>
  <footer><button class="solid">Done</button></footer>`,()=>{},"set-dlg");
@@ -73,5 +74,5 @@ function settings(part){
  f.addEventListener("focusin",e=>{if(e.target.dataset.ft)tell(e.target.dataset.ft)});
  f.addEventListener("click",e=>{const b=e.target.closest("[data-use],[data-do],[data-part],[data-tone]");if(!b)return;const d=b.dataset;
   if(d.part){setPart=d.part;tell();return show()}if(d.tone){setTheme(d.tone);return show()}if(d.use){chooseUse(d.use);show();return refit()}
-  const k=d.do;if(k==="backup")return backup();if(k==="move")return moveOldWork();dlg.close();if(k==="boxnew")return boxNew(true);if(k==="boxopen")return boxOpen();if(k==="boxclose")return boxClose();if(k==="fold")return pickFold();if(k==="nofold")return stopFold();if(k==="from")return fromFolder();if(k==="open")$("restoreFile").click();else if(vault){const r=$("setBtn").getBoundingClientRect();setTimeout(()=>lockMenu({getBoundingClientRect:()=>r}))}else lockForm()});
+  const k=d.do;if(k==="backup")return backup();if(k==="move")return moveOldWork();dlg.close();if(k==="boxnew")return boxNew(true);if(k==="boxopen")return boxOpen();if(k==="boxclose")return boxClose();if(k==="boxwho")return boxPeople();if(k==="mykey")return myKey();if(k==="fold")return pickFold();if(k==="nofold")return stopFold();if(k==="from")return fromFolder();if(k==="open")$("restoreFile").click();else if(vault){const r=$("setBtn").getBoundingClientRect();setTimeout(()=>lockMenu({getBoundingClientRect:()=>r}))}else lockForm()});
 }

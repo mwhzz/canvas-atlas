@@ -48,6 +48,7 @@ for f in sorted(engine.rglob("*")):
         files["Licenses/" + n[9:] if n.startswith("licenses/") else "Engine/" + n] = f.read_bytes()
 for f in offline.glob("*.bat"):
     files[f.name] = f.read_bytes()
+files["Licenses/noble-post-quantum.txt"] = (root / "tools" / "pq" / "LICENSE.txt").read_bytes()
 files["READ ME FIRST.txt"] = ("\ufeff" + guide.replace("\n", "\r\n")).encode("utf-8")
 size = lambda k: round(sum(len(b) for n, b in files.items() if n.startswith(k)) / 1048576)
 e = lambda s: html.escape(str(s))

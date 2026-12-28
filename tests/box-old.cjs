@@ -1,0 +1,23 @@
+// A locked file made by version 1.18 still opens, and gets the new form with its next save.
+const S=require("./start.cjs"),{chromium}=S.playwright,{spawn}=require("child_process"),fs=require("fs"),crypto=require("crypto");let bad=0;const ok=(n,c,x)=>{console.log(c?"ok  ":"FAIL",n,c?"":JSON.stringify(x)?.slice(0,700));if(!c)bad++};
+const PW="river-stone-42-lamp",PW2="another-long-pass-77";
+(async()=>{const port=8761,srv=spawn("python",["-m","http.server",port,"--directory",S.root],{stdio:"ignore"});await new Promise(r=>setTimeout(r,800));const all=[];
+const computer=async()=>{const c=await chromium.launchPersistentContext(fs.mkdtempSync(S.out+"/bx"),{channel:"chromium",headless:true,viewport:{width:1300,height:820},locale:"en-US",serviceWorkers:"block"}),p=c.pages()[0];p.setDefaultTimeout(20000);p.errs=[];p.on("pageerror",e=>p.errs.push(e.message));p.on("console",m=>m.type()==="warning"&&!/full disk|again|Manifest|Service Worker|Error: pass|Not in the file/.test(m.text())&&p.errs.push(m.text()));p.on("dialog",d=>d.accept());
+ await c.addInitScript(()=>{const disk=async()=>(await navigator.storage.getDirectory()).getDirectoryHandle("USB",{create:true});window.useFile="work.dossier";window.showSaveFilePicker=async()=>(await disk()).getFileHandle(useFile,{create:true});window.showOpenFilePicker=async()=>[await(await disk()).getFileHandle(useFile)];
+  window.readUsb=async n=>{const f=await(await(await disk()).getFileHandle(n||useFile)).getFile(),r=new FileReader;return new Promise(k=>{r.onload=()=>k(r.result.split(",")[1]||"");r.readAsDataURL(f)})};window.writeUsb=async(t,n)=>{const w=await(await(await disk()).getFileHandle(n||useFile,{create:true})).createWritable();await w.write(Uint8Array.from(atob(t),c=>c.charCodeAt(0)));await w.close()};window.usb=async()=>{const o=[];for await(const k of(await disk()).keys())o.push(k);return o}});
+ all.push([c,p]);await p.goto(`http://localhost:${port}/`);await p.waitForSelector("#hello");return p};
+const go=async p=>{await p.locator("#hello .uses button").last().click();await p.waitForFunction(()=>appReady)},ready=p=>p.waitForFunction(()=>typeof appReady!=="undefined"&&appReady),unlock=async(p,w)=>{await p.waitForSelector("#lock input");await p.fill("#lock input",w);await p.locator("#lock .solid").click()};
+const settle=p=>p.evaluate(async()=>{const r=await boxSettle();while(filling)await new Promise(r=>setTimeout(r,50));return[r,foldState,String(fold1.err||"")]}),bytes=async(p,n)=>Buffer.from(await p.evaluate(n=>readUsb(n),n),"base64"),give=(p,b,n)=>p.evaluate(([t,n])=>writeUsb(t,n),[b.toString("base64"),n]);
+const sum=p=>p.evaluate(async()=>{const m=[];for(const r of mediaRefs(db)){const b=await mediaGet(r.id);m.push(b?await sha256(b):"none")}return{posts:db.posts.map(p=>[p.title,p.text,p.comments.length]).sort(),notes:db.notes.length,links:db.links.length,m:m.sort(),name:db.name}});
+const openIn=async(p,w,n)=>{if(n)await p.evaluate(n=>{useFile=n},n);await Promise.all([p.waitForNavigation(),p.evaluate(()=>{boxOpen()})]);await unlock(p,w);await ready(p);await p.waitForFunction(()=>foldState==="on"&&!foldBusy&&fold1.at&&!filling)};
+const opened=async p=>{await unlock(p,PW);await ready(p);await p.waitForFunction(()=>foldState==="on"&&!foldBusy&&fold1.at&&!filling)};
+try{
+
+const A=await computer();await go(A);const old=fs.readFileSync(S.media+"made-by-1.18.dossier");await give(A,old);await openIn(A,PW);
+ok("everything in it is there",await A.evaluate(async()=>{const p=db.posts.find(p=>p.title==="Old post");return db.name==="Old kind"&&p?.text==="from version 1.18"&&await(await mediaGet(p.files[0].id)).text()==="%PDF old document"}),0);
+ok("only opening it does not change it",(await bytes(A)).equals(old),0);await A.evaluate(()=>change(()=>{db.summary="more"}));const s=await settle(A),f=await bytes(A);ok("the next save has the new form",s[0]&&f.subarray(0,8).toString()==="DOSSIER4"&&await A.evaluate(()=>Object.values(boxNow.ix.parts).every(p=>p.h.length===p.ivs.length)),s);
+await A.reload();await unlock(A,PW);await ready(A);await A.waitForFunction(()=>foldState==="on"&&!foldBusy&&boxNow);ok("and opens with the same password",await A.evaluate(async()=>db.summary==="more"&&!!await boxMedia(db.posts.find(p=>p.title==="Old post").files[0].id)),0);
+await A.evaluate(()=>boxPeople());ok("it says that it is not signed",/Not signed/.test(await A.locator("dialog[open]").innerText()),0);
+for(const[i,[,p]]of all.entries())ok("no errors "+"ABCD"[i],!p.errs.length,p.errs);
+}catch(e){console.log("STOP",e);bad++}
+console.log(bad?bad+" FAILED":"ALL OK");for(const[c]of all)await c.close();srv.kill();process.exit(bad?1:0)})();
