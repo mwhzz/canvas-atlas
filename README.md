@@ -63,6 +63,7 @@ Not sure where to start? Open **Example projects** from the Case page. There are
 - Taking a person out gives the file a new key and a new password. Copies they already have still open for them.
 - These algorithms come from [`@noble/post-quantum`](https://github.com/paulmillr/noble-post-quantum), written in JavaScript. Its own maker checked it; no outside auditor has, and it cannot promise to be free of timing leaks. The tests open and check what the app writes with OpenSSL ([how the file was made](tools/pq/README.md)).
 - Nobody can recover a lost password.
+- **Older versions**, in the menu of the case, brings back what was deleted by mistake, also after the page was closed. They are kept for seven days in this browser, locked with the case, and are never in the file you send.
 - The copy the browser works with is encrypted with the same password. The open copy from before is deleted once the file has been read back and checked; like any deleted file, traces of it can stay on the disk for a while. To avoid that, begin a sensitive case in a locked file.
 - If two people work on copies of the file apart from each other, opening one over the other joins them.
 - Every save writes the file anew and swaps it in at the end, so a pulled disk never leaves it half written. It therefore needs free room for a second copy, and a very large file takes a while to save.

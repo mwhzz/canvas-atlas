@@ -15,6 +15,7 @@ guide = """DOSSIER
 1. এই zip-এ ডান ক্লিক করে "Extract All" চাপুন। zip-এর ভিতর থেকে চালাবেন না।
 2. "1 START DOSSIER" ফাইলে ডাবল ক্লিক করুন। ব্যস, চলবে। ইন্টারনেট লাগে না।
 3. ফেসবুক, X, YouTube থেকে সেভ করতে চাইলে "DOCUMENTATION.html" খুলে ৪ আর ৫ নম্বর অংশ দেখুন।
+Windows বা অ্যান্টিভাইরাস আটকালে আগে DOCUMENTATION.html-এর ১০ নম্বর অংশ দেখুন। অ্যান্টিভাইরাস বন্ধ করবেন না।
 সব নিয়ম DOCUMENTATION.html-এ আছে।
 
 ENGLISH
@@ -25,6 +26,9 @@ ENGLISH
    b. In the Details of Save to Dossier turn on "Allow access to file URLs". Reload Dossier.
    c. For videos from YouTube and other sites, double-click "2 INSTALL VIDEO ENGINE" once, then restart the browser. Python and all
       else it needs are inside; nothing is downloaded.
+
+If Windows or an antivirus program stops a file, compare the SHA-256 of the zip with the one you were given before you go on, and do
+not turn the antivirus off. Dossier itself also opens without the .bat file: open Dossier\\index.html in Chrome or Edge.
 
 Your work is kept in the browser, not in this folder. To take it along, use Backup or a locked .dossier file.
 """

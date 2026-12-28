@@ -35,3 +35,6 @@ dialog footer .del{order:-1;margin-right:auto;margin-left:-17px}
 .mono{font-family:ui-monospace,Consolas,monospace;letter-spacing:.02em;overflow-wrap:anywhere}
 p.mono{font-size:17px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;user-select:all}
 .bxk:empty{display:none}
+.kg{margin:14px 0;padding:0;display:grid;gap:8px;list-style:none;counter-reset:kg}.kg li{counter-increment:kg;display:grid;grid-template-columns:28px minmax(0,1fr);gap:1px 10px;padding:11px 14px;border-radius:12px;background:var(--soft)}.kg li::before{content:counter(kg);grid-row:1/3;align-self:center;font-weight:600;color:var(--mute)}.kg b{font-weight:500}.kg small{grid-column:2}
+#savedBy{gap:6px;padding:0 10px;font-size:12.5px;color:var(--mute);min-width:0;flex-shrink:2}#savedBy .ic{width:15px;flex:none}#savedBy span{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#savedBy i{width:7px;height:7px;border-radius:50%;background:#d08a1c;flex:none}@media(max-width:900px){#savedBy span{display:none}}
+.srow small.late{color:var(--bad)}

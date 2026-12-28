@@ -47,7 +47,7 @@
 @media(max-width:759px){.ptg{grid-template-columns:minmax(0,1fr)}.heat>div{grid-template-columns:58px repeat(8,minmax(0,1fr))}.heat [role=rowheader]{overflow:hidden;text-overflow:ellipsis}.plist .wrow{flex-wrap:wrap}}
 .pbars{justify-content:space-between}.pends.each span{flex:1;max-width:72px;text-align:center}
 /* Calm by default: what is confirmed is only a dot, long stretches stay folded. */
-:is(.tl,.pcard,.tile) .tt-yes{font-size:0;padding:0;width:10px;justify-content:center;background:none;box-shadow:none;align-self:center}:is(.tl,.pcard,.tile) .tt-yes b{display:none}.tl small{-webkit-line-clamp:1}
+:is(.tl) .tt-yes{font-size:0;padding:0;width:10px;justify-content:center;background:none;box-shadow:none;align-self:center}:is(.tl) .tt-yes b{display:none}:is(.pcard,.tile) .tt-yes{padding:0;background:none;box-shadow:none;color:var(--mute);align-self:center}.tl small{-webkit-line-clamp:1}
 .tgs{display:grid;gap:8px;margin-top:14px}.tg{display:flex;width:100%;height:52px;padding:0 18px;gap:12px;justify-content:flex-start;background:var(--card);box-shadow:var(--shadow);border-radius:14px}.tg b{font-size:16px;font-weight:600}.tg small{margin-left:auto;color:var(--mute)}.tg svg{width:16px;height:16px;transform:rotate(-90deg);transition:transform .15s}.tg[aria-expanded=true] svg{transform:none}.tgs .tl{margin:0 0 18px}.tgs .tl .day{margin-top:18px}
 .ctabs svg{width:14px;height:14px;margin-left:4px}.pfit{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}.plist .wrow small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tt-yes:before{flex:none}.ptg>:only-child{grid-column:1/-1}

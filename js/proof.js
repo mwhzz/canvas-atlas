@@ -40,7 +40,7 @@ async function takeFiles(list){
 }
 
 // How sure, and how good the source is
-const trustTag=(o,all)=>o?.trust?`<span class="tt tt-${o.trust}">${has("staff")&&"source"in o?`<b>${gradeOf(o)}</b>`:""}${TRUST[o.trust]}</span>`:all||has("staff")&&o?.source?`<span class="tt">${has("staff")?`<b>${gradeOf(o)}</b>`:""}Not checked</span>`:"";
+const trustTag=(o,all)=>o?.trust?`<span class="tt tt-${o.trust}" title="${TRUST[o.trust]}">${has("staff")&&"source"in o?`<b>${gradeOf(o)}</b>`:""}${TRUST[o.trust]}</span>`:all||has("staff")&&o?.source?`<span class="tt">${has("staff")?`<b>${gradeOf(o)}</b>`:""}Not checked</span>`:"";
 const sel1=(n,l,v,first,a="")=>`<select ${n} ${a}><option value="">${first}</option>${Object.entries(l).map(([k,t])=>`<option value="${k}"${k===v?" selected":""}>${t}</option>`).join("")}</select>`;
 const factFields=p=>`<div class="f-ev"><div class="two"><label>How sure are you${sel1('name="trust"',trustList(p.trust),p.trust,"Not checked")}</label><label>Source${sel1('name="source"',SOURCE,p.source,"Not rated")}</label></div><label>How you know<input name="why" value="${esc(p.why||"")}" autocomplete="off" dir="auto"></label></div>`;
 const fileOf=(p,id)=>(p.files||[]).find(f=>f.id===id);

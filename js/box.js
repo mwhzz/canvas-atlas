@@ -61,7 +61,7 @@ async function boxRead(){
 async function boxMedia(id){if(!vault?.key||!boxNow)return null;try{return await boxPart(boxNow.f,boxNow.h,boxNow.ix,vault.key,"m:"+id)}catch(e){console.warn("Not in the file",e);return null}}
 // Takes in what is new in the file, then writes the file when something here is new.
 async function syncBox(){
- await flush();await saving;if(!vault?.write)throw new Error("open");const S=fold1.sync,wait=new Set,had=bare(db);foldDue.clear();
+ await flush();await saving;if(!vault?.write)throw new Error("open");const S=fold1.sync,wait=new Set,had=bare(db),met=!!fold1.at;foldDue.clear();
  let old=null;
  // After a new password the whole file is written with the new key, but only over the very file that was read before.
  if(fold1.fresh){const f=await fold1.dir.getFile();if(f.lastModified!==fold1.fresh.at||f.size!==fold1.fresh.size)delete fold1.fresh}
@@ -75,7 +75,7 @@ async function syncBox(){
   // Only a file that went on from the version here may replace it. Otherwise two people worked apart: the two are joined, and what differs is listed.
   const next=S[k]&&mine&&mark(mine)===S[k].mark&&e.past?.includes(S[k].rev);let past=[...(e.past||[])];
   if(mine&&mine!==data&&!next&&!bare(JSON.parse(mine))){const a=normalize(JSON.parse(mine));await joinOne(a,box,{dev:"",who:tx("The file","ফাইল"),get:id=>boxPart(old.f,old.h,ix,vault.key,"m:"+id)});data=JSON.stringify(normalize(a));m="";joined=true;if(S[k])past=[...new Set([S[k].rev,...past,...(S[k].past||[])])].slice(0,300)}
-  if(k===caseKey()&&dirty){wait.add(k);continue}await kvSet(k,data);S[k]={rev:e.rev,mark:m,past};delete fold1.gone[k];took++;
+  if(k===caseKey()&&dirty){wait.add(k);continue}await keepOlder(k,mine,true);await kvSet(k,data);S[k]={rev:e.rev,mark:m,past};delete fold1.gone[k];took++;
   const id=k==="board"?0:+k.slice(5),c=cases.list.find(c=>c.id===id);if(c)Object.assign(c,{name:box.name,n:e.n});else cases.list.push({id,name:box.name,n:e.n});listed=true;
   if(k===caseKey()){db=JSON.parse(data);idx=null;past=[];future=[];sel=null;render();if(db.notes.length)home()}
  }
@@ -86,7 +86,7 @@ async function syncBox(){
   if(!ix.cases.board&&cases.list.length>1&&caseId!==0){const s=await kvGet("board");if(!s||bare(JSON.parse(s))){await kvSet("board",null);cases.list=cases.list.filter(c=>c.id!==0);listed=true}}}
  if(listed)await keepCases();
  const texts=new Map;for(const c of cases.list){const k=caseKey(c.id);if(wait.has(k)||drop.includes(k))continue;const s=await kvGet(k);if(!s||!S[k]&&bare(JSON.parse(s)))continue;texts.set(k,s);if(S[k]?.mark!==mark(s)||S[k].rev!==ix.cases[k]?.rev)need=true}
- if(need){
+ const needed=need;if(need){
   foldNote=["",0,0];paintFold();const t0=performance.now(),want=new Map,now={v:1,rev:crypto.randomUUID(),at:Date.now(),now:caseKey(),dev:thisDevice(),cases:{},gone:{...ix.gone},people:folk.map(cardOnly)},marks={};
   for(const k of drop)if(ix.cases[k])now.gone[k]={at:Date.now(),past:[ix.cases[k].rev,...(ix.cases[k].past||[])].slice(0,300)};
   const same=k=>old&&ix.cases[k]&&S[k]?.rev===ix.cases[k].rev&&old.ix.parts[k==="r"?k:"c:"+k],refs=[];
@@ -105,7 +105,8 @@ async function syncBox(){
  const lk=await lockInfo(),to=slotList(await boxSlots(boxNow.f,boxNow.h));if(lk&&!lk.turning&&JSON.stringify(lk.to||[])!==JSON.stringify(to))await putLock({...lk,id:fold1.id,to});
  for(const k of drop){delete fold1.gone[k];delete S[k]}wait.forEach(k=>foldDue.add(k));fold1.at=Date.now();lastBackup(fold1.at);await putFold();
  if(took)render();if(joined)toast("This was changed in two places. Both are joined.",openDiffs().length?["See differences",diffList]:null);
- setTimeout(boxFill,500);return took;
+ else if(took&&met&&boxNow.ix.by){const me=await readMe();if(!needed&&boxNow.ix.by.root!==me?.card.root)toast(`${boxNow.ix.by.name} changed this file. You have the newest version.`)}
+ paintSaver();setTimeout(boxFill,500);return took;
 }
 // Pictures and files are brought into this browser as well, encrypted, so nothing is missing when the disk is taken out.
 let filling=false;
@@ -153,6 +154,7 @@ async function boxMake(h,p,from,title,sign){
 // Takes a case out of this browser, with every picture and file that no other case uses.
 async function boxLeave(k,refs){
  const id=caseId,used=new Set(fileRefs(await oldWork()).map(m=>m.id));for(const c of cases.list){if(c.id===id)continue;const t=await kvGet(caseKey(c.id));if(t)mediaRefs(normalize(JSON.parse(t))).forEach(m=>used.add(m.id))}
+ await olderDrop(k);(await olderMedia(k)).forEach(i=>used.add(i));
  if(plainFold()&&foldState==="on"){await syncFolder();for(const x of[1,2])while(foldBusy)await new Promise(r=>setTimeout(r,60))}
  clearTimeout(timer);dirty=false;past=[];future=[];await kvSet(k,null);cases.list=cases.list.filter(c=>c.id!==id);if(!cases.list.length)cases.list=[{id:id?0:uid(),name:"",n:0}];caseId=cases.now=cases.list[0].id;await keepCases();
  const t=await kvGet(caseKey());db=t?normalize(JSON.parse(t)):EMPTY();idx=null;dirty=false;const go=[...refs].filter(m=>!used.has(m));if(go.length)await idb("media","readwrite",o=>{go.forEach(m=>o.delete(m))});

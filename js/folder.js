@@ -94,7 +94,7 @@ async function syncOpen(){
   const data=JSON.stringify(normalize(box.data)),mine=await kvGet(k);if(k===caseKey()&&(dirty||dlg.open)){wait.add(k);continue}
   // Changed here and there. The one from here is kept as a case of its own, so nothing is lost.
   if(mine&&mine!==data&&mark(mine)!==S[k]?.mark&&!bare(JSON.parse(mine))){const o=JSON.parse(mine),id=uid();o.name+=lang==="bn"?" (এই কম্পিউটার)":" (this computer)";await kvSet("case:"+id,JSON.stringify(o));cases.list.push({id,name:o.name,n:o.posts.length+o.profiles.length});both=o.name;listed=true}
-  Object.assign(fold1.media,box.media);await kvSet(k,data);S[k]={rev:box.rev,mark:mark(data)};delete fold1.gone[k];took++;
+  Object.assign(fold1.media,box.media);await keepOlder(k,mine,true);await kvSet(k,data);S[k]={rev:box.rev,mark:mark(data)};delete fold1.gone[k];took++;
   const id=k==="board"?0:+k.slice(5),c=cases.list.find(c=>c.id===id);if(c)Object.assign(c,{name:box.data.name,n:e.n});else cases.list.push({id,name:box.data.name,n:e.n});listed=true;
   if(k===caseKey()&&!dirty){db=JSON.parse(data);idx=null;past=[];future=[];sel=null;render();if(db.notes.length)home()}
  }

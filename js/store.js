@@ -38,7 +38,7 @@ const failed=()=>{if(!warned)toast("This browser is not saving your changes. Dow
 let saving=Promise.resolve();
 function flush(){
  if(!dirty)return saving;dirty=false;clearTimeout(timer);const s=JSON.stringify(db),k=caseKey();
- return saving=saving.then(async()=>{try{await kvSet(k,s);warned=false;channel?.postMessage({saved:k});noteCase(k);noteFold(k)}catch(e){dirty=true;failed()}});
+ return saving=saving.then(async()=>{try{await kvSet(k,s);warned=false;channel?.postMessage({saved:k});noteCase(k);noteFold(k);keepOlder(k,s)}catch(e){dirty=true;failed()}});
 }
 function save(){idx=null;dirty=true;clearTimeout(timer);timer=setTimeout(flush,200)}
 addEventListener("pagehide",flush);document.addEventListener("visibilitychange",()=>{if(document.hidden)flush()});
@@ -134,8 +134,8 @@ async function load(){
  let s;try{const w=await lockInfo();if(w)await lockScreen(w);await readCases();caseId=cases.now;s=await kvGet(caseKey())}catch(e){failed()}
  // First run: bring over a board from the older version. The old copy is left alone.
  if(!s&&!mySpace){try{s=localStorage.getItem(KEY)||localStorage.getItem(OLD_KEY)}catch(e){}if(s)dirty=true}
- if(s)try{const d=JSON.parse(s);await keepOldWork(d.research);db=normalize(d)}catch(e){console.warn("Could not load the saved board",e)}
- idx=null;if(dirty)save();setTimeout(sweep,8e3);
+ if(s)try{const d=JSON.parse(s);await keepOldWork(d.research);db=normalize(d);keepOlder(caseKey(),s)}catch(e){console.warn("Could not load the saved board",e)}
+ idx=null;if(dirty)save();setTimeout(sweep,8e3);setTimeout(keyNudge,7e3);
 }
 // Another tab saved.
 if(channel)channel.onmessage=async({data:m})=>{

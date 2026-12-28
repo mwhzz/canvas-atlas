@@ -12,8 +12,8 @@ function showCase(d,id){
 // A first case that was never changed has nothing on disk yet, so it is written before leaving it.
 async function leaveCase(){if(!await kvGet(caseKey()).catch(()=>1))save();await flush();await saving}
 async function openCase(id){
- if(id===caseId)return;if(dlg.open)dlg.close();await leaveCase();let d;
- try{d=normalize(JSON.parse(await kvGet(caseKey(id))))}catch(e){return toast("That case could not be opened. Nothing was changed.")}showCase(d,id);toast(`Opened ${db.name}`);
+ if(id===caseId)return;if(dlg.open)dlg.close();await leaveCase();let d,s;
+ try{s=await kvGet(caseKey(id));d=normalize(JSON.parse(s));keepOlder(caseKey(id),s)}catch(e){return toast("That case could not be opened. Nothing was changed.")}showCase(d,id);toast(`Opened ${db.name}`);
 }
 async function newCase(d){if(mySpace){toast("This file holds one case. Go back to your own work for another one.");return false}await leaveCase();const id=uid();cases.list.push({id,name:d.name,n:0});showCase({...EMPTY(),...d},id);toast(`${d.name} is open`)}
 function newCaseForm(){
@@ -25,7 +25,7 @@ async function dropCase(id){
  const c=cases.list.find(c=>c.id===id);
  sure(`Delete ${esc(c.name)}?`,`${c.n?`Its ${plural(c.n,"post and profile").replace("post and profiles","posts and profiles")} go too.`:"It is empty."} Download a backup first if you may need it.`,"Delete case",async()=>{
   await flush();await saving;if(id===caseId){const o=cases.list.find(x=>x.id!==id);await openCase(o.id);if(caseId===id)return;await flush();await saving}
-  const s=await kvGet(caseKey(id));cases.list=cases.list.filter(x=>x.id!==id);await kvSet(caseKey(id),null);await keepCases();if(plainFold()||boxOn()){(fold1.gone??={})[caseKey(id)]=Date.now();foldDue.add(caseKey(id));foldSoon()}
+  const s=await kvGet(caseKey(id));cases.list=cases.list.filter(x=>x.id!==id);await kvSet(caseKey(id),null);await olderDrop(caseKey(id));await keepCases();if(plainFold()||boxOn()){(fold1.gone??={})[caseKey(id)]=Date.now();foldDue.add(caseKey(id));foldSoon()}
   toast("Case deleted",["Undo",async()=>{await kvSet(caseKey(id),s);cases.list.push(c);keepCases();if(fold1?.gone)delete fold1.gone[caseKey(id)];toast("Case is back")}]);
  });
 }
@@ -37,6 +37,6 @@ function caseList(){
 async function sweep(){
  const used=new Set(mediaRefs(db).map(m=>m.id)),old=Date.now()-864e5;
  try{for(const k of await idb("kv","readonly",o=>o.getAllKeys())){if(k!=="board"&&k!=="research"&&!String(k).startsWith("case:"))continue;const d=JSON.parse(await kvGet(k));if(k==="research"){fileRefs(d).forEach(m=>used.add(m.id));continue}mediaRefs({posts:[],profiles:[],notes:[],...d}).forEach(m=>used.add(m.id))}
-  const x=(await idb("media","readonly",o=>o.getAllKeys())).filter(i=>i<old&&!used.has(i));// Looked at again just before removing: what is open now, and every step that Undo can bring back.
+  (await olderMedia()).forEach(i=>used.add(i));const x=(await idb("media","readonly",o=>o.getAllKeys())).filter(i=>i<old&&!used.has(i));// Looked at again just before removing: what is open now, and every step that Undo can bring back.
   if(!x.length)return;if(dirty||dlg.open||performance.now()-mediaAt<6e4)return void setTimeout(sweep,3e4);mediaRefs(db).forEach(m=>used.add(m.id));const back=[...past,...future].join(),gone=x.filter(i=>!used.has(i)&&!back.includes(i));if(gone.length)await idb("media","readwrite",o=>{gone.forEach(i=>o.delete(i))})}catch(e){}
 }
