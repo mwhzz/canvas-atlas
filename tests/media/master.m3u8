@@ -1,0 +1,4 @@
+#EXTM3U
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="au",NAME="x",URI="/amplify_video/2222222222/pl/mp4a/a.m3u8"
+#EXT-X-STREAM-INF:BANDWIDTH=900000,CODECS="avc1.64001f,mp4a.40.2",AUDIO="au"
+/amplify_video/2222222222/pl/avc1/v.m3u8

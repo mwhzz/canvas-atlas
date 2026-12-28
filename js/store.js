@@ -155,7 +155,7 @@ function index(){
  const base=p=>[p.name,p.field,p.country,COUNTRY_ALIAS[p.country]||"",p.type==="person"?"person people মানুষ":p.type==="company"?"company brand কোম্পানি":TYPE[p.type],p.why||"",p.date||""].join(" ");
  const hay=new Map();
  db.posts.forEach(p=>{const w=prof.get(p.profile);of.get(p.profile)?.push(p);if(p.topic&&!topic.has(p.topic))topic.set(p.topic,topic.size);
-  hay.set(p.id,fold([w?base(w):"",acct(p,w).handle,PLAT[p.platform].n,PLAT[p.platform].alias,p.title,p.text,p.topic,p.area,p.why||"",...(p.files||[]).map(f=>f.name),...p.comments.map(c=>c.name+" "+c.text)].join(" ")))});
+  hay.set(p.id,fold([w?base(w):"",acct(p,w||null).handle,PLAT[p.platform].n,PLAT[p.platform].alias,p.title,p.text,p.topic,p.area,p.why||"",...(p.files||[]).map(f=>f.name),...p.comments.map(c=>c.name+" "+c.text)].join(" ")))});
  db.profiles.forEach(p=>hay.set(p.id,fold([base(p),p.bio,...p.accounts.map(a=>`${a.handle} ${PLAT[a.platform].n} ${PLAT[a.platform].alias}`),...new Set(of.get(p.id).map(x=>x.topic))].join(" "))));
  return idx={prof,post,of,topic,hay,on};
 }

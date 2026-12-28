@@ -54,6 +54,10 @@ Not sure where to start? Open **Example projects** from the Case page. There are
 
 **[Open the live app](https://mwhzz.github.io/canvas-atlas/)**, or download the repo and open `index.html`. There is nothing to install.
 
+**One zip for a computer without internet:** `python tools/pack-offline.py` makes `dist/Dossier-offline.zip` with the app, the browser extension and a guide in Bangla and English. Work saved on the website and in the folder are kept apart; a Backup carries it over.
+
+**Tests:** `node tests/run.cjs` (needs Playwright). They cover use without internet, backup and restore, damaged and hostile files, 10,000 posts, the folder, and saving from imitation pages of each site.
+
 After the first visit the live app also opens without internet.
 
 Your work is saved in your browser and nowhere else. Use **Backup** to keep a copy, or choose **My folder** in Settings (Chrome and Edge). Everything is then kept in that folder, on a pen drive or any disk, as ordinary files: posts as text sorted by topic, pictures, videos, people and the canvas. The app itself goes along, so `Open Dossier.html` starts it from the pen drive without internet. The folder also opens in Obsidian. You can lock it with a password, but a forgotten password cannot be recovered.

@@ -1,0 +1,2 @@
+// All scripts of the app joined: a name declared twice is an error here, as it would be in the browser.
+const fs=require("fs"),vm=require("vm"),path=require("path"),R=path.resolve(__dirname,"..")+"/";const l=[...fs.readFileSync(R+"index.html","utf8").matchAll(/src="(js\/[^"]+)"/g)].map(m=>m[1]).concat("js/bangla.js");try{new vm.Script(l.map(f=>fs.readFileSync(R+f,"utf8")).join("\n;\n"));console.log("ALL OK",l.length,"scripts")}catch(e){console.log("1 FAILED",e.message);process.exit(1)}

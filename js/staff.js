@@ -1,7 +1,7 @@
 // Tools for intelligence staff work: two-part grades, grid positions, date-time groups, structure of units, and comparing explanations.
 // Source A to F says how good the source is. Information 1 to 6 says how sure the content is.
 const CRED={yes:1,likely:2,maybe:3,doubt:4,no:5};
-const gradeOf=o=>(o?.source||"f").toUpperCase()+(CRED[o?.trust]||6);
+const gradeOf=o=>(/^[a-f]$/.test(o?.source)?o.source:"f").toUpperCase()+(CRED[o?.trust]||6);
 // "Possible" and "Doubtful" show with the staff tools, or where they are already used.
 const trustList=v=>Object.fromEntries(Object.entries(TRUST).filter(([k])=>has("staff")||k===v||!/^(maybe|doubt)$/.test(k)));
 

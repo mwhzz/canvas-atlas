@@ -4,3 +4,4 @@ maps/*.pmtiles
 maps/index.json
 !maps/overview.pmtiles
 maps/*.part
+dist/
