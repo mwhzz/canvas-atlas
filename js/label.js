@@ -26,6 +26,13 @@ dlg.addEventListener("keydown",e=>{const i=e.target;if(e.key!=="Enter"||e.isComp
 dlg.addEventListener("change",e=>{const i=e.target;if(i.dataset?.new)takeNew(i);else if(i.dataset?.own)setPost(+i.dataset.id,i.dataset.own,i.value)});
 Object.assign(ACT,{turnPost:e=>turnTo(+e.dataset.id,+e.dataset.v),noTopic:()=>openLibrary({topic:[NONE]})});
 
+// One choice for both: a topic, a label (with a space before it, which no topic has) or NONE.
+const isAbout=(p,v)=>!v||(v===NONE?!p.topic:v[0]===" "?(p.tags||[]).includes(v.slice(1)):p.topic===v);
+const aboutName=v=>v===NONE?tx("No topic","টপিক নেই"):v[0]===" "&&LABELS.includes(v.slice(1))&&lang==="bn"&&bangla(v.slice(1))||v.trim();
+const aboutOpts=(v="",first="Everything")=>{const t=topics().sort((a,b)=>a.localeCompare(b)),l=usedLabels(),o=(x,n)=>`<option value="${esc(x)}"${x===v?" selected":""} dir="auto">${esc(n)}</option>`,bare=t.length&&db.posts.some(p=>!p.topic);if(v&&v!==NONE&&(v[0]===" "?!l.includes(v.slice(1)):!t.includes(v)))v[0]===" "?l.push(v.slice(1)):t.push(v);
+ return`<option value="">${first}</option>${t.length?`<optgroup label="Topics">${t.map(x=>o(x,x)).join("")}${bare||v===NONE?o(NONE,aboutName(NONE)):""}</optgroup>`:""}${l.length?`<optgroup label="Labels">${l.map(x=>o(" "+x,aboutName(" "+x))).join("")}</optgroup>`:""}`};
+const canAbout=()=>topics().length+usedLabels().length>0;
+
 // Several posts at once. A click picks a post, and the bar below puts all of them under one topic, label or answer in one step that Undo takes back whole.
 const over=(el,items)=>{const r=el.getBoundingClientRect(),m=$("menu");showMenu(r.left,r.bottom,items);m.style.top=Math.max(8,r.top-m.offsetHeight-8)+"px"};
 function manyBar(){

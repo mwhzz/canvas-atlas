@@ -65,7 +65,7 @@ function zoomTo(z,cx,cy){
 // Area of the stage that is not covered by the toolbar or the panel.
 function clear(){
  const s=stage.getBoundingClientRect(),m=innerWidth<760,p=!m&&!document.body.classList.contains("no-side")?$("side").offsetWidth+24:20;
- return{l:m?16:find.open?442:90,t:78,r:s.width-p,b:s.height-(m?84:40)};
+ return{l:m?16:find.open?442:90,t:78,r:s.width-p,b:s.height-(m?122:40)};
 }
 function fit(list){
  const l=Array.isArray(list)&&list.length?list:db.notes;if(!l.length)return;

@@ -9,6 +9,10 @@ const mapDB=(mode,fn)=>new Promise((ok,no)=>{const r=indexedDB.open("canvasAtlas
 // PMTiles, version 3
 const gunzip=async b=>new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
 const fromBlob=b=>(o,n)=>b.slice(o,o+n).arrayBuffer(),fromUrl=u=>async(o,n)=>{const r=await fetch(u,{headers:{Range:`bytes=${o}-${o+n-1}`}});if(r.status!==206)throw new Error("no range");return r.arrayBuffer()};
+// Beside a page that was opened from a folder, a map lies in scripts of one megabyte each. Only the pieces that are looked at are read.
+const fromPieces=dir=>{const S=1048576,got=new Map,one=i=>{let p=got.get(i);if(p){got.delete(i);got.set(i,p);return p}
+ p=new Promise((ok,no)=>{const s=document.createElement("script");s.src=`${dir}/${i}.js`;s.onerror=()=>{got.delete(i);s.remove();no(new Error("Map piece"))};s.onload=()=>{const t=window.MAP_PIECE;window.MAP_PIECE=null;s.remove();const b=atob(t||""),u=new Uint8Array(b.length);for(let k=0;k<b.length;k++)u[k]=b.charCodeAt(k);ok(u)};document.head.append(s)});got.set(i,p);if(got.size>24)got.delete(got.keys().next().value);return p};
+ return async(o,n)=>{const out=new Uint8Array(n);let k=0;while(k<n){const i=Math.floor((o+k)/S),u=await one(i),a=o+k-i*S,m=Math.min(n-k,u.length-a);if(m<=0)break;out.set(u.subarray(a,a+m),k);k+=m}return out.slice(0,k).buffer}};
 async function openPack(read,info={}){
  const h=new DataView(await read(0,127)),n=o=>Number(h.getBigUint64(o,true));if(h.getUint32(0)!==0x504d5469||h.getUint8(7)!==3||h.getUint8(99)!==1)throw new Error("not a map");
  const c=h.getUint8(97),t=h.getUint8(98);if(c>2||t>2)throw new Error("packing");
@@ -143,7 +147,7 @@ async function findPacks(){
  // Without a list, as on the public copy, the small overview map is still used.
  if(/^https?:$/.test(location.protocol))try{const r=await fetch("maps/index.json",{cache:"no-cache"}).catch(()=>null);for(const m of r?.ok?await r.json():[{name:"Main roads and towns",file:"overview.pmtiles"}])if(/^[\w.-]+\.pmtiles$/.test(m.file))await openPack(fromUrl("maps/"+m.file),{name:m.name,size:m.size}).then(addPack,()=>{})}catch(e){}
  // Opened from a folder, a page may not read files beside it, but it may run them. The offline zip has the small map in that form.
- else await new Promise(done=>{const s=document.createElement("script");s.src="maps/overview.js";s.onerror=done;s.onload=async()=>{try{const b=dataBlob("data:application/octet-stream;base64,"+OVERVIEW_MAP);window.OVERVIEW_MAP=null;await openPack(fromBlob(b),{name:"Main roads and towns",size:b.size}).then(addPack)}catch(e){console.warn("Overview map",e)}s.remove();done()};document.head.append(s)});
+ else await new Promise(done=>{const s=document.createElement("script");s.src="maps/overview.js";s.onerror=done;s.onload=async()=>{try{const b=dataBlob("data:application/octet-stream;base64,"+OVERVIEW_MAP);window.OVERVIEW_MAP=null;await openPack(fromBlob(b),{name:"Main roads and towns",size:b.size}).then(addPack)}catch(e){console.warn("Overview map",e)}s.remove();done()};document.head.append(s)}).then(()=>new Promise(done=>{const s=document.createElement("script");s.src="maps/list.js";s.onerror=done;s.onload=async()=>{for(const m of window.MAP_LIST||[])try{await openPack(fromPieces("maps/"+m.dir),{name:m.name,size:m.size}).then(addPack)}catch(e){console.warn("Map",e)}s.remove();done()};document.head.append(s)}));
  if(packs.length)tilesChanged();if(page==="world"&&wd)wside();
 }
 const mapSize=n=>n>=1e9?(n/1e9).toFixed(1)+" GB":Math.max(1,Math.round(n/1e6))+" MB";

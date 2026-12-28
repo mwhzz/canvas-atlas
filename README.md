@@ -54,9 +54,9 @@ Not sure where to start? Open **Example projects** from the Case page. There are
 
 **[Open the live app](https://mwhzz.github.io/canvas-atlas/)**, or download the repo and open `index.html`. There is nothing to install.
 
-**Sort a post where you read it:** an open post has its topic, labels, how sure you are, date and district beside it. One click sets each, and the library filters by them. The arrow keys go to the next post, and **Choose several** sets many at once.
+**Sort a post where you read it:** an open post has its topic, labels, how sure you are, date and district beside it. One click sets each, and the library, the timeline and the report filter by them. The arrow keys go to the next post, and **Choose several** sets many at once.
 
-**One case, one locked file:** choose **Lock this case in a file** in the menu of the case. All of it (posts, pictures, videos, sound, documents, canvas) moves into a single encrypted `.dossier` file on any disk, with a password of its own. It grows when you add, shrinks when you delete, and is the one thing you send to others. It needs Chrome or Edge on a computer.
+**One case, one locked file:** choose **Lock this case in a file** in the menu of the case. All of it (posts, pictures, videos, sound, documents, canvas) moves into a single encrypted `.dossier` file on any disk, with a password of its own. It grows when you add, shrinks when you delete, and is the one thing you send to others. On a computer it works with Chrome or Edge. On a phone, and in Firefox and Safari, the app works on a locked copy in the browser, and **Send file** hands it on when you are done. Opened on the other device, the two are joined.
 
 - Without the password nothing in it can be read, not even names or how many posts there are. Only its size shows, that it is a Dossier file, and for how many people it was locked.
 - The content is encrypted with AES-256-GCM under a random key. The password locks that key through Argon2id with 256 MB of memory for each guess. AES-256 is considered safe against quantum computers. A weak password can be guessed, so use the one the app makes for you.
@@ -73,13 +73,13 @@ Not sure where to start? Open **Example projects** from the Case page. There are
 
 **Several people, one project:** each person works alone, without internet, and downloads a Backup. On one computer choose **Open or join backups** in the menu of the case, pick all the files at once and press **Put together**. The same post becomes one with the comments, pictures and files of everyone; each new post shows whose it is. Where two people wrote different things, both are kept and you choose. The same file can be added again later: only what is new comes in, and one Undo takes it all back.
 
-**One zip for a computer without internet:** `python tools/pack-offline.py` makes `dist/Dossier-offline.zip` (about 180 MB, Windows 10 and 11, 64 bit). It holds the app, a map of the whole world, the browser extension, and the video engine with its own Python, yt-dlp, FFmpeg and Deno, so nothing is downloaded where it is opened. `DOCUMENTATION.html` in it (Bangla) explains every step and lists each part with its version, license, source and SHA-256. The parts are pinned in `tools/offline/parts.json`; they are fetched from their makers once and kept in `dist/parts`. Work saved on the website and in the folder are kept apart; a Backup carries it over.
+**One zip for a computer without internet:** `python tools/pack-offline.py` makes `dist/Dossier-offline.zip` (about 300 MB, Windows 10 and 11, 64 bit). It holds the app, a map of the whole world, the streets and buildings of Bangladesh, the browser extension, and the video engine with its own Python, yt-dlp, FFmpeg and Deno, so nothing is downloaded where it is opened. `DOCUMENTATION.html` in it (Bangla) explains every step and lists each part with its version, license, source and SHA-256. The parts are pinned in `tools/offline/parts.json`; they are fetched from their makers once and kept in `dist/parts`. Work saved on the website and in the folder are kept apart; a Backup carries it over.
 
 **Tests:** `node tests/run.cjs` (needs Playwright). They cover use without internet, backup and restore, damaged and hostile files, 10,000 posts, the folder, and saving from imitation pages of each site.
 
 After the first visit the live app also opens without internet.
 
-Your work is saved in your browser and nowhere else. Use **Backup** to keep a copy, or choose **My folder** in Settings (Chrome and Edge). Everything is then kept in that folder, on a pen drive or any disk, as ordinary files: posts as text sorted by topic, pictures, videos, people and the canvas. The app itself goes along, so `Open Dossier.html` starts it from the pen drive without internet. The folder also opens in Obsidian. You can lock it with a password, but a forgotten password cannot be recovered.
+Your work is saved in your browser and nowhere else. Use **Backup** to keep a copy, or choose **My folder** in Settings (Chrome and Edge). Everything is then kept in that folder, on a pen drive or any disk, as ordinary files: posts as text sorted by topic, pictures, videos, people and the canvas. The app itself goes along, so `Open Dossier.html` starts it from the pen drive without internet. The folder also opens in Obsidian. What you change there in a post, a person or a note comes back with **Read changes** in Settings. You can lock it with a password, but a forgotten password cannot be recovered.
 
 ## Save from Facebook
 
@@ -87,7 +87,7 @@ Every post gets a Save button. One click keeps its text, pictures, video and ope
 
 ## Detailed maps
 
-The live app has a world map, with main roads and towns for South Asia and the Middle East. Street maps are too large to include. To add them, download the repo and run:
+The live app has a world map, with main roads and towns for South Asia and the Middle East. The offline zip also has the streets and buildings of Bangladesh. They are too large for the live app. To add them there, download the repo and run:
 
 ```
 node tools/get-maps.mjs bangladesh

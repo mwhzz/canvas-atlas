@@ -29,7 +29,7 @@ async function layCase(d,dir,used){
   if(media[m.id])return media[m.id][0];const b=await mediaGet(m.id).catch(()=>null);if(!b&&!type)return"";type=type||b.type||"application/octet-stream";
   const ext=(/\.([a-z0-9]{1,8})$/i.exec(name)?.[1]||TYPE_END[type]||"bin").toLowerCase(),p=free(`${dir}/${kind(type)}`,base,ext);if(!b)return"";media[m.id]=[p,type,b.size];out.set(p,{sig:`${m.id}.${b.size}`,blob:b});return p;
  };
- const people=new Map,cards=new Map;
+ const people=new Map,cards=new Map,made=new Map;
  for(const w of d.profiles)people.set(w.id,free(`${dir}/People`,fileName(w.name)||"No name","md"));
  for(const p of[...d.posts].sort((a,b)=>a.id-b.id)){
   const who=P.get(p.profile)?.name||"Unknown",say=fileName(p.title||p.text,46),base=[p.date,fileName(who,30)].filter(Boolean).join(" ")+(say?" - "+say:""),path=free(`${dir}/Posts/${fileName(p.topic,50)||"No topic"}`,base,"md"),pics=[],rest=[];
@@ -38,20 +38,20 @@ async function layCase(d,dir,used){
   for(const f of p.files||[])rest.push([f.name,f.type,await bin(f,kind(f.type)==="Documents"?fileName(f.name.replace(/\.[a-z0-9]{1,8}$/i,""))||base:/^image\//.test(f.type)?base+(/-screenshot\.png$/.test(f.name)?" (screenshot)":" (original)"):base,f.name,f.type)]);
   text(path,head({title:p.title,author:who,platform:PLAT[p.platform]?.n||p.platform,topic:p.topic,date:p.date,time:p.time,link:p.link,place:p.area,position:p.lat!=null?`${p.lat}, ${p.lon}`:"",likes:num(p.like)||"",comments:num(p.com)||"",shares:num(p.share)||"",views:num(p.views)||"",sure:TRUST[p.trust]||"",source:SOURCE[p.source]||"",why:p.why,tags:uniq([tagOf(p.topic||""),...(p.tags||[]).map(tagOf),p.platform]),dossier:p.id})
    +(p.title?`# ${p.title}\n\n`:"")+(p.text?p.text+"\n\n":"")+pics.filter(Boolean).map(x=>link(path,x,"",true)+"\n\n").join("")+rest.filter(x=>x[2]).map(([n,t,x])=>link(path,x,n,/^video|^audio/.test(t))+"\n\n").join("")
-   +(people.has(p.profile)?`By ${link(path,people.get(p.profile),who)}\n`:"")+(p.comments.length?`\n## Comments\n\n${noteTree(p.comments).map(([c,d])=>[c,"  ".repeat(d)]).map(([c,s])=>`${s}- **${c.name}**${answers(c,p.comments)?` (reply to ${c.rn})`:""}: ${c.text.replace(/\n/g,"\n  "+s)}${num(c.like)?` (${num(c.like)} likes)`:""}${(said.get(c.id)||[]).map(x=>`\n  ${s}${link(path,x,"",true)}`).join("")}`).join("\n")}\n`:""));cards.set(p.id,path);
+   +(people.has(p.profile)?`By ${link(path,people.get(p.profile),who)}\n`:"")+(p.comments.length?`\n## Comments\n\n${noteTree(p.comments).map(([c,d])=>[c,"  ".repeat(d)]).map(([c,s])=>`${s}- **${c.name}**${answers(c,p.comments)?` (reply to ${c.rn})`:""}: ${c.text.replace(/\n/g,"\n  "+s)}${num(c.like)?` (${num(c.like)} likes)`:""}${(said.get(c.id)||[]).map(x=>`\n  ${s}${link(path,x,"",true)}`).join("")}`).join("\n")}\n`:""));cards.set(p.id,path);made.set(path,{p:p.id});
  }
  for(const w of d.profiles){const path=people.get(w.id),pic=w.avatar?await bin(w.avatar,fileName(w.name)||"No name"):"";
-  text(path,head({name:w.name,type:TYPE[w.type],work:w.field,country:w.country,date:w.date,position:w.lat!=null?`${w.lat}, ${w.lon}`:"",sure:TRUST[w.trust]||"",tags:uniq([tagOf(w.field||"")]),dossier:w.id})+`# ${w.name}\n\n`+(pic?link(path,pic,"",true)+"\n\n":"")+(w.bio?w.bio+"\n\n":"")+w.accounts.map(a=>`- ${PLAT[a.platform]?.n||a.platform}: ${a.url||a.handle}${a.followers?` (${a.followers} followers)`:""}`).join("\n")+"\n")}
+  text(path,head({name:w.name,type:TYPE[w.type],work:w.field,country:w.country,date:w.date,position:w.lat!=null?`${w.lat}, ${w.lon}`:"",sure:TRUST[w.trust]||"",tags:uniq([tagOf(w.field||"")]),dossier:w.id})+`# ${w.name}\n\n`+(pic?link(path,pic,"",true)+"\n\n":"")+(w.bio?w.bio+"\n\n":"")+w.accounts.map(a=>`- ${PLAT[a.platform]?.n||a.platform}: ${a.url||a.handle}${a.followers?` (${a.followers} followers)`:""}`).join("\n")+"\n");made.set(path,{w:w.id})}
  // The canvas, in the open format that Obsidian reads too.
  const nodes=[],have=new Set;for(const n of d.notes){
   const at={id:String(n.id),x:Math.round(n.x),y:Math.round(n.y),width:n.pid?304:n.who?256:236,height:n.pid?440:200};let o;
   if(n.pid)o=cards.has(n.pid)&&{type:"file",file:cards.get(n.pid)};else if(n.who)o=people.has(n.who)&&{type:"file",file:people.get(n.who)};else if(n.topic)o={type:"text",text:"# "+n.topic};
   else if(n.kind==="links")o={type:"text",text:n.items.join("\n\n")};
   else if(n.kind==="board"){const l=[];for(const m of n.items)l.push(await bin(m,"Moodboard"));o={type:"text",text:l.filter(Boolean).map(x=>`![[${x}]]`).join("\n")}}
-  else{o={type:"text",text:n.text||""};if(n.text?.trim())text(free(`${dir}/Notes`,fileName(n.text.split("\n")[0],50)||"Note","md"),n.text+"\n")}
+  else{o={type:"text",text:n.text||""};if(n.text?.trim()){const path=free(`${dir}/Notes`,fileName(n.text.split("\n")[0],50)||"Note","md");text(path,n.text+"\n");made.set(path,{n:n.id})}}
   if(o){nodes.push({...at,...o});have.add(n.id)}}
  if(nodes.length)text(free(dir,"Canvas","canvas"),JSON.stringify({nodes,edges:d.links.filter(l=>have.has(l[0])&&have.has(l[1])).map((l,i)=>({id:"e"+i,fromNode:String(l[0]),fromSide:"right",toNode:String(l[1]),toSide:"left",...(l[2]?.label?{label:l[2].label}:{})}))},null,1));
- return{files:out,media};
+ return{files:out,media,made};
 }
 const bare=d=>![d.posts,d.profiles,d.notes].some(l=>l?.length)&&!d.summary;
 // Something else is under this name, or our file was changed by hand: it is set aside under a new name.
@@ -84,6 +84,37 @@ async function writeCase(root,ix,k,s){
  const hist=(await walk(root,SYS+"/history/x",true)).d,id=k.replace(/\W/g,"-");await put(hist,`${id}--${isoToday()}.json`,jsonPart(0,d).blob);const l=[];for await(const x of hist.keys())if(x.startsWith(id+"--"))l.push(x);for(const x of l.sort().reverse().slice(7))await hist.removeEntry(x).catch(()=>{});
 }
 let foldNote=null;
+// What somebody changed by hand in the folder, for example in Obsidian, is taken in on a click: the details at the top of a post or a
+// person, the text, and notes. Each file is compared with what was written there, so only what was really changed counts.
+function readHead(t){
+ const m=/^---\n([\s\S]*?)\n---\n*/.exec(t),h={};if(!m)return{h,body:t};let list=null;
+ const bit=s=>{s=s.trim();if(/^".*"$/.test(s))try{return JSON.parse(s)}catch(e){}return/^'.*'$/.test(s)?s.slice(1,-1).replace(/''/g,"'"):s};
+ for(const l of m[1].split("\n")){const i=/^\s*-\s+(.*)$/.exec(l),k=/^([\w-]+):\s*(.*)$/.exec(l);if(i&&list)h[list].push(bit(i[1]));else if(k){list=null;if(/^\[.*\]$/.test(k[2]))h[k[1]]=k[2].slice(1,-1).match(/"(?:[^"\\]|\\.)*"|[^,]+/g)?.map(bit).filter(Boolean)||[];else if(k[2]==="")(h[k[1]]=[],list=k[1]);else h[k[1]]=bit(k[2])}}
+ for(const k in h)if(k!=="tags"&&Array.isArray(h[k]))h[k]=h[k].join(", ");return{h,body:t.slice(m[0].length)};
+}
+// {set: what is new, odd: something was changed that has no place in the app}
+function readEdit(was,now,o){
+ if(o.n)return{set:{text:now.trimEnd()}};const a=readHead(was),b=readHead(now),post=!!o.p,x=post?postOf(o.p):profOf(o.w),set={};let odd=false;
+ const sure=v=>v===""?"":Object.keys(TRUST).find(k=>fold(TRUST[k])===fold(v)),day=v=>v===""||dayNo(v)!==null?v:undefined,near=(l,v)=>v===""?"":l.find(y=>fold(y)===fold(v)),any=v=>v.slice(0,300);
+ const F=post?{title:["title",any],topic:["topic",v=>v.trim().replace(/\s+/g," ").slice(0,120)],date:["date",day],time:["time",v=>/^(\d\d:\d\d)?$/.test(v)?v:undefined],link:["link",v=>v===""||safeUrl(v)?v:undefined],place:["area",v=>near(DISTRICTS.map(d=>d[0]),v)],why:["why",any],sure:["trust",sure]}:{name:["name",v=>v.trim().slice(0,200)||undefined],work:["field",any],country:["country",v=>near(COUNTRIES,v)],date:["date",day],sure:["trust",sure]};
+ for(const[k,[to,fix]]of Object.entries(F)){const v=String(b.h[k]??"");if(v===String(a.h[k]??""))continue;const y=fix(v);if(y===undefined)odd=true;else set[to]=y}
+ if(post){const A=[].concat(a.h.tags||[]),B=[].concat(b.h.tags||[]).map(t=>String(t).replace(/^#/,"")),gone=A.filter(t=>!B.includes(t)),more=B.filter(t=>!A.includes(t)&&t!==tagOf(set.topic??x.topic));if(gone.length||more.length)set.tags=cleanLabels([...(x.tags||[]).filter(t=>!gone.includes(tagOf(t))),...more.map(t=>t.replace(/-/g," "))])}
+ // The heading, then the text between what the app put before and after it.
+ const cut=t=>{const m=/^# ([^\n]*)\n+/.exec(t);return m?[m[1].trim(),t.slice(m[0].length)]:["",t]},title=post?x.title:x.name,[ta,oa]=title?cut(a.body):["",a.body],[tb,ob]=title?cut(b.body):["",b.body],key=post?"title":"name";if(title&&tb!==ta){if(tb&&set[key]===undefined)set[key]=tb;else if(!tb)odd=true}
+ if(oa.trim()!==ob.trim()){const val=post?x.text:x.bio,pic=post?"":/^!\[[^\n]*\n\n/.exec(oa)?.[0]||"",end=oa.slice(pic.length+(val?val.length+2:0)).trimEnd(),n=ob.trimEnd();if(n.startsWith(pic)&&n.endsWith(end)&&n.length>=pic.length+end.length)set[post?"text":"bio"]=n.slice(pic.length,n.length-end.length).trim();else odd=true}
+ return{set,odd};
+}
+async function foldEdits(){
+ if(!plainFold()||foldState!=="on")return;await syncFolder();while(foldBusy)await new Promise(r=>setTimeout(r,60));if(foldState!=="on")return toast("The folder could not be written");
+ const root=fold1.dir,k=caseKey(),l=[];let odd=0;working("Reading the folder…");
+ try{
+  const dir=(await jsonAt(root,SYS+"/index.json"))?.cases[k]?.dir,listed=caseFile(k)+".files.json",sig=await jsonAt(root,listed)||{};if(dir){const{files,made}=await layCase(db,dir,new Set);
+   for(const[p,o]of made){const f=await fileAt(root,p);if(!f||!sig[p])continue;const t=await f.text();if(mark(t)===sig[p])continue;const r=readEdit(files.get(p).text,t.replace(/\r\n?/g,"\n"),o);if(r.odd)odd++;if(Object.keys(r.set).length){l.push([o,r.set]);if(!r.odd)sig[p]=mark(t)}}
+   if(l.length)await putAt(root,listed,jsonPart(0,sig).blob)}
+ }catch(e){console.warn("Reading the folder",e);worked();return toast("The folder could not be read")}
+ worked();const left=odd?` ${plural(odd,"file")} ${l.length?"also ":""}${odd>1?"have":"has"} changes that have no place here. A copy stays in the folder.`:"";if(!l.length)return toast(odd?left.trim():"Nothing was changed in the folder");
+ change(()=>{for(const[o,s]of l){const x=o.p?postOf(o.p):o.w?profOf(o.w):nodeOf(o.n);if(!x)continue;if(o.p&&["text","title","link","date"].some(k=>k in s&&s[k]!==x[k]))x.old=[...(x.old||[]),{at:Date.now(),text:x.text,title:x.title,link:x.link,date:x.date}].slice(-30);Object.assign(x,s)}});toast(`${plural(l.length,"file")} taken in.${left}`,["Undo",undo]);
+}
 // Takes in what changed in the folder on another computer, then writes what changed here.
 async function syncOpen(){
  await flush();await saving;const root=fold1.dir;for await(const x of root.keys())break;

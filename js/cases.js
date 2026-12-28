@@ -6,7 +6,7 @@ async function readCases(){try{const c=JSON.parse(await kvGet("cases")||"null");
 // Called after each save, so the list always shows the right name and size.
 function noteCase(k){const c=cases.list.find(c=>caseKey(c.id)===k);if(c&&k===caseKey()&&(c.name!==db.name||c.n!==db.posts.length+db.profiles.length)){c.name=db.name;c.n=db.posts.length+db.profiles.length;keepCases()}}
 function showCase(d,id){
- db=d;caseId=id;cases.now=id;idx=null;past=[];future=[];sel=null;from=null;wsel=null;lib={...lib,who:0,q:"",f:noFilters(),plat:""};flt={q:"",t:"",p:"",a:""};last={at:0};if(typeof cs!=="undefined")cs.shown=200;
+ db=d;caseId=id;cases.now=id;idx=null;past=[];future=[];sel=null;from=null;wsel=null;lib={...lib,who:0,q:"",f:noFilters(),plat:""};flt={q:"",t:"",p:"",a:""};last={at:0};if(typeof cs!=="undefined")Object.assign(cs,{shown:200,about:""});
  save();keepCases();go(page);render();if(db.notes.length)home();
 }
 // A first case that was never changed has nothing on disk yet, so it is written before leaving it.

@@ -61,7 +61,7 @@ function report(){
  ${t.length>1?sec("Topics","",rank(t.slice(0,8),"topicLib",x=>esc(x.name))):""}${pf.length>1?sec("Platforms","",rank(pf,"platLib",x=>logo(x.name)+" "+PLAT[x.name].n)):""}${wh.length>1?sec("Countries","",rank(wh.slice(0,8),"countryLib",x=>esc(x.name))):""}<button class="soft rmore" data-act="repMore">Fewer numbers</button>`:""}</div>`;
 }
 function listHTML(){
- const w=words(flt.q),l=inRange().filter(p=>(!flt.t||p.topic===flt.t)&&(!flt.p||p.platform===flt.p)&&(!flt.a||p.area===flt.a)&&hits(p.id,w)).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id),on=index().on;
+ const w=words(flt.q),l=inRange().filter(p=>isAbout(p,flt.t)&&(!flt.p||p.platform===flt.p)&&(!flt.a||p.area===flt.a)&&hits(p.id,w)).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id),on=index().on;
  return`<p class="count">${plural(l.length,"post")}${flt.a?` in ${esc(flt.a)}`:""}${flt.a?' <button class="soft" data-act="clearFilters">Show all</button>':""}</p>`+l.slice(0,80).map(p=>`<article class="pick-row"><button data-act="openPost" data-id="${p.id}">${avatar(profOf(p.profile))}${logo(p.platform)}<span><b>${esc(nameOf(p))}</b><small>${esc(p.title||p.text)||"No text"}</small></span></button><button class="${on.has(p.id)?"ghost":"soft"}" data-act="locate" data-id="${p.id}">${on.has(p.id)?"Find":"Add"}</button></article>`).join("")
  +(l.length>80?'<button class="soft next" data-act="goLibrary">See all in library</button>':"")+(l.length?"":`<div class="none">${db.posts.length?'No posts match. <button class="soft" data-act="clearFilters">Clear filters</button>':'Saved posts appear here. <button class="soft" data-act="newPost">New post</button>'}</div>`);
 }
@@ -86,7 +86,7 @@ function drawPanel(){
  <button class="ghost out" data-act="rangeMenu" aria-haspopup="menu">${RANGES.find(r=>r[0]===range)[1]}${icon("down")}</button>
  <div><button class="ghost sq hide-s" data-act="widen" aria-label="Resize panel" title="Resize panel">${icon("wide")}</button><button class="ghost sq" data-act="togglePanel" aria-label="Close panel" title="Close panel">${icon("close")}</button></div>`;
  $("body").className=tab;
- $("body").innerHTML=tab==="report"?report():tab==="map"?mapHTML():`<label class="find">${icon("search")}<input id="q" placeholder="Search posts" aria-label="Search posts" value="${esc(flt.q)}"></label><div class="two"><select id="ft" aria-label="Topic">${opts(topics(),flt.t,"All topics")}</select><select id="fp" aria-label="Platform"><option value="">All platforms</option>${uniq(db.posts.map(p=>p.platform)).map(k=>`<option value="${k}"${k===flt.p?" selected":""}>${PLAT[k].n}</option>`).join("")}</select></div><div id="res">${listHTML()}</div>`;hydrate($("body"));
+ $("body").innerHTML=tab==="report"?report():tab==="map"?mapHTML():`<label class="find">${icon("search")}<input id="q" placeholder="Search posts" aria-label="Search posts" value="${esc(flt.q)}"></label><div class="two"><select id="ft" aria-label="Topic or label">${aboutOpts(flt.t,"All topics")}</select><select id="fp" aria-label="Platform"><option value="">All platforms</option>${uniq(db.posts.map(p=>p.platform)).map(k=>`<option value="${k}"${k===flt.p?" selected":""}>${PLAT[k].n}</option>`).join("")}</select></div><div id="res">${listHTML()}</div>`;hydrate($("body"));
  $("body").scrollTop=same?top:0;
 }
 $("body").addEventListener("input",e=>{const k={q:"q",ft:"t",fp:"p"}[e.target.id];if(k){flt[k]=e.target.value;$("res").innerHTML=listHTML();hydrate($("res"))}});

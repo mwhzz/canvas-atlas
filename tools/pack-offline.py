@@ -1,6 +1,6 @@
 # Makes dist/Dossier-offline.zip, the one file to hand to people: the app, the browser extension, and Python, yt-dlp, FFmpeg and Deno
 # for videos. Nothing has to be downloaded on the computer it is opened on. Use: python tools/pack-offline.py
-import base64, hashlib, html, json, pathlib, subprocess, sys, zipfile
+import base64, hashlib, html, json, os, pathlib, subprocess, sys, zipfile
 
 root = pathlib.Path(__file__).resolve().parent.parent
 offline = root / "tools" / "offline"
@@ -42,6 +42,19 @@ for f in filter(None, listed):
 # A page opened from a folder cannot read a map file, but it can run one.
 small = root / "maps" / "overview.pmtiles"
 files["Dossier/maps/overview.js"] = b'window.OVERVIEW_MAP="' + base64.b64encode(small.read_bytes()) + b'";'
+# Bangladesh with streets and buildings, in pieces of one megabyte, so that only what is looked at is read.
+detail, whole = root / "dist" / "parts" / "bangladesh-14.pmtiles", root / "maps" / "bangladesh.pmtiles"
+if not detail.exists():
+    tool = pathlib.Path.home() / ".cache" / "canvas-atlas-pmtiles" / ("pmtiles.exe" if os.name == "nt" else "pmtiles")
+    if not whole.exists() or not tool.exists():
+        sys.exit("The map of Bangladesh is missing. Run: node tools/get-maps.mjs bangladesh")
+    half = detail.with_suffix(".part")
+    subprocess.run([str(tool), "extract", str(whole), str(half), "--maxzoom=14"], check=True)
+    half.rename(detail)
+data = detail.read_bytes()
+for i in range(0, len(data), 1048576):
+    files[f"Dossier/maps/bangladesh/{i // 1048576}.js"] = b'window.MAP_PIECE="' + base64.b64encode(data[i:i + 1048576]) + b'";'
+files["Dossier/maps/list.js"] = ("window.MAP_LIST=" + json.dumps([{"name": "Bangladesh", "dir": "bangladesh", "size": len(data)}]) + ";").encode()
 with zipfile.ZipFile(root / "docs" / "save-to-dossier.zip") as e:
     for n in e.namelist():
         if not n.endswith("READ ME FIRST.txt"):
@@ -59,7 +72,7 @@ e = lambda s: html.escape(str(s))
 rows = "".join(f"<tr><td><a href='{e(p['site'])}'>{e(p['name'])}</a><br>{e(p['version'])}</td><td>{e(p['what'])}</td><td>{e(p['license'])}</td><td><code>{e(p['url'])}</code><br><code>{p['sha256']}</code>{'<br>Source: <code>' + e(p['source']) + '</code>' if 'source' in p else ''}</td></tr>" for p in parts.LIST)
 version = json.loads((root / "extension" / "manifest.json").read_text(encoding="utf-8"))["version"]
 page = (offline / "DOCUMENTATION.html").read_text(encoding="utf-8")
-for k, v in {"VERSION": version, "SIZE": size(""), "ENGINE": size("Engine/"), "PARTS": f"<table><tr><th>Name</th><th>Use</th><th>License</th><th>From, SHA-256</th></tr>{rows}</table>"}.items():
+for k, v in {"VERSION": version, "SIZE": size(""), "MAP": round(len(data) / 1048576), "ENGINE": size("Engine/"), "PARTS": f"<table><tr><th>Name</th><th>Use</th><th>License</th><th>From, SHA-256</th></tr>{rows}</table>"}.items():
     page = page.replace("{{" + k + "}}", str(v))
 files["DOCUMENTATION.html"] = page.encode("utf-8")
 files["CHECKSUMS.txt"] = "".join(f"{hashlib.sha256(b).hexdigest()}  {n}\n" for n, b in sorted(files.items())).encode()

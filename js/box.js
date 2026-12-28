@@ -11,7 +11,7 @@
 // The file: one line that names the kind, a head of fixed size (salt, locked key, where the rest is), the pieces, the locks for people,
 // the encrypted list, and the encrypted signature. Files of the first kind (DOSSIER3) have no locks for people and no signature.
 const BOX="DOSSIER4\n",BOX_OLD="DOSSIER3\n",BOX_HEAD=1024,PIECE=4194304,BOX_NAME=/^(c:(board|case:\d+)|m:\d+|r)$/;
-const boxOn=()=>fold1?.v===3,canBox=()=>"showSaveFilePicker"in window&&canLock();
+const boxOn=()=>fold1?.v===3,canBox=()=>canLock()&&(!pocketOnly()||canPocket());
 let boxNow=null;
 const boxTie=(id,name,i,n)=>utf([id,name,i,n].join("|"));
 const isBox=async f=>{const t=await f.slice(0,BOX.length).text();return t===BOX||t===BOX_OLD};
@@ -65,7 +65,7 @@ async function syncBox(){
  let old=null;
  // After a new password the whole file is written with the new key, but only over the very file that was read before.
  if(fold1.fresh){const f=await fold1.dir.getFile();if(f.lastModified!==fold1.fresh.at||f.size!==fold1.fresh.size)delete fold1.fresh}
- old=boxNow=fold1.fresh?null:await boxRead();const ix=old?.ix||{v:1,cases:{},gone:{},now:"",parts:{}};let took=0,listed=false,joined=false,need=!old||!!fold1.resign;
+ old=boxNow=fold1.fresh?null:await boxRead();if(fold1.pocket&&fold1.sent===undefined)fold1.sent=old?.ix.rev;const ix=old?.ix||{v:1,cases:{},gone:{},now:"",parts:{}};let took=0,listed=false,joined=false,need=!old||!!fold1.resign;
  // People are only ever added under one key. Taking somebody out gives the file a new key, so two lists under the same key belong together.
  const folk=await folkHere(),there=ix.people||[],moreHere=folk.some(p=>!there.some(x=>x.root===p.root)),moreThere=there.filter(p=>!folk.some(x=>x.root===p.root));if(moreThere.length){for(const p of moreThere)try{folk.push(await checkCard(p))}catch(e){console.warn("Not a person",e)}await putFolk(folk)}if(moreHere)need=true;
  for(const[k,e]of Object.entries(ix.cases)){
@@ -103,7 +103,7 @@ async function syncBox(){
  }
  // The lock kept in this browser knows the people too, so their key opens it here as well.
  const lk=await lockInfo(),to=slotList(await boxSlots(boxNow.f,boxNow.h));if(lk&&!lk.turning&&JSON.stringify(lk.to||[])!==JSON.stringify(to))await putLock({...lk,id:fold1.id,to});
- for(const k of drop){delete fold1.gone[k];delete S[k]}wait.forEach(k=>foldDue.add(k));fold1.at=Date.now();lastBackup(fold1.at);await putFold();
+ for(const k of drop){delete fold1.gone[k];delete S[k]}wait.forEach(k=>foldDue.add(k));fold1.at=Date.now();lastBackup(fold1.at);if(fold1.pocket){fold1.rev=boxNow.ix.rev;if(took)fold1.full=false}await putFold();
  if(took)render();if(joined)toast("This was changed in two places. Both are joined.",openDiffs().length?["See differences",diffList]:null);
  else if(took&&met&&boxNow.ix.by){const me=await readMe();if(!needed&&boxNow.ix.by.root!==me?.card.root)toast(`${boxNow.ix.by.name} changed this file. You have the newest version.`)}
  paintSaver();setTimeout(boxFill,500);return took;
@@ -111,7 +111,7 @@ async function syncBox(){
 // Pictures and files are brought into this browser as well, encrypted, so nothing is missing when the disk is taken out.
 let filling=false;
 async function boxFill(){
- if(filling||!boxOn()||!boxNow)return;filling=true;try{const have=new Set(await idb("media","readonly",o=>o.getAllKeys()));for(const n of Object.keys(boxNow.ix.parts)){const id=n.startsWith("m:")&&+n.slice(2);if(!id||have.has(id))continue;if(!boxOn())break;const b=await boxMedia(id);if(b)await mediaSet(id,b)}}catch(e){console.warn("Pictures from the file",e)}filling=false;
+ if(filling||!boxOn()||!boxNow)return;filling=true;try{const have=new Set(await idb("media","readonly",o=>o.getAllKeys()));for(const n of Object.keys(boxNow.ix.parts)){const id=n.startsWith("m:")&&+n.slice(2);if(!id||have.has(id))continue;if(!boxOn())break;const b=await boxMedia(id);if(b)await mediaSet(id,b)}if(fold1?.pocket&&!fold1.full){fold1.full=true;await putFold();if(sessionStorage.getItem("pocketAgain")){sessionStorage.removeItem("pocketAgain");toast("This is the copy you had. Now open the new file again, and the two are joined.")}}}catch(e){console.warn("Pictures from the file",e)}filling=false;
 }
 // Waits until the file has everything. false: it could not be written.
 async function boxSettle(){
@@ -125,14 +125,14 @@ const spaces=v=>{try{if(v)localStorage.setItem("dossierSpaces",JSON.stringify(v)
 const inSpace=(name,fn)=>new Promise((ok,no)=>{const r=indexedDB.open(name?"canvasAtlas-"+name:"canvasAtlas",1);r.onupgradeneeded=()=>{r.result.createObjectStore("kv");r.result.createObjectStore("media")};r.onerror=()=>no(r.error);r.onsuccess=()=>{const d=r.result,t=d.transaction("kv","readwrite");fn(t.objectStore("kv"));t.oncomplete=()=>{d.close();ok()};t.onerror=t.onabort=()=>{d.close();no(t.error)}}});
 const BOX_TYPE=[{description:"Dossier",accept:{"application/x-dossier":[".dossier"]}}];
 const makeStrong=()=>{const A="abcdefghjkmnpqrstuvwxyz23456789",o=[];while(o.length<25){const b=rnd(1)[0];if(b<248)o.push(A[b%31])}return o.join("").replace(/(.{5})(?=.)/g,"$1-")};
-const boxSay=e=>e?.message==="sign"?"The signature in this file is wrong. Somebody changed it. Nothing was taken from it.":e?.name==="QuotaExceededError"?"There is not enough room on the disk. It needs room for a second copy while saving.":"The file could not be written";
+const boxSay=e=>e?.message==="sign"?"The signature in this file is wrong. Somebody changed it. Nothing was taken from it.":e?.name==="QuotaExceededError"?"There is not enough room on the disk. It needs room for a second copy while saving.":e?.name==="OperationError"?"This file is damaged. Nothing was taken from it.":"The file could not be written";
 // from: the case that is open now moves into the file. Otherwise a new, empty case begins there.
 function boxNew(from,name=""){
- if(!canBox())return toast("This needs Chrome or Edge on a computer.");const old=from&&(fold1||lastBackup());
- openDialog(`<h2>${from?"Lock this case in a file":"New case in a locked file"}</h2><p>One case, one encrypted file. Posts, pictures, videos and documents are all inside, and only the password opens it. You can send that file to others.</p>${from?`<p>The case moves into the file. The open copy in this browser is removed.${old?" Backups you made earlier stay readable, so delete those yourself.":""}</p>`:`<label>Case name<input name="name" value="${esc(name)}" autocomplete="off" dir="auto"></label>`}<p><b>Nobody can recover this password, not even the maker of this app.</b> Write it down.</p>${PASS2("Password").replace("at least 10","at least 12")}<button type="button" class="ghost bxs">Make a strong one for me</button><div class="bxk"></div>${FOOT("Choose where to keep it")}`,d=>{
+ if(!canBox())return toast("This browser is too old for locked files.");const old=from&&(fold1||lastBackup());
+ openDialog(`<h2>${from?"Lock this case in a file":"New case in a locked file"}</h2><p>One case, one encrypted file. Posts, pictures, videos and documents are all inside, and only the password opens it. You can send that file to others.</p>${from?`<p>The case moves into the file. The open copy in this browser is removed.${old?" Backups you made earlier stay readable, so delete those yourself.":""}</p>`:`<label>Case name<input name="name" value="${esc(name)}" autocomplete="off" dir="auto"></label>`}<p><b>Nobody can recover this password, not even the maker of this app.</b> Write it down.</p>${PASS2("Password").replace("at least 10","at least 12")}<button type="button" class="ghost bxs">Make a strong one for me</button><div class="bxk"></div>${FOOT(pocketOnly()?"Lock it":"Choose where to keep it")}`,d=>{
   const e=dlg.querySelector(".err"),no=t=>{e.textContent=t;e.hidden=false;return false},title=from?db.name:d.name.trim();if(!title)return no("Write a name for the case.");if(d.p.length<12)return no("Use at least 12 characters.");if(d.p!==d.q)return no("The two passwords are not the same.");
   // The window for choosing a place only opens right after a click, so it comes first.
-  let picked;try{picked=showSaveFilePicker({suggestedName:fileSlug(title)+".dossier",types:BOX_TYPE})}catch(x){return no("This browser did not allow a file")}
+  let picked;try{picked=pocketOnly()?pocketNew():showSaveFilePicker({suggestedName:fileSlug(title)+".dossier",types:BOX_TYPE})}catch(x){return no("This browser did not allow a file")}
   (async()=>{let h;try{h=await picked}catch(x){return x.name==="AbortError"?0:no("This browser did not allow a file")}
    if((await h.getFile()).size&&await boxHead(await h.getFile()).then(()=>true,()=>false))return no("This is already a locked file. Use Open for it, or choose another name.");
    working("Encrypting…");let sign=null;if(d.k&&!(sign=await openMe(d.k))){worked();return toast("The password of your key is not right. Nothing was moved.")}try{await boxMake(h,d.p,from,title,sign)}catch(x){console.warn(x);worked();toast(x.message==="changed"?"Something was saved meanwhile. Nothing was moved. Try again.":boxSay(x))}})();return false});
@@ -148,8 +148,8 @@ async function boxMake(h,p,from,title,sign){
  if(await(await boxPart(made.f,made.h,made.ix,key,"c:board")).text()!==text)throw new Error("not the same");
  for(const m of refs){const a=await mediaGet(m).catch(()=>null);if(!a)continue;const b=await boxPart(made.f,made.h,made.ix,key,"m:"+m);if(!b||!await alike(a,b))throw new Error("not the same")}
  if(from&&JSON.stringify(db)!==was)throw new Error("changed");
- const name=newRoot(),s=spaces();const siv=rnd(12),seal1=sign&&{locked:1,iv:siv,data:await crypto.subtle.encrypt({name:"AES-GCM",iv:siv},key,utf(JSON.stringify({dsa:sign.dsa,card:sign.card})))};await inSpace(name,o=>{o.put(lock,"lock");if(seal1)o.put(seal1,"sign");o.put({v:3,id,dir:h,name:h.name,sync:{},gone:{},at:0},"folder")});
- if(from)await boxLeave(k,refs);s.files[id]={space:name,name:h.name};s.now=name;spaces(s);boxReload();
+ const name=newRoot(),s=spaces(),pocket=pocketOnly()&&{pocket:true,file:h.name},shown=pocket?fileSlug(title)+".dossier":h.name;const siv=rnd(12),seal1=sign&&{locked:1,iv:siv,data:await crypto.subtle.encrypt({name:"AES-GCM",iv:siv},key,utf(JSON.stringify({dsa:sign.dsa,card:sign.card})))};await inSpace(name,o=>{o.put(lock,"lock");if(seal1)o.put(seal1,"sign");o.put(pocket?{v:3,id,...pocket,sent:"",name:shown,sync:{},gone:{},at:0}:{v:3,id,dir:h,name:h.name,sync:{},gone:{},at:0},"folder")});
+ if(from)await boxLeave(k,refs);s.files[id]={space:name,name:shown,...(pocket?{file:h.name}:{})};s.now=name;spaces(s);boxReload();
 }
 // Takes a case out of this browser, with every picture and file that no other case uses.
 async function boxLeave(k,refs){
@@ -164,22 +164,27 @@ async function boxLeave(k,refs){
 // Goes to another locked case, or with "" to one's own work.
 async function boxGo(name){if(!await boxSettle())return toast("The file that is open now is not saved yet");const s=spaces();s.now=name;spaces(s);boxReload()}
 async function boxOpen(handle){
- if(!canBox())return toast("This needs Chrome or Edge on a computer.");let h=handle;if(!h)try{[h]=await showOpenFilePicker({types:BOX_TYPE})}catch(e){return e.name==="AbortError"?0:toast("This browser did not allow a file")}
+ if(!canBox())return toast("This browser is too old for locked files.");if(!handle&&pocketOnly())return pocketOpen();let h=handle;if(!h)try{[h]=await showOpenFilePicker({types:BOX_TYPE})}catch(e){return e.name==="AbortError"?0:toast("This browser did not allow a file")}
  let head,file;try{head=await boxHead(file=await h.getFile())}catch(e){return toast(e.message==="cut"?"This file is not complete. It was cut short.":"This is not a locked file of Dossier")}
  try{if(await h.requestPermission?.({mode:"readwrite"})==="denied")return toast("Without permission the file cannot be kept up to date")}catch(e){}
  if(!await boxSettle())return toast("The file that is open now is not saved yet");const s=spaces(),was=s.files[head.id];
  if(was&&was.space===mySpace&&boxOn()){fold1.dir=h;fold1.name=h.name;was.name=h.name;spaces(s);await putFold();await syncFolder(true);return foldState==="pass"?resumeFold():toast(foldState==="on"?"Your file is open":boxSay(fold1.err))}
- const name=was&&was.space!==mySpace?was.space:newRoot(),box={v:3,id:head.id,dir:h,name:h.name,sync:{},gone:{},at:0},lock=await boxWrap(head,file);
- await inSpace(name,o=>{const q=o.get("folder");q.onsuccess=()=>{const x=q.result;if(x?.v===3&&x.id===head.id)o.put({...x,dir:h,name:h.name},"folder");else o.put(box,"folder")};const l=o.get("lock");l.onsuccess=()=>{if(!l.result)o.put(lock,"lock");else if(!l.result.turning&&l.result.salt.join()===lock.salt.join())o.put({...l.result,id:lock.id,to:lock.to},"lock")}});
- s.files[head.id]={space:name,name:h.name};s.now=name;spaces(s);boxReload();
+ await boxInto(head,file,h,h.name,{dir:h});
+}
+// Gives the file a place in this browser, or finds the one it had, and opens it there.
+async function boxInto(head,file,h,shown,where){
+ const s=spaces(),was=s.files[head.id],name=was&&was.space!==mySpace?was.space:newRoot(),box={v:3,id:head.id,...where,name:shown,sync:{},gone:{},at:0},lock=await boxWrap(head,file);
+ await inSpace(name,o=>{const q=o.get("folder");q.onsuccess=()=>{const x=q.result;if(x?.v===3&&x.id===head.id){const prev=x.pocket&&where.file?x.prev||{file:x.file,name:x.name,sent:x.sent}:undefined;delete x.sent;o.put({...x,...where,name:shown,prev},"folder")}else o.put(box,"folder")};const l=o.get("lock");l.onsuccess=()=>{if(!l.result)o.put(lock,"lock");else if(!l.result.turning&&l.result.salt.join()===lock.salt.join())o.put({...l.result,id:lock.id,to:lock.to},"lock")}});
+ s.files[head.id]={space:name,name:shown,...(where.file?{file:where.file,prev:was?.prev||was?.file}:{})};s.now=name;spaces(s);boxReload();
 }
 // Back to one's own work. The copy in this browser can go, the file stays.
 async function boxShut(gone){
  if(gone){if(!await boxSettle())return toast("The file is not saved yet, so nothing was removed");const f=await boxRead().catch(()=>null);for(const c of cases.list){const t=await kvGet(caseKey(c.id));if(t&&!bare(JSON.parse(t))&&!(f?.ix.cases[caseKey(c.id)]&&fold1.sync[caseKey(c.id)]?.mark===mark(t)))return toast("The file is not saved yet, so nothing was removed")}}
- const s=spaces(),own=mySpace;s.now="";if(gone)for(const k in s.files)if(s.files[k].space===own)delete s.files[k];spaces(s);
- if(gone&&own){dirty=false;(await openDB()).close();await new Promise(r=>{const q=indexedDB.deleteDatabase("canvasAtlas-"+own);q.onsuccess=q.onerror=q.onblocked=r})}boxReload();
+ const s=spaces(),own=mySpace,pf=fold1?.pocket?[fold1.file,fold1.prev?.file]:[];s.now="";if(gone)for(const k in s.files)if(s.files[k].space===own)delete s.files[k];spaces(s);
+ if(gone&&own){while(filling)await new Promise(r=>setTimeout(r,60));filling=true;dirty=false;(await openDB()).close();await new Promise(r=>{const q=indexedDB.deleteDatabase("canvasAtlas-"+own);q.onsuccess=q.onerror=q.onblocked=r});for(const f of pf)await pocketDrop(f)}boxReload();
 }
 function boxClose(){
+ if(fold1.pocket)return openDialog(`<h2>Close this file?</h2><p>You go back to your own work. The file stays in this browser, under All cases.</p><label class="chk"><input type="checkbox" name="g">Remove it from this browser</label><p class="err" role="alert" hidden>The newest changes were not sent yet. If you go on, they are gone.</p>${FOOT("Close file")}`,d=>{const e=dlg.querySelector(".err");if(d.g&&unsent()&&e.hidden){e.hidden=false;return false}setTimeout(()=>boxShut(!!d.g))});
  openDialog(`<h2>Close this file?</h2><p>You go back to your own work. The file stays where it is.</p><label class="chk"><input type="checkbox" name="g" checked>Remove its copy from this browser</label>${FOOT("Close file")}`,d=>{setTimeout(()=>boxShut(!!d.g))});
 }
 // The case of a locked file, for joining them with other work.
