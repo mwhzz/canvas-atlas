@@ -142,9 +142,11 @@ function saveDirect(v,type){
 async function addToOld(o,p){
  const vids=(o.files||[]).some(f=>/^video\//.test(f.type))?[]:await extVideos(p,o.link||p.link);if(!(o.files||[]).some(f=>SHOT.test(f.name)))vids.push(...await extShot(p,o.link||p.link));
  const k=c=>c.name+"\n"+c.text,have=new Set(o.comments.map(k)),l=(Array.isArray(p.comments)?p.comments:[]).slice(0,300).map(c=>({id:uid(),name:String(c.name||"Someone").slice(0,120),text:String(c.text||"").slice(0,20000),like:num(c.like)})).filter(c=>c.text&&!have.has(k(c)));
+ // A long comment that was cut short before and is here in full now takes the place of the short one.
+ const longer=[];for(let i=l.length;i--;){const c=o.comments.find(x=>x.name===l[i].name&&x.text.length>100&&l[i].text.startsWith(x.text.replace(/…$/,"")));if(c)longer.push([c.id,l.splice(i,1)[0].text])}
  const gap={};if(!o.date&&/^\d{4}-\d\d-\d\d$/.test(p.date))gap.date=p.date;if(!o.link&&/^https:\/\//.test(p.link))gap.link=cleanUrl(p.link);
  const docs=[];for(const d of(Array.isArray(p.docs)?p.docs:[]).slice(0,60))if(d instanceof Blob&&!(o.files||[]).some(f=>f.name===d.name&&f.size===d.size)){const k=await keepFile(d,o.link);if(k)docs.push(k)}vids.push(...docs);
- if(l.length||vids.length||Object.keys(gap).length)change(()=>{const q=postOf(o.id);q.comments.push(...l);if(vids.length)q.files=[...(q.files||[]),...vids];Object.assign(q,gap)});toast(l.length?`${plural(l.length,"comment")} added`:vids.some(f=>/^video\//.test(f.type))?"The video was added to the saved post":vids.length?"The files were added to the saved post":"You already saved this one.");return{state:"old",post:o.id,added:l.length,video:vids.some(f=>/^video\//.test(f.type)),topic:o.topic,case:caseId};
+ if(l.length||longer.length||vids.length||Object.keys(gap).length)change(()=>{const q=postOf(o.id);q.comments.push(...l);for(const[id,t]of longer){const c=q.comments.find(c=>c.id===id);if(c)c.text=t}if(vids.length)q.files=[...(q.files||[]),...vids];Object.assign(q,gap)});if(!p.more)toast(l.length?`${plural(l.length,"comment")} added`:vids.some(f=>/^video\//.test(f.type))?"The video was added to the saved post":vids.length?"The files were added to the saved post":"You already saved this one.");return{state:"old",post:o.id,added:l.length,video:vids.some(f=>/^video\//.test(f.type)),topic:o.topic,case:caseId};
 }
 addEventListener("message",async e=>{
  if(e.source!==window||!appReady)return;const m=e.data;

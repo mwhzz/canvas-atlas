@@ -18,6 +18,8 @@ Move the mouse over a post on Facebook or X, or a video on YouTube. A **Save** b
 - **Save** keeps the whole post in one click: text, pictures, video, date, counts and the comments that are open. You stay on the page.
 - **⋯** opens a panel where you can check and correct everything first. "See more", comments and pictures you open on the post are added while it is open.
 
+**All comments of a post on X:** open the post, press **Save**, then scroll down. Every comment that comes on the screen is added to the saved post, and a small counter shows how many there are. Press **Finish** when you have enough. From the feed, press **Add its comments** after saving; it opens the post for you. X shows only a part of the comments at first, so open "Show replies" and "Show more" yourself where you want them. The extension does not scroll or open anything.
+
 If Dossier is closed, the post waits and goes in when you open it. The number on the extension's button shows how many are waiting. You can also press Alt+S or right-click a post. 
 
 **On and off:** click the extension's icon and use the switch at the top. While it is off, no Save button is shown, no video addresses are remembered, and the icon says OFF.
@@ -45,7 +47,7 @@ After an update, press the reload arrow on the extensions page. Open Facebook an
 ## What it does and does not do
 
 - It runs on Facebook, X and YouTube pages to show the Save button. Until you click, it only looks for where a post is, and sends nothing. While it is on, it remembers the addresses of videos that play in your tabs, so it can find the one you save. They stay in memory and are gone when the tab or the browser is closed.
-- It reads only the post you pick. One click on Save also opens that post's "See more", so the text is complete. It does not load comments or collect in the background. For the date, link and video it also looks at what Facebook has already loaded into the page. If a video is not there, it asks Facebook for that video's own page once.
+- It reads only the post you pick. One click on Save also opens that post's "See more", so the text is complete. It does not scroll, load comments or collect in the background. On X, after you save a post, it also adds the comments you scroll past on that post's page, until you press Finish or leave. For the date, link and video it also looks at what Facebook has already loaded into the page. If a video is not there, it asks Facebook for that video's own page once.
 - It refuses posts marked as not public, and asks you when it cannot tell.
 - Nothing is sent to a server. The post goes from the browser to your own copy of Dossier. Videos are downloaded from the video server of Facebook or X when you save. Pictures come from the copy the browser already has where possible, otherwise they are loaded again from the picture server of that site.
 

@@ -91,16 +91,17 @@ function openLibrary(f={},mode="posts"){lib={...lib,mode,q:"",f:{...noFilters(),
 function openProfile(id){lib.who=id;lib.plat="";lib.shown=48;go("library")}
 function focusSearch(){if(page==="world"){$("wq")?.focus();return}if(page==="case"){lib.who=0;go("library")}if(page!=="library"||lib.who){lib.who=0;go("library")}$("lq")?.focus();$("lq")?.select()}
 
-// One post with its comments.
+// One post with its comments. A long list opens when asked.
+let allFor=0;const FEW=20;
 function openPost(id){
  const p=postOf(id),w=p&&profOf(p.profile);if(!p)return;
  const html=`<div class="pv">${social(p,true)}${players(p)}</div><div class="pd"><div class="pd-top"><button type="button" class="mini" data-act="openProfile" data-id="${w.id}">${avatar(w)}<span><b>${esc(w.name)}</b><small>${byline(w)}</small></span></button><button type="button" class="ghost sq" data-close aria-label="Close">${icon("close")}</button></div>
  <div class="tags">${p.topic?`<button type="button" class="soft" data-act="topicLib" data-v="${esc(p.topic)}" style="--c:${wire(p.topic)}"><b class="dot"></b>${esc(p.topic)}</button>`:""}${safeUrl(p.link)?`<a class="soft" href="${esc(p.link)}" target="_blank" rel="noopener">Open on ${PLAT[p.platform].n}${icon("out")}</a>`:""}</div>
  ${proofHTML(p)}
- <h3>Comments worth keeping</h3><div class="cl">${p.comments.map(c=>`<div>${avatar(c)}<div><b>${esc(c.name)}</b><p>${rich(c.text)}</p></div><button type="button" class="ghost sq" data-act="dropComment" data-id="${p.id}" data-c="${c.id}" aria-label="Delete comment">${icon("close")}</button></div>`).join("")||'<p class="mute">None saved yet. Add the ones that show what people think.</p>'}</div>
+ <h3>Comments worth keeping</h3><div class="cl">${p.comments.slice(0,allFor===id?Infinity:FEW).map(c=>`<div>${avatar(c)}<div><b>${esc(c.name)}</b><p>${rich(c.text)}</p></div><button type="button" class="ghost sq" data-act="dropComment" data-id="${p.id}" data-c="${c.id}" aria-label="Delete comment">${icon("close")}</button></div>`).join("")||'<p class="mute">None saved yet. Add the ones that show what people think.</p>'}${p.comments.length>FEW&&allFor!==id?`<button type="button" class="soft" data-act="allNotes" data-id="${p.id}">Show all ${p.comments.length}</button>`:""}</div>
  <div class="ca"><input name="cn" placeholder="Name" aria-label="Commenter name" autocomplete="off"><input name="ct" placeholder="What they said" aria-label="Comment" autocomplete="off"><button class="solid">Add</button></div>
  <footer><button type="button" class="ghost bad" data-act="deletePost" data-id="${p.id}">Delete</button><span></span><button type="button" class="soft" data-act="editPost" data-id="${p.id}">Edit</button><button type="button" class="soft" data-act="locate" data-id="${p.id}">${index().on.has(p.id)?"Find on canvas":"Put on canvas"}</button></footer></div>`;
- openDialog(html,d=>{if(d.ct.trim()){change(()=>postOf(id).comments.push({id:uid(),name:d.cn.trim()||"Someone",text:d.ct.trim(),like:0}));openPost(id);dlg.querySelector("[name=cn]").focus()}return false},"post-dlg");
+ openDialog(html,d=>{if(d.ct.trim()){allFor=id;change(()=>postOf(id).comments.push({id:uid(),name:d.cn.trim()||"Someone",text:d.ct.trim(),like:0}));openPost(id);dlg.querySelector("[name=cn]").focus()}return false},"post-dlg");
  // Several comments copied together are split up and added at once.
  dlg.querySelectorAll("[name=cn],[name=ct]").forEach(i=>i.addEventListener("paste",e=>{const l=readComments(e.clipboardData.getData("text/plain"));if(!l.length)return;e.preventDefault();change(()=>postOf(id).comments.push(...l.map(c=>({id:uid(),...c}))));openPost(id);toast(`${plural(l.length,"comment")} added`,["Undo",undo])}));
 }

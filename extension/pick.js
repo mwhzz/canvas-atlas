@@ -78,14 +78,26 @@ function dateOf(s){
  const r=new Date(y||now.getFullYear(),mon(w),d);if(!y&&r>now)r.setFullYear(r.getFullYear()-1);return iso(r);
 }
 const timeOf=s=>{const m=/(\d{1,2}):(\d\d)\s*(am|pm)?/i.exec(clean(s).replace(/[০-৯]/g,c=>c.charCodeAt(0)-0x9e6).replace(/\u202f/g," "));if(!m)return"";let h=+m[1];if(m[3])h=h%12+(/pm/i.test(m[3])?12:0);return h<24?String(h).padStart(2,"0")+":"+m[2]:""};
+const called=e=>words(e?.querySelector("a")||e?.querySelector('div[dir]')||e).split("\n")[0].slice(0,120),idOf=u=>/\/status\/(\d+)/.exec(u||"")?.[1]||"";
+// The replies on the screen now. X takes away what is scrolled past, also the post itself, so c remembers which side of it each one was on: -1 above, 1 a reply, 2 a suggestion after the replies.
+function replies(c){
+ const all=[...document.querySelectorAll('article[data-testid="tweet"],[data-testid="cellInnerDiv"] h2')].filter(e=>!e.closest('[role="dialog"]')).map(e=>({e,y:e.getBoundingClientRect().top+scrollY,id:e.tagName==="H2"?"":idOf([...e.querySelectorAll("a[href*='/status/'] time")].find(t=>!t.closest('div[role="link"]'))?.closest("a").href)})).sort((a,b)=>a.y-b.y),l=[];
+ const known=all.find(x=>c.side.has(x.id)),end=all.find(x=>x.e.tagName==="H2");let s=all.some(x=>x.id===c.id)?-1:known?c.side.get(known.id):end?1:c.end&&all[0]?.y>c.end?2:c.top!=null&&all[0]?.y>c.top?1:-1;
+ for(const{e,y,id}of all){
+  if(e.tagName==="H2"){if(s===1){s=2;c.end=y}continue}if(id===c.id){s=1;c.top=y;continue}if(!id)continue;c.side.set(id,s);if(s!==1)continue;
+  const m=e.querySelector(MSG),name=called(e.querySelector(NAME)),t=m?words(m):e.querySelector('[data-testid="videoPlayer"]')?say("(video)","(ভিডিও)"):e.querySelector('[data-testid="tweetPhoto"]')?say("(picture)","(ছবি)"):"";
+  if(name&&t)l.push({id,name,text:t,like:/[\d০-৯][\d০-৯.,]*\s*[KMB]?/i.exec(e.querySelector('[data-testid="like"],[data-testid="unlike"]')?.getAttribute("aria-label")||"")?.[0]||""});
+ }
+ return{l,end:!!end&&s===2};
+}
 function readX(post){
  const own=(s,k)=>[...post.querySelectorAll(s)].filter(e=>!quote?.contains(e)!==!!k),quote=[...post.querySelectorAll('div[role="link"]')].find(e=>e.querySelector(NAME));
- const called=e=>words(e?.querySelector("a")||e?.querySelector('div[dir]')||e).split("\n")[0].slice(0,120),name=own(NAME)[0],stamp=own("time").map(t=>t.closest("a")).find(a=>a&&postLink(a.href)),t=stamp?.querySelector("time")||own("time")[0],link=stamp?postLink(stamp.href):postLink(location.href);
+ const name=own(NAME)[0],stamp=own("time").map(t=>t.closest("a")).find(a=>a&&postLink(a.href)),t=stamp?.querySelector("time")||own("time")[0],link=stamp?postLink(stamp.href):postLink(location.href);
  const d=t?.dateTime?new Date(t.dateTime):null,p=n=>String(n).padStart(2,"0"),n=(s,re=/([\d০-৯][\d০-৯.,]*\s*[KMB]?)/i)=>re.exec(own(s)[0]?.getAttribute("aria-label")||"")?.[1]?.trim()||"",N="([\\d০-৯][\\d০-৯.,]*\\s*[KMB]?)\\s*";
  let said=own(MSG).map(words).filter(Boolean).join("\n");if(quote)said=[said,say("Shared from ","শেয়ার করা হয়েছে: ")+called(quote.querySelector(NAME))+[":",...own(MSG,true).map(words)].join("\n")].filter(Boolean).join("\n\n");
  const more=[...post.querySelectorAll('[data-testid="tweet-text-show-more-link"]')],any=s=>{const l=own(s);return l.length||own('[data-testid="videoPlayer"],[data-testid="tweetPhoto"]').length?l:own(s,true)},players=any('[data-testid="videoPlayer"]'),vids=players.length?players.map(e=>e.querySelector("video")||e):any("video"),pics=any('[data-testid="tweetPhoto"] img').filter(i=>/pbs\.twimg\.com\/(media|card_img)\//.test(i.src)&&!players.some(v=>v.contains(i)||i.closest('[data-testid="tweetPhoto"]').contains(v)));
  // Replies are the posts under the one that this page is about.
- const comments=[];if(link&&link===postLink(location.href)){let on=false;for(const e of document.querySelectorAll('article[data-testid="tweet"],[data-testid="cellInnerDiv"] h2')){if(e===post){on=true;continue}if(!on)continue;if(e.tagName==="H2")break;const m=e.querySelector(MSG),w=called(e.querySelector(NAME));if(m&&w)comments.push({name:w,text:words(m),like:/[\d০-৯][\d০-৯.,]*\s*[KMB]?/i.exec(e.querySelector('[data-testid="like"],[data-testid="unlike"]')?.getAttribute("aria-label")||"")?.[0]||""})}}
+ const comments=link&&link===postLink(location.href)?replies({id:idOf(link),side:new Map}).l:[];
  return{more:more.length?more:null,open:name?.querySelector('[data-testid="icon-lock"]')?"private":"public",person:!name?.querySelector('[data-testid="icon-verified"] linearGradient'),vids,left:"",pics:pics.slice(0,10),
   post:{site,text:said,who:called(name),link,date:d&&!isNaN(d)?`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`:"",time:d&&!isNaN(d)?p(d.getHours())+":"+p(d.getMinutes()):"",like:n('[data-testid="like"],[data-testid="unlike"]'),com:n('[data-testid="reply"]'),share:n('[data-testid="retweet"],[data-testid="unretweet"]'),views:n('a[href$="/analytics"]')||n('[role="group"][aria-label]',new RegExp(N+"(?:views?|টি ভিউ|ভিউ)","i")),comments:comments.slice(0,300)}};
 }
@@ -243,6 +255,7 @@ css.replaceSync(`:host{all:initial;--b:#fff;--t:#0b0b0b;--m:#66666a;--l:#e4e4e3;
 *{box-sizing:border-box;font:400 14px/1.45 system-ui,"Segoe UI","Noto Sans Bengali",sans-serif}
 .ring{position:fixed;border:3px solid #ff7a33;border-radius:12px;pointer-events:none;z-index:2147483646}
 .pill{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:2147483647;background:#0b0b0b;color:#fff;padding:12px 18px;border-radius:14px;box-shadow:0 8px 30px #0006;max-width:min(560px,90vw);font-weight:500;font-size:15px;display:flex;gap:14px;align-items:center}.pill button{background:#ffffff24;color:#fff;border:0;border-radius:9px;padding:7px 12px;cursor:pointer;white-space:nowrap;font-weight:500}
+.pill.notes{left:auto;right:20px;bottom:84px;transform:none;max-width:min(380px,calc(100vw - 32px))}.pill[hidden]{display:none}
 .fab{position:fixed;z-index:2147483645;display:flex;border-radius:11px;overflow:hidden;box-shadow:0 2px 10px #0007,0 0 0 1px #ffffff30;background:#0b0b0b}.fab button{border:0;background:none;color:#fff;height:34px;padding:0 12px 0 9px;font-weight:600;font-size:14px;display:flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}.fab button+button{padding:0 10px;border-left:1px solid #ffffff2e}.fab button:hover{background:#ffffff1f}.fab button:disabled{cursor:default}.fab i{width:18px;height:18px;flex:none;background:#ff7a33;clip-path:path("M2 1h7l2.500 3H11a6.500 6.500 0 0 1 0 13H2z")}
 .done{position:fixed;left:20px;bottom:20px;z-index:2147483647;width:min(400px,calc(100vw - 32px));background:var(--b);color:var(--t);border-radius:18px;box-shadow:0 12px 48px #0006,0 0 0 1px var(--l);padding:14px 16px 16px;display:grid;gap:10px}.done header{padding:0}.done header b{font-size:15.5px;overflow-wrap:anywhere}.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{border:0;background:var(--f);color:var(--t);border-radius:9px;padding:6px 11px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chips [aria-pressed=true]{background:var(--s);color:var(--st)}select{width:100%;border:1px solid var(--l);background:var(--b);color:var(--t);border-radius:10px;padding:8px 10px}.done .soft{flex:1}
 .panel{position:fixed;top:68px;right:16px;width:min(370px,calc(100vw - 32px));max-height:calc(100vh - 84px);z-index:2147483647;background:var(--b);color:var(--t);border-radius:18px;box-shadow:0 12px 48px #0005,0 0 0 1px var(--l);display:flex;flex-direction:column}
@@ -262,7 +275,45 @@ const show=()=>{host.classList.toggle("dark",document.documentElement.classList.
 let pillEnd=0,card=null,cardEnd=0;
 const closeCard=()=>{clearTimeout(cardEnd);card?.remove();card=null;tidy()};
 const tell=(s,btn,ms)=>{show();clearTimeout(pillEnd);pill.replaceChildren(h("span",{},s),...(btn?[btn]:[]));pill.hidden=false;if(ms)pillEnd=setTimeout(()=>{pill.hidden=true;tidy()},ms)};
-const tidy=()=>{if(!picking&&!S&&pill.hidden&&!card&&!fabOn)host.remove()};
+const tidy=()=>{if(!picking&&!S&&pill.hidden&&!card&&!fabOn&&!C&&noteBar.hidden)host.remove()};
+
+// The other comments of a post on X. X shows them a few at a time while the person scrolls; each one that comes on the screen is added to the saved post. Nothing is scrolled or opened here.
+let C=null,barEnd=0;const noteBar=h("div",{className:"pill notes",role:"status",hidden:true});root.append(noteBar);
+const bar=(s,btn,ms)=>{clearTimeout(barEnd);show();noteBar.replaceChildren(h("span",{},s),...(btn?[btn]:[]));noteBar.hidden=false;if(ms)barEnd=setTimeout(()=>{noteBar.hidden=true;tidy()},ms)};
+const anyNotes=p=>X&&p?.link&&!!p.com&&!/^[0০]$/.test(p.com),onPage=id=>/^\/\w+\/status\/(\d+)\/?$/.exec(location.pathname)?.[1]===id;
+function collect(a,post,cut){
+ endNotes(true);const id=idOf(post.link),c=C={a,post,id,cut:cut||new Set,side:new Map,got:new Map((post.comments||[]).filter(x=>x.id).map(x=>[x.id,x.text])),wait:new Map,at:Date.now(),last:0,sending:null,bad:0};
+ c.tick=setInterval(()=>noteTick(c),500);addEventListener("scroll",noteScroll,{capture:true,passive:true});noteTick(c);
+}
+let scrolled=0;const noteScroll=()=>{if(C&&!scrolled)scrolled=setTimeout(()=>{scrolled=0;if(C)noteTick(C)},120)};
+function noteTick(c){
+ if(C!==c)return;if(!live()||c.a.gone)return endNotes(true);
+ if(!onPage(c.id)){noteBar.hidden=true;c.drawn="";c.off=[...document.querySelectorAll('article[data-testid="tweet"]')];c.from=0;if(Date.now()-c.at>6e5)endNotes(true);return}
+ // Just after coming from another page, the posts of that page can still be there. They are not replies.
+ if(c.off){c.from||=Date.now();if(Date.now()-c.from<800||c.off.some(e=>e.isConnected))return;c.off=null}
+ const r=replies(c);let more=false;
+ // A reply that was opened with "Show more" is sent again, whole.
+ for(const x of r.l){const had=c.got.get(x.id);if(c.cut.has(key(x))||had!=null&&had.length>=x.text.length)continue;c.got.set(x.id,x.text);c.wait.set(x.id,x);more=true}
+ if(more)c.at=Date.now();if(r.end)c.end2=true;
+ if(c.wait.size&&!c.sending&&Date.now()-c.last>2500)sendNotes(c);
+ const n=c.got.size,s=c.end2?say(`${n} comments. This is the end of the list.`,`${n}টি কমেন্ট। তালিকা এখানেই শেষ।`):say(`${n} of about ${c.post.com} comments. Scroll down and the rest are added.`,`${c.post.com}টির মতো কমেন্টের ${n}টি জমেছে। নিচে স্ক্রল করুন, বাকিগুলোও যোগ হবে।`);
+ if(c.drawn!==s){c.drawn=s;bar(s,h("button",{type:"button",onclick:()=>endNotes()},say("Finish","শেষ")))}
+ if(Date.now()-c.at>(c.end2?2e4:6e5))endNotes();
+}
+function sendNotes(c){
+ if(c.sending||!c.wait.size)return c.sending;const l=[...c.wait.values()].slice(0,300);l.forEach(x=>c.wait.delete(x.id));c.last=Date.now();
+ return c.sending=(async()=>{
+  const r=await send({do:"save",post:{site,direct:true,more:true,at:Date.now(),who:c.post.who,text:c.post.text,link:c.post.link,to:c.a.post||0,toQ:c.a.id,images:[],comments:l}}).catch(()=>null);c.sending=null;
+  if(r?.ok&&r.state!=="gone"){c.bad=0;c.a.post||=r.post;return true}
+  if(r?.state==="gone")c.lost=true;else{for(const x of l)if(!c.wait.has(x.id))c.wait.set(x.id,x);c.bad++}
+  if((c.lost||c.bad>2)&&!c.over){c.over=true;stopNotes(c);if(!c.a.gone)bar(c.lost?say("Stopped. The post is no longer in the case that is open in Dossier.","থেমে গেছে। Dossier-এ এখন যে কেস খোলা, পোস্টটি সেখানে নেই।"):say("The rest of the comments could not be saved. Reload this page and save the post again.","বাকি কমেন্ট সেভ হয়নি। পেজটি রিলোড করে পোস্টটি আবার সেভ করুন।"),null,9000)}return false})();
+}
+const stopNotes=c=>{clearInterval(c.tick);if(C===c){C=null;removeEventListener("scroll",noteScroll,true);noteBar.hidden=true;tidy()}};
+async function endNotes(quiet){
+ const c=C;if(!c)return;stopNotes(c);if(c.a.gone||!live())return;while(!c.over&&(c.sending||c.wait.size))await(c.sending||sendNotes(c));
+ if(!quiet&&!c.over&&!C)bar(say(`Done. ${c.got.size} comments are with the post.`,`শেষ। পোস্টের সঙ্গে ${c.got.size}টি কমেন্ট আছে।`),null,5000);
+}
+addEventListener("pagehide",()=>{if(C&&live())sendNotes(C)});
 
 // Step 1: point at a post.
 let picking=false,now=null,xy=[0,0],S=null,fabOn=false;
@@ -355,12 +406,16 @@ function told(a,lack,noVid,unsure){
  const draw=()=>chips.replaceChildren(...[...new Set([topic,...topics].filter(Boolean))].slice(0,5).map(t=>h("button",{type:"button",dir:"auto","aria-pressed":String(t===topic),onclick:()=>set(t===topic?"":t)},t)));
  const set=async t=>{if(await after("topic",t)){topic=t;input.value="";if(t)topics=[t,...topics.filter(x=>x!==t)];draw()}};draw();
  const go=h("button",{type:"button",className:"soft",onclick:()=>{closeCard();send({do:"open",show:done?a.post:0})}},done?say("See it","দেখুন"):say("Open Dossier","Dossier খুলুন"));
- const undo=a.state==="old"?null:h("button",{type:"button",className:"soft",onclick:async()=>{undo.disabled=true;if(await after("undo")){a.gone=true;if(a.job)a.job.stop=true;for(const e of a.els||[])saved.delete(e);closeCard();fabKnown=!!fabPost&&known(fabPost);label();tell(say("Taken back. The post is not saved.","বাতিল হয়েছে। পোস্টটি সেভ নেই।"),null,4000)}else undo.disabled=false}},say("Undo","বাতিল"));
- const move=done&&cases.length>1?h("select",{"aria-label":say("Case","কেস"),onchange:async()=>{const o=move.selectedOptions[0];if(films.has(a.job)){move.value=String(a.case);err.textContent=say("Wait until the video is here, then move it.","ভিডিও আসা পর্যন্ত অপেক্ষা করুন, তারপর সরান।");return}move.disabled=true;if(await after("move",+move.value)){title.textContent=say(`Moved to “${o.text}”.`,`“${o.text}”-এ সরানো হয়েছে।`);body.remove();move.remove();undo?.remove();go.remove()}else{move.value=String(a.case);move.disabled=false}}},cases.map(x=>h("option",{value:String(x.id),selected:x.id===a.case},x.name||say("My research board","আমার বোর্ড")))):null;
+ const undo=a.state==="old"?null:h("button",{type:"button",className:"soft",onclick:async()=>{undo.disabled=true;if(await after("undo")){a.gone=true;if(C?.a===a)endNotes(true);if(a.job)a.job.stop=true;for(const e of a.els||[])saved.delete(e);closeCard();fabKnown=!!fabPost&&known(fabPost);label();tell(say("Taken back. The post is not saved.","বাতিল হয়েছে। পোস্টটি সেভ নেই।"),null,4000)}else undo.disabled=false}},say("Undo","বাতিল"));
+ const move=done&&cases.length>1?h("select",{"aria-label":say("Case","কেস"),onchange:async()=>{const o=move.selectedOptions[0];if(films.has(a.job)){move.value=String(a.case);err.textContent=say("Wait until the video is here, then move it.","ভিডিও আসা পর্যন্ত অপেক্ষা করুন, তারপর সরান।");return}move.disabled=true;if(C?.a===a)await endNotes(true);if(await after("move",+move.value)){title.textContent=say(`Moved to “${o.text}”.`,`“${o.text}”-এ সরানো হয়েছে।`);body.remove();move.remove();undo?.remove();go.remove();page?.remove()}else{move.value=String(a.case);move.disabled=false}}},cases.map(x=>h("option",{value:String(x.id),selected:x.id===a.case},x.name||say("My research board","আমার বোর্ড")))):null;
  const body=h("div",{style:"display:grid;gap:8px"},h("p",{className:"mute"},say("Topic","টপিক")),chips,input,h("datalist",{id:"tp2"},topics.map(t=>h("option",{value:t}))));
- c.append(...[h("header",{},title,h("button",{className:"x",type:"button","aria-label":say("Close","বন্ধ করুন"),onclick:closeCard},"×")),more&&h("p",{className:"mute"},more),body,move,err,h("div",{className:"row"},...[undo,go].filter(Boolean)),
+ const page=anyNotes(a.data)&&!onPage(idOf(a.data.link))?h("button",{type:"button",className:"soft",onclick:()=>{
+  if(films.has(a.job)){err.textContent=say("Wait until the video is here.","ভিডিও আসা পর্যন্ত অপেক্ষা করুন।");return wait()}
+  const id=idOf(a.data.link),l=[...document.querySelectorAll(`a[href*="/status/${id}"]`)].find(x=>idOf(x.href)===id&&x.querySelector("time"));if(!l){err.textContent=say("Open the post and press Save there.","পোস্টটি খুলে সেখানে সেভ চাপুন।");return wait()}
+  closeCard();collect(a,a.data,a.cut);l.click()}},say(`Add its comments (${a.data.com})`,`কমেন্টগুলোও নিন (${a.data.com})`)):null;
+ c.append(...[h("header",{},title,h("button",{className:"x",type:"button","aria-label":say("Close","বন্ধ করুন"),onclick:closeCard},"×")),more&&h("p",{className:"mute"},more),body,move,err,h("div",{className:"row"},...[undo,page||go].filter(Boolean)),
   !shots&&h("button",{type:"button",className:"tiny",onclick:()=>send({do:"setup"})},say("Keep a screenshot of each post too","প্রতিটি পোস্টের স্ক্রিনশটও রাখুন"))].filter(Boolean));
- root.append(c);wait();
+ root.append(c);wait();if(anyNotes(a.data)&&onPage(idOf(a.data.link)))collect(a,a.data,a.cut);
 }
 const NOVID=()=>say("The video itself could not be read, so one still was kept. Download it another way and drop the file into the post in Dossier.","আসল ভিডিওটি পড়া যায়নি, একটি স্থির ছবি রাখা হয়েছে। অন্যভাবে নামিয়ে ফাইলটি Dossier-এর পোস্টে যোগ করুন।");
 async function save(direct){
@@ -373,7 +428,7 @@ async function save(direct){
  if(S!==s)return;
  if(!a?.ok){s.busy=false;s.go.disabled=false;s.go.textContent=say("Save","সেভ");s.err.textContent=say("Could not save. Copy anything you typed, reload this page and try again.","সেভ হয়নি। কিছু লিখে থাকলে কপি করে রাখুন, পেজ রিলোড করে আবার চেষ্টা করুন।");return}
  closePanel();if(!direct)return tidy();
- const el=s.el;saved.set(el,sign(el));a.els=[el];told(a,[],false,false);if(films.length)bringVideos(films,{who:s.who.value.trim(),text:s.text.value.trim(),link:s.v.link||""},a);
+ const el=s.el;saved.set(el,sign(el));a.els=[el];a.data={who:s.who.value.trim(),text:s.text.value.trim(),link:s.v.link||"",com:s.v.com||"",comments:[...s.notes.values()]};a.cut=s.cut;told(a,[],false,false);if(films.length)bringVideos(films,{who:s.who.value.trim(),text:s.text.value.trim(),link:s.v.link||""},a);
 }
 // The shape of the post without its words, names or addresses, for finding out why something was not read.
 async function report(){
@@ -453,13 +508,13 @@ async function quick(post){
   const images=await putImages(stills);missed+=stills.length-images.length;if(!r.post.text&&!images.length&&!vids.length)return panel();
   const a=await send({do:"save",post:{direct:true,at:Date.now(),kind:r.person?"person":"company",...r.post,images,shot,missed}});
   if(!a?.ok){end();return tell(say("Could not save. The browser may be out of space. Reload this page and try again.","সেভ হয়নি। ব্রাউজারে জায়গা কম থাকতে পারে। পেজটি রিলোড করে আবার চেষ্টা করুন।"),null,7000)}
-  saved.set(post,sign(post)||mark);if(fabPost===post)fabKnown=true;end();a.els=[post];
+  saved.set(post,sign(post)||mark);if(fabPost===post)fabKnown=true;end();a.els=[post];a.data=r.post;
   told(a,[!r.post.date&&say("date","তারিখ"),!r.post.link&&say("link","লিংক"),r.more&&say("part of the text","লেখার কিছু অংশ"),missed&&say("a picture","একটি ছবি"),r.left&&say(r.left+" pictures",r.left+"টি ছবি"),shots&&!shot&&say("screenshot","স্ক্রিনশট")].filter(Boolean),false,r.open==="unknown");if(vids.length)bringVideos(vids,r.post,a);
  }catch(e){end();tell(say("Could not read this post. Try the ⋯ button.","পোস্টটি পড়া যায়নি। ⋯ বাটন দিয়ে চেষ্টা করুন।"),null,6000)}
 }
 const learn=d=>{if("button"in d)fabOn=!!window.dossierAuto&&d.button!==false;if("lang"in d&&d.lang)bn=d.lang==="bn";if("topics"in d)topics=d.topics||[];if("cases"in d)cases=d.cases||[];if("shots"in d)shots=!!d.shots;if("marks"in d)marks=new Set(Object.values(d.marks||{}).flat())};
 const know=()=>chrome.storage.local.get({button:true,lang:"",topics:[],cases:[],shots:false,marks:{}}).then(learn,()=>{});
-try{chrome.storage.onChanged.addListener((c,area)=>{if(area&&area!=="local")return;learn(Object.fromEntries(Object.entries(c).map(([k,v])=>[k,v.newValue])));if(!fabOn){hideFab();if(picking)endPick();tidy()}else if(fabPost&&c.marks){fabKnown=known(fabPost);label()}})}catch(e){}
+try{chrome.storage.onChanged.addListener((c,area)=>{if(area&&area!=="local")return;learn(Object.fromEntries(Object.entries(c).map(([k,v])=>[k,v.newValue])));if(c.button&&c.button.newValue===false)endNotes(true);if(!fabOn){hideFab();if(picking)endPick();tidy()}else if(fabPost&&c.marks){fabKnown=known(fabPost);label()}})}catch(e){}
 if(window.dossierAuto){
  know();
 }else know().then(begin);

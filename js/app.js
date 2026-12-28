@@ -73,7 +73,7 @@ const ACT={
  putProfile:e=>putOnCanvas(index().of.get(+e.dataset.id).filter(p=>!lib.plat||p.platform===lib.plat||page!=="library").slice(0,40).map(p=>p.id),"who",[+e.dataset.id]),
  postFor:e=>postForm(0,{who:profOf(+e.dataset.id).name,...(page==="library"&&lib.plat?{platform:lib.plat}:profOf(+e.dataset.id).accounts[0]?{platform:profOf(+e.dataset.id).accounts[0].platform}:{})}),
  editProfile:e=>profileForm(+e.dataset.id),profileMenu:e=>under(e,[["Delete profile",()=>deleteProfile(+e.dataset.id),"bad"]]),
- openPost:e=>openPost(+e.dataset.id),dropComment(e){const id=+e.dataset.id;change(()=>{const p=postOf(id);p.comments=p.comments.filter(c=>c.id!==+e.dataset.c)});openPost(id)},
+ openPost:e=>openPost(+e.dataset.id),allNotes:e=>{allFor=+e.dataset.id;const t=dlg.querySelector(".cl")?.scrollTop;openPost(allFor);const n=dlg.querySelector(".cl");if(n&&t)n.scrollTop=t},dropComment(e){const id=+e.dataset.id;change(()=>{const p=postOf(id);p.comments=p.comments.filter(c=>c.id!==+e.dataset.c)});openPost(id)},
  postMenu(e,node){if(node)return ACT.nodeMenu(e,node);if(dlg.open)return;const id=+e.dataset.id;under(e,[["Open",()=>openPost(id)],["Edit",()=>postForm(id)],[index().on.has(id)?"Find on canvas":"Put on canvas",()=>ACT.locate(e)],0,["Delete",()=>deletePost(id),"bad"]])},
  topicLib(e){if(dlg.open)dlg.close();openLibrary({topic:[e.dataset.v]})},countryLib:e=>openLibrary({country:[e.dataset.v]}),platLib:e=>openLibrary({platform:[e.dataset.v]}),
  arrange,backup,undo,redo,sample:loadSample,

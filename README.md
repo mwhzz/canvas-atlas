@@ -60,7 +60,7 @@ Your work is saved in your browser and nowhere else. Use **Backup** to keep a co
 
 ## Save from Facebook
 
-Every post gets a Save button. One click keeps its text, pictures, video and open comments, without leaving Facebook. See [extension/README.md](extension/README.md) to add it to Chrome or Edge.
+Every post gets a Save button. One click keeps its text, pictures, video and open comments, without leaving Facebook. On X, scroll through the comments after saving and they are all added. See [extension/README.md](extension/README.md) to add it to Chrome or Edge.
 
 ## Detailed maps
 

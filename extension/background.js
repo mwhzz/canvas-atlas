@@ -189,12 +189,13 @@ async function toApp(show){
 // Where each saved post ended up, so it can still be changed from Facebook a moment later.
 const placed=async(id,post)=>{const{put=[]}=await chrome.storage.session.get("put");if(post===undefined)return put.find(p=>p[0]===id)?.[1];await chrome.storage.session.set({put:[...put,[id,post]].slice(-60)})};
 async function after(m){
- const here=await inTurn(async()=>{const l=await waiting(),p=l.find(p=>p.id===m.id);if(!p||taking.has(m.id))return false;if(m.op==="undo"){await keep(l.filter(x=>x!==p));await drop(attached(p))}else if(m.op==="topic")await keep(l.map(x=>x===p?{...p,topic:m.value}:x));else return false;return true});if(here)return{ok:true};
+ const here=await inTurn(async()=>{const l=await waiting(),p=l.find(p=>p.id===m.id);if(!p||taking.has(m.id))return false;if(m.op==="undo"){const its=l.filter(x=>x===p||x.toQ===m.id);await keep(l.filter(x=>!its.includes(x)));await drop(its.flatMap(attached))}else if(m.op==="topic")await keep(l.map(x=>x===p?{...p,topic:m.value}:x));else return false;return true});if(here)return{ok:true};
  const post=m.post||await placed(m.id),{app}=await chrome.storage.session.get("app");if(!post||!app)return{};
  return await chrome.tabs.sendMessage(app.tab,{to:"dossier",call:{op:m.op,value:m.value,post}}).catch(()=>null)||{};
 }
 async function save(post){
- const id=crypto.randomUUID();if(post.toQ&&!post.to)post={...post,to:await placed(post.toQ)||0};await inTurn(async()=>keep([...await waiting(),{...post,id}]));
+ const id=crypto.randomUUID();if(post.toQ&&!post.to)post={...post,to:await placed(post.toQ)||0};// More comments for a post that is still waiting here go into the same parcel.
+ const put=await inTurn(async()=>{const l=await waiting(),{app}=await chrome.storage.session.get("app"),open=!!app&&await chrome.tabs.get(app.tab).then(()=>true,()=>false),t=post.more&&l.find(p=>(p.id===post.toQ||p.more&&p.toQ===post.toQ)&&!taking.has(p.id)&&(p.comments||[]).length+post.comments.length<=300);if(t&&!open){await keep(l.map(p=>p===t?{...p,comments:[...(p.comments||[]),...post.comments]}:p));return true}await keep([...l,{...post,id}])});if(put)return{ok:true,state:"waiting"};
  if(!post.direct){await toApp();return{ok:true}}
  if(await nudge())for(let i=0;i<(taking.has(id)||post.videos?.length?250:25)&&!results.has(id);i++)await new Promise(r=>setTimeout(r,160));
  const r=results.get(id)||{state:"waiting",topic:post.topic};results.delete(id);taking.delete(id);return{ok:true,id,...r};
