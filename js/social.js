@@ -109,6 +109,6 @@ const DRAW={
 DRAW.github=(p,w,a,full)=>`<div class="s-top">${avatar(w)}<div><b>${esc(w.name)}</b><small>GitHub${p.date?" · "+when(p.date):""}</small></div>${dots(p)}</div>${pics(p)}${p.title?`<h3>${esc(p.title)}</h3>`:""}${postWords(p,full).text}<div class="s-act"><span title="Stars">${g('<path d="M12 4l2.400 5 5.600.7-4.100 3.800 1.100 5.500-5-2.800-5 2.800 1.100-5.500L4 9.700 9.600 9z"/>','class="si"')}${n0(p.like)||0}</span><span title="Copies">${si("re")}${n0(p.share)||0}</span>${(p.files||[]).some(f=>/\.zip$/i.test(f.name))?`<span class="end">${icon("folder")}zip</span>`:""}</div>`;
 DRAW.report=(p,w)=>`<div class="s-top">${avatar(w)}<div><b>${esc(w.name)}</b><small>${p.date?has("staff")?dtg(p.date,p.time):when(p.date)+(p.time?" "+p.time:""):"Report"}</small></div>${dots(p)}</div>${p.title?`<h3>${esc(p.title)}</h3>`:""}${p.text?`<p class="s-text">${rich(p.text)}</p>`:""}${pics(p)}<div class="s-rep">${p.lat!=null?`<small>${posText(p)}</small>`:""}</div>`;
 function social(p,full,w=profOf(p.profile)||{name:"Unknown",accounts:[]}){
- const c=!full&&[...p.comments].sort((a,b)=>b.like-a.like)[0];
+ const c=!full&&p.comments.filter(c=>c.text).sort((a,b)=>b.like-a.like)[0];
  return`<div class="soc soc-${p.platform}${full?" full":""}">${DRAW[p.platform](p,w,acct(p,w),full)}${c?`<div class="s-cmt">${avatar(c)}<div><b>${esc(c.name)}</b><span>${rich(c.text)}</span></div></div>`:""}</div>`;
 }

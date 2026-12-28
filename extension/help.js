@@ -1,16 +1,26 @@
 (async()=>{
- const{lang,button}=await chrome.storage.local.get(["lang","button"]),bn=lang?lang==="bn":/^bn/i.test(navigator.language),q=s=>document.querySelector(s),t=(s,en,b)=>q(s).textContent=bn?b:en;let on=button!==false,docs=[],web=false,film=false,repo=null,plain=false;
+ const{lang,button}=await chrome.storage.local.get(["lang","button"]),bn=lang?lang==="bn":/^bn/i.test(navigator.language),q=s=>document.querySelector(s),t=(s,en,b)=>q(s).textContent=bn?b:en;let pdf=false,on=button!==false,docs=[],web=false,film=false,repo=null,plain=false,shut=false,mine=new Set;
  const SITES={fb:["https://www.facebook.com/*","https://web.facebook.com/*"],x:["https://x.com/*","https://twitter.com/*"],yt:["https://www.youtube.com/*"]};
  document.documentElement.lang=bn?"bn":"en";const[now]=await chrome.tabs.query({active:true,currentWindow:true}).catch(()=>[]),onSite=/^https:\/\/((www|web)\.facebook|x|twitter|www\.youtube)\.com\//.test(now?.url||"");
- t(".n","Save","সেভ");t(".y","Saved ✓","সেভ আছে ✓");t("#here","Choose a post on this page","এই পেজের পোস্ট বাছুন");t("#app","Open Dossier","Dossier খুলুন");t("#set","Settings","সেটিংস");
+ t(".n","Save","সেভ");t(".y","Saved ✓","সেভ আছে ✓");t("#app","Open Dossier","Dossier খুলুন");t("#set","Settings","সেটিংস");
  const draw=()=>{
   document.body.classList.toggle("off",!on);q("#on").setAttribute("aria-checked",String(on));t("#on span",on?"On":"Off",on?"চালু":"বন্ধ");q("#on").title=bn?"এক্সটেনশন চালু বা বন্ধ করুন":"Turn the extension on or off";
-  if(on){t("h1","Save a post in one click","এক ক্লিকে পোস্ট সেভ");t("#how","On Facebook, X or YouTube, move the mouse over a post and press Save.","ফেসবুক, X বা YouTube-এ পোস্টের ওপর মাউস নিন, তারপর সেভ চাপুন।")}
+  if(on&&shut)t("h1","Not on this page","এই পেজে হবে না"),t("#how","Chrome does not let extensions read this page. Open another page.","Chrome এই পেজ পড়তে দেয় না। অন্য কোনো পেজ খুলুন।");
+  else if(on){t("h1","Save a post in one click","এক ক্লিকে পোস্ট সেভ");t("#how","On Facebook, X or YouTube, move the mouse over a post and press Save.","ফেসবুক, X বা YouTube-এ পোস্টের ওপর মাউস নিন, তারপর সেভ চাপুন।")}
   else{t("h1","It is off","এখন বন্ধ আছে");t("#how","No Save button is shown. Turn it on again at the top.","সেভ বাটন দেখাবে না। আবার চালু করতে ওপরের সুইচ চাপুন।")}
-  q("#here").hidden=!on||!onSite;q("#go").hidden=!on||onSite;q("#docs").hidden=!on||!docs.length;q("#vid").hidden=!on||!web;for(const s of["h1","#how",".scene"])q(s).hidden=on&&web;q("#go").hidden||=web||plain;q("#page").hidden=!on||!plain;if(on&&plain)for(const s of["h1","#how",".scene"])q(s).hidden=true;
+  q("#here").hidden=!on||!onSite;q("#go").hidden=!on||onSite;q("#docs").hidden=!on||!docs.length;q("#vid").hidden=!on||!web;for(const s of["h1","#how",".scene"])q(s).hidden=on&&(web||pdf);q("#go").hidden||=web||plain||pdf;q(".scene").hidden||=shut;q("#page").hidden=!on||!plain;if(on&&plain)for(const s of["h1","#how",".scene"])q(s).hidden=true;
   // One main button at a time: the video on a video's page, otherwise the post or the documents.
   q("#here").classList.toggle("calm",web);q("#get").classList.toggle("calm",plain||!!docs.length&&!film);q("#keep").classList.toggle("plain",onSite||film||plain);
  };draw();
+ const film0=/youtube\.com\/(watch|shorts)/.test(now?.url||""),post0=/(x|twitter)\.com\/\w+\/status\/\d|facebook\.com\/([^?#]*\/posts\/|permalink|story)/.test(now?.url||"");film0?t("#here","Save this video's details","ভিডিওর বিস্তারিত সেভ করুন"):post0?t("#here","Save this post","এই পোস্ট সেভ করুন"):t("#here","Choose a post on this page","এই পেজের পোস্ট বাছুন");
+ // These work at once, also while the page is still loading.
+ q("#here").onclick=async()=>{chrome.runtime.sendMessage({do:"pickHere"}).catch(()=>{});setTimeout(close,120)};
+ q("#app").onclick=q("#wait").onclick=async()=>{await chrome.runtime.sendMessage({do:"open"}).catch(()=>{});close()};q("#set").onclick=async()=>{await chrome.runtime.openOptionsPage();close()};
+ chrome.runtime.sendMessage({do:"count"}).then(r=>{if(r?.n){t("#wait",`${r.n} waiting`,`${r.n.toLocaleString("bn")}টি অপেক্ষায়`);q("#wait").hidden=false}},()=>{});
+ // Something done in the page that is open. A page that never answers does not hold up this window.
+ const inPage=async(func,ms=3000)=>{let r;try{r=await Promise.race([chrome.scripting.executeScript({target:{tabId:now.id},func,injectImmediately:true}).then(l=>({v:l[0]?.result})),new Promise(f=>setTimeout(()=>f({slow:true}),ms))])}catch(e){return{no:true}}return r};
+ // The files of the extension were replaced, but the browser still runs the old ones. Until it is restarted, buttons can do nothing.
+ fetch("manifest.json",{cache:"no-store"}).then(r=>r.json()).then(m=>{if(m.version===chrome.runtime.getManifest().version)return;t("#nh","A new version is ready","নতুন ভার্সন তৈরি আছে");t("#nt","Press the button to finish. Nothing you saved is lost.","শেষ করতে বাটনটি চাপুন। সেভ করা কিছুই হারাবে না।");t("#nb","Update now","এখনই আপডেট করুন");q("#new").hidden=false;q("#nb").onclick=()=>chrome.runtime.reload()}).catch(()=>{});
  q("#on").onclick=async()=>{on=!on;draw();await chrome.storage.local.set({button:on})};
  // Go to the page that is already open instead of opening another.
  const go=(id,home)=>q(id).onclick=async()=>{const[tab]=await chrome.tabs.query({url:SITES[id.slice(1)]}).catch(()=>[]);if(tab){await chrome.tabs.update(tab.id,{active:true});await chrome.windows.update(tab.windowId,{focused:true})}else await chrome.tabs.create({url:home});close()};go("#fb","https://www.facebook.com/");go("#x","https://x.com/");go("#yt","https://www.youtube.com/");
@@ -24,14 +34,16 @@
    u.hash="";if(!out.has(u.href))out.set(u.href,{url:u.href,name,kind,label:t.length>3&&!/^(download|pdf|here|click here|ডাউনলোড)$/i.test(t)?t:name})}
   return[...out.values()].slice(0,60);
  };
- if(/^https?:/.test(now?.url||"")){const pdf=/\/([^/?#]+\.pdf)([?#]|$)/i.exec(now.url);if(pdf)docs=[{url:now.url.split("#")[0],name:decodeURIComponent(pdf[1]),kind:"pdf",label:now.title||pdf[1]}];else try{docs=(await chrome.scripting.executeScript({target:{tabId:now.id},func:look}))[0]?.result||[]}catch(e){}}
+ if(/^https?:/.test(now?.url||"")){const f=/\/([^/?#]+\.pdf)([?#]|$)/i.exec(now.url);if(f){let name=f[1];try{name=decodeURIComponent(name)}catch(e){}pdf=true;docs=[{url:now.url.split("#")[0],name,kind:"pdf",label:now.title||name}]}else{const r=await inPage(look);if(r.no)shut=!onSite;docs=r.v||[]}}
  // Video on this page, through the helper on this computer.
- web=/^https?:/.test(now?.url||"")&&!now.url.startsWith("https://mwhzz.github.io/canvas-atlas/");
+ web=!pdf&&!shut&&/^https?:/.test(now?.url||"")&&!now.url.startsWith("https://mwhzz.github.io/canvas-atlas/");
  film=/youtube\.com\/(watch|shorts|live)|facebook\.com\/(watch|reel|share\/[vr]\/|[^?#]*\/videos\/)|(x|twitter)\.com\/[^/]+\/status\//.test(now?.url||"");if(onSite&&!film)web=false;
+ // On Facebook and X the Save button takes the video by itself. This card is an extra there, for those who have the helper.
+ if(web&&onSite&&!film0)web=!!(await inPage(()=>!!document.querySelector("video,[data-testid=videoPlayer]"))).v&&!!(await Promise.race([chrome.runtime.sendMessage({do:"helper"}).catch(()=>null),new Promise(f=>setTimeout(f,3000))]))?.ok;
  const at=/^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)(?:\/tree\/([\w.-]+)\/?$)?/.exec((now?.url||"").split(/[?#]/)[0]);if(at&&!/^(features|topics|collections|sponsors|settings|orgs|marketplace|explore|search|login|about|pricing|apps|users|notifications)$/.test(at[1]))repo={o:at[1],r:at[2].replace(/\.git$/,""),ref:at[3]||""};
  plain=web&&!onSite;
  // A page without a video does not need the video card.
- if(plain)try{web=!!(await chrome.scripting.executeScript({target:{tabId:now.id},func:()=>!!document.querySelector("video,iframe[src*=youtube],iframe[src*=vimeo],iframe[src*=player],iframe[src*=video],meta[property^='og:video']")}))[0]?.result&&!repo}catch(e){}
+ if(plain)web=!!(await inPage(()=>!!document.querySelector("video,iframe[src*=youtube],iframe[src*=vimeo],iframe[src*=player],iframe[src*=video],meta[property^='og:video']"))).v&&!repo;
  if(web){
   const{want="720"}=await chrome.storage.local.get("want"),W=[["1080","1080p"],["720","720p"],["480","480p"],["audio",bn?"শুধু অডিও":"Audio only"],["subs",bn?"সাবটাইটেল":"Subtitles"]];let pick=want,ready=null;
   t("#vh","Video on this page","এই পেজের ভিডিও");t(".also span","Keep it in Dossier too","Dossier-এও রাখুন");t("#get","Download","ডাউনলোড");
@@ -40,6 +52,8 @@
   q("#get").onclick=async()=>{if(ready===false){await chrome.runtime.sendMessage({do:"setup"});return close()}q("#get").disabled=true;await chrome.runtime.sendMessage({do:"grab",url:now.url,want:pick,keep:q("#also").checked,name:now.title});await jobs();setTimeout(()=>q("#get").disabled=false,1200)};
   draw();
  }
+ // Asks Chrome for leave. If Chrome closes this window while asking, the background goes on with msg.
+ const leave=async(origins,msg)=>{try{await chrome.storage.session.set({pending:{m:msg,origins,at:Date.now()}});return await chrome.permissions.request({origins})}catch(e){return false}finally{await chrome.storage.session.remove("pending").catch(()=>{})}};
  if(plain){
   // The page itself: its title, main words (or the part that is marked), date, picture, and how it looks now.
   const readPage=async()=>{
@@ -53,26 +67,36 @@
    return{site:(m("og:site_name")||location.hostname.replace(/^www\./,"")).slice(0,100),title:(m("og:title")||document.title).slice(0,300),text:((by?by.slice(0,150)+"\n\n":"")+text).slice(0,20000),date:isNaN(d)||!day||d>Date.now()+864e5?"":/^\d{4}-\d\d-\d\d/.test(day)?day.slice(0,10):`${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}`,link,pic};
   };
   t("#ph",repo?"GitHub project":"This page",repo?"GitHub প্রজেক্ট":"এই পেজ");q("#pt").textContent=repo?`${repo.o}/${repo.r}`:now.title||now.url;t("#psave","Save in Dossier","Dossier-এ সেভ");t("#pzip","Download zip","zip ডাউনলোড");q("#pzip").hidden=!repo;
-  const said=(en,b)=>{t("#ps",en,b);q("#ps").hidden=false},busy=v=>q("#psave").disabled=q("#pzip").disabled=v,BAD=["This page could not be read.","পেজটি পড়া যায়নি।"];
+  const said=(en,b,post)=>{t("#ps",en,b);if(post){const a=document.createElement("button");a.type="button";a.className="see";a.textContent=bn?"দেখুন":"See it";a.onclick=async()=>{await chrome.runtime.sendMessage({do:"open",show:post}).catch(()=>{});close()};q("#ps").append(" ",a)}q("#ps").hidden=false},busy=v=>q("#psave").disabled=q("#pzip").disabled=v,BAD=["This page could not be read.","পেজটি পড়া যায়নি।"];
   q("#pzip").onclick=async()=>{const r=await chrome.runtime.sendMessage({do:"repo",way:"down",...repo}).catch(()=>null);r?.ok?said("Downloading to Downloads, Dossier folder.","Downloads-এর Dossier ফোল্ডারে নামছে।"):said("The zip could not be downloaded.","zip নামানো যায়নি।")};
   q("#psave").onclick=async()=>{
-   if(repo){let yes=false;try{yes=await chrome.permissions.request({origins:["https://github.com/*","https://codeload.github.com/*","https://api.github.com/*"]})}catch(e){}busy(true);said("Getting the project…","প্রজেক্ট আনা হচ্ছে…");const r=await chrome.runtime.sendMessage({do:"repo",...repo,about:now.title}).catch(()=>null);busy(false);
+   if(repo){const job=crypto.randomUUID(),msg={do:"repo",...repo,about:now.title,job},yes=await leave(["https://github.com/*","https://codeload.github.com/*","https://api.github.com/*"],msg);mine.add(job);busy(true);said("Getting the project… You can close this window.","প্রজেক্ট আনা হচ্ছে… এই উইন্ডো বন্ধ করলেও চলবে।");const r=await chrome.runtime.sendMessage(msg).catch(()=>null);busy(false);
     if(!r?.ok)return said("The project could not be read. It may be private.","প্রজেক্টটি পড়া যায়নি। হয়তো এটি প্রাইভেট।");const l=r.state==="waiting";
-    return r.zip?said(l?"Kept with its zip. It goes in when you open Dossier.":"Saved in Dossier with its zip.",l?"zip সহ রাখা হয়েছে। Dossier খুললে ঢুকবে।":"zip সহ Dossier-এ সেভ হয়েছে।"):said("The details are saved, but not the zip. Use Download zip."+(yes?"":" Dossier was not given leave for GitHub."),"বিস্তারিত সেভ হয়েছে, কিন্তু zip আসেনি। “zip ডাউনলোড” চাপুন।")}
-   busy(true);said("Working…","কাজ চলছে…");let o=null,shot="";try{o=(await chrome.scripting.executeScript({target:{tabId:now.id},func:readPage}))[0]?.result}catch(e){}try{shot=await chrome.tabs.captureVisibleTab(now.windowId,{format:"png"})}catch(e){}
+    return r.zip?said(l?"Kept with its zip. It goes in when you open Dossier.":"Saved in Dossier with its zip.",l?"zip সহ রাখা হয়েছে। Dossier খুললে ঢুকবে।":"zip সহ Dossier-এ সেভ হয়েছে।",l?0:r.post):said("The details are saved, but not the zip. Use Download zip."+(yes?"":" Dossier was not given leave for GitHub."),"বিস্তারিত সেভ হয়েছে, কিন্তু zip আসেনি। “zip ডাউনলোড” চাপুন।")}
+   busy(true);said("Working…","কাজ চলছে…");let o=null,shot="";o=(await inPage(readPage,9000)).v;try{shot=await chrome.tabs.captureVisibleTab(now.windowId,{format:"png"})}catch(e){}
    if(!o){busy(false);return said(...BAD)}const r=await chrome.runtime.sendMessage({do:"page",page:o,shot}).catch(()=>null);busy(false);
-   !r?.ok?said(...BAD):r.state==="waiting"?said("Kept. It goes in when you open Dossier.","রাখা হয়েছে। Dossier খুললে ঢুকবে।"):r.state==="old"?said("This page is already saved.","এই পেজ আগেই সেভ আছে।"):said("Saved in Dossier.","Dossier-এ সেভ হয়েছে।");
+   !r?.ok?said(...BAD):r.state==="waiting"?said("Kept. It goes in when you open Dossier.","রাখা হয়েছে। Dossier খুললে ঢুকবে।"):r.state==="old"?said("This page is already saved.","এই পেজ আগেই সেভ আছে।",r.post):said("Saved in Dossier.","Dossier-এ সেভ হয়েছে।",r.post);
   };
  }
  if(plain)draw();
  // What is coming down now, and what came just before.
  const WHY=e=>/^helper/.test(e)?["Video download is not set up yet.","ভিডিও ডাউনলোড এখনো সেট করা হয়নি।"]:/DRM/i.test(e)?["This video is protected, so it cannot be downloaded.","ভিডিওটি সুরক্ষিত, তাই নামানো যাবে না।"]:/private|[Ll]og ?in|[Ss]ign in|members|cookies/i.test(e)?["This video is not public, or the site asks for a sign-in.","ভিডিওটি পাবলিক নয়, অথবা সাইটটি লগইন চায়।"]:/no subtitles/.test(e)?["This video has no subtitles in Bangla or English.","ভিডিওটির বাংলা বা ইংরেজি সাবটাইটেল নেই।"]:/Unsupported URL|[Nn]o video|nothing was/.test(e)?["No video was found on this page. Open the page of the video itself.","এই পেজে ভিডিও পাওয়া যায়নি। ভিডিওটির নিজের পেজ খুলুন।"]:["It did not work. Run the helper's INSTALL again to update it, then try once more.","কাজ হয়নি। সহকারীর INSTALL আবার চালিয়ে আপডেট করুন, তারপর আবার চেষ্টা করুন।"];
+ const drawn=new Map;
  async function jobs(){
-  const{list=[]}=await chrome.runtime.sendMessage({do:"grabs"}).catch(()=>({}))||{},box=q("#jobs"),el=(k,x,p={})=>Object.assign(document.createElement(k),{textContent:x||"",...p});box.hidden=!list.length;
-  box.replaceChildren(...list.slice(0,3).map(g=>{
-   const c=el("div","",{className:"job"}),top=el("div"),run=g.state==="run",act=(en,b,d)=>el("button",bn?b:en,{type:"button",onclick:async()=>{await chrome.runtime.sendMessage({do:d,id:g.id});jobs()}});top.append(el("b",g.name,{dir:"auto",title:g.name}),run?act("Stop","থামান","grabStop"):g.state==="done"?act("Show file","ফাইল দেখুন","grabOpen"):act("Close","সরান","grabClear"));c.append(top);
-   if(run){const bar=el("div","",{className:"bar"}),i=el("i");i.style.width=(g.joining?100:g.p||2)+"%";bar.append(i);c.append(bar)}
-   const n=Math.floor(g.p||0),msg=run?g.joining?["Almost done","প্রায় শেষ"]:g.p?[`${n}%  ${g.speed||""}`,`${n.toLocaleString("bn")}%  ${g.speed||""}`]:["Looking for the video…","ভিডিও খোঁজা হচ্ছে…"]:g.state==="done"?g.big?["In Downloads, Dossier folder. Too large to keep in Dossier.","Downloads-এর Dossier ফোল্ডারে আছে। Dossier-এ রাখার জন্য বেশি বড়।"]:g.kept==="yes"?["In Downloads and in Dossier","Downloads ও Dossier দুই জায়গায় আছে"]:g.kept==="later"?["In Downloads. It goes into Dossier when you open it.","Downloads-এ আছে। Dossier খুললে সেখানেও ঢুকবে।"]:["In Downloads, Dossier folder","Downloads-এর Dossier ফোল্ডারে আছে"]:g.state==="stopped"?["Stopped","থামানো হয়েছে"]:WHY(g.error||"");c.append(el("small",bn?msg[1]:msg[0]));return c}));
+  const r=await chrome.runtime.sendMessage({do:"grabs"}).catch(()=>({})),list=(r?.list||[]).filter(g=>!mine.has(g.id)).slice(0,3),box=q("#jobs"),el=(k,x,p={})=>Object.assign(document.createElement(k),{textContent:x||"",...p});box.hidden=!list.length;
+  // A row is made again only when its state changes, so a press on its button is never lost.
+  for(const g of list){
+   const run=g.state==="run",save=g.kind==="save";let c=drawn.get(g.id);
+   if(c?.state!==g.state){
+    const row=el("div","",{className:"job"}),top=el("div"),name=el("b","",{dir:"auto"}),act=(en,b,d)=>el("button",bn?b:en,{type:"button",onclick:async()=>{await chrome.runtime.sendMessage(typeof d==="string"?{do:d,id:g.id}:d);jobs()}});
+    const b=run?save?null:act("Stop","থামান","grabStop"):g.state!=="done"?act("Close","সরান","grabClear"):save?g.post?act("See it","দেখুন",{do:"open",show:g.post}):act("Close","সরান","grabClear"):act("Show file","ফাইল দেখুন","grabOpen");
+    top.append(name,...(b?[b]:[]));row.append(top);const bar=run?el("div","",{className:"bar"+(save?" wait":"")}):null,i=el("i"),say=el("small");if(bar){bar.append(i);row.append(bar)}row.append(say);c?.row.replaceWith(row);c={state:g.state,row,name,i,say};drawn.set(g.id,c);
+   }
+   c.name.textContent=c.name.title=g.name;c.i.style.width=(save?35:g.joining?100:g.p||2)+"%";
+   const n=Math.floor(g.p||0),msg=save?run?["Working. You can close this window.","কাজ চলছে। এই উইন্ডো বন্ধ করলেও চলবে।"]:g.state==="done"?g.kept==="later"?["Kept. It goes in when you open Dossier.","রাখা হয়েছে। Dossier খুললে ঢুকবে।"]:["Saved in Dossier","Dossier-এ সেভ হয়েছে"]:["It could not be saved. Try again on that page.","সেভ হয়নি। ওই পেজে আবার চেষ্টা করুন।"]:run?g.joining?["Almost done","প্রায় শেষ"]:g.p?[`${n}%  ${g.speed||""}`,`${n.toLocaleString("bn")}%  ${g.speed||""}`]:["Looking for the video…","ভিডিও খোঁজা হচ্ছে…"]:g.state==="done"?g.big?["In Downloads, Dossier folder. Too large to keep in Dossier.","Downloads-এর Dossier ফোল্ডারে আছে। Dossier-এ রাখার জন্য বেশি বড়।"]:g.kept==="yes"?["In Downloads and in Dossier","Downloads ও Dossier দুই জায়গায় আছে"]:g.kept==="later"?["In Downloads. It goes into Dossier when you open it.","Downloads-এ আছে। Dossier খুললে সেখানেও ঢুকবে।"]:["In Downloads, Dossier folder","Downloads-এর Dossier ফোল্ডারে আছে"]:g.state==="stopped"?["Stopped","থামানো হয়েছে"]:WHY(g.error||"");const s=bn?msg[1]:msg[0];if(c.say.textContent!==s)c.say.textContent=s;
+  }
+  for(const[k,c]of drawn)if(!list.some(g=>g.id===k)){c.row.remove();drawn.delete(k)}
+  list.forEach((g,i)=>{const e=drawn.get(g.id).row;if(box.children[i]!==e)box.insertBefore(e,box.children[i]||null)});
   clearTimeout(jobs.t);if(list.some(g=>g.state==="run"))jobs.t=setTimeout(jobs,700);
  }
  jobs();
@@ -83,17 +107,14 @@
   t("#dn",docs.length===1?"1 document here":docs.length+" documents here",`এখানে ${docs.length.toLocaleString("bn")}টি ডকুমেন্ট`);t("#keep","Save in Dossier","Dossier-এ সেভ");t("#down","Download","ডাউনলোড");list.onchange=count;count();
   q("#all").onclick=()=>{const all=picked().length!==docs.length;list.querySelectorAll("input").forEach(i=>i.checked=all);count()};
   const run=async way=>{
-   const l=picked();
+   const l=picked(),job=crypto.randomUUID(),msg={do:"docs",way,list:l,page:now.url,title:now.title,host:new URL(now.url).hostname.replace(/^www\./,""),job};mine.add(job);
    // Reading a file into Dossier needs leave for the site that holds it. Only those sites are asked for.
-   if(way==="keep"){const origins=[...new Set(l.map(d=>new URL(d.url).origin+"/*"))];let yes=false;try{yes=await chrome.permissions.request({origins})}catch(e){}if(!yes)return said("Dossier was not given leave for that site. Download still works.","ওই সাইটের অনুমতি দেওয়া হয়নি। ডাউনলোড করা যাবে।")}
-   q("#keep").disabled=q("#down").disabled=true;said("Working…","কাজ চলছে…");const r=await chrome.runtime.sendMessage({do:"docs",way,list:l,page:now.url,title:now.title,host:new URL(now.url).hostname.replace(/^www\./,"")}).catch(()=>null),n=r?.ok||0,b=r?.bad||0;count();
+   if(way==="keep"){const origins=[...new Set(l.map(d=>new URL(d.url).origin+"/*"))];const yes=await leave(origins,msg);if(!yes)return said("Dossier was not given leave for that site. Download still works.","ওই সাইটের অনুমতি দেওয়া হয়নি। ডাউনলোড করা যাবে।")}
+   q("#keep").disabled=q("#down").disabled=true;said("Working…","কাজ চলছে…");const r=await chrome.runtime.sendMessage(msg).catch(()=>null),n=r?.ok||0,b=r?.bad||0;count();
    if(!n)return said("The site did not hand over the file. Try Download, or open it there first.","সাইটটি ফাইল দেয়নি। ডাউনলোড চেপে দেখুন, অথবা আগে সেখানে খুলুন।");
    const rest=b?[` ${b} could not be read.`,` ${b.toLocaleString("bn")}টি পড়া যায়নি।`]:["",""];
    way==="keep"?r.state==="waiting"?said(`${n} kept. They go in when you open Dossier.`+rest[0],`${n.toLocaleString("bn")}টি রাখা হয়েছে। Dossier খুললে ঢুকবে।`+rest[1]):said(`${n} saved in Dossier.`+rest[0],`${n.toLocaleString("bn")}টি Dossier-এ সেভ হয়েছে।`+rest[1]):said(`${n} downloading to Downloads, Dossier folder.`+rest[0],`${n.toLocaleString("bn")}টি Downloads-এর Dossier ফোল্ডারে নামছে।`+rest[1]);
   };q("#keep").onclick=()=>run("keep");q("#down").onclick=()=>run("down");draw();
  }
 
- q("#here").onclick=async()=>{await chrome.runtime.sendMessage({do:"pickHere"});close()};
- q("#app").onclick=async()=>{await chrome.runtime.sendMessage({do:"open"});close()};q("#set").onclick=async()=>{await chrome.runtime.openOptionsPage();close()};
- const r=await chrome.runtime.sendMessage({do:"count"}).catch(()=>null);if(r?.n){t("#wait",`${r.n} waiting`,`${r.n.toLocaleString("bn")}টি অপেক্ষায়`);q("#wait").hidden=false}
 })();

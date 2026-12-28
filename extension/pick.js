@@ -55,12 +55,24 @@ function postLink(h){
 }
 // A date may be written as a label, as text, or drawn as a picture of text. These are the ways a screen reader finds it.
 const shown=a=>[a.getAttribute("aria-label"),text(a),...[a,...a.querySelectorAll("[aria-labelledby]")].flatMap(e=>(e.getAttribute("aria-labelledby")||"").split(/\s+/)).filter(Boolean).map(i=>document.getElementById(i)?.textContent),...[...a.querySelectorAll("use")].map(u=>{const i=(u.getAttribute("href")||u.getAttribute("xlink:href")||"").replace(/^#/,"");return i&&document.getElementById(i)?.textContent})].filter(Boolean);
+// The pictures people put in a comment. The faces beside comments are smaller than these. pk tells two pictures without words apart.
+const pkOf=u=>{try{return new URL(u).pathname.split("/").pop().slice(0,120)}catch(e){return""}},sizeOf=c=>(c.pics?.length||0)*1e5+c.text.length;
+const picsIn=l=>[...new Map(l.filter(i=>{const r=i.getBoundingClientRect(),u=i.currentSrc||i.src;return r.width>=70&&r.height>=50&&/^https:/.test(u)&&(X||i.naturalWidth>=100)}).map(i=>i.currentSrc||i.src).map(u=>[pkOf(u),u])).values()].slice(0,4);
+let picsToo=true;const NOPIC=()=>say("(picture)","(ছবি)");
+// Fetches those pictures, a few at a time. A comment whose picture does not come is still kept.
+async function withPics(l){
+ const todo=picsToo?l.filter(c=>c.pics?.length).slice(0,60):[],have=new Map;
+ const one=async u=>{let d="";if(X)try{const v=new URL(u);if(v.searchParams.has("name")){v.searchParams.set("name","large");d=(await send({do:"image",url:v.href}))?.url}}catch(e){}else if(!Y)try{const r=await fetch(u,{cache:"force-cache",credentials:"omit",signal:AbortSignal.timeout(8000)}),b=await r.blob();if(r.ok&&/^image\//.test(b.type)&&b.size<8e6)d=await asData(b)}catch(e){}d||=(await send({do:"image",url:u}))?.url;return d?(await putImages([d]))[0]:null};
+ let at=0;await Promise.all([1,2,3,4].map(async()=>{while(at<todo.length){const c=todo[at++],got=[];for(const u of c.pics){const p=await one(u).catch(()=>null);if(p)got.push(p)}have.set(c,got)}}));
+ return l.map(c=>({name:c.name,like:c.like,id:c.id,pk:c.pk||"",pics:have.get(c)||[],text:c.text||(have.get(c)?.length?"":NOPIC())}));
+}
 // One comment that is open on the screen.
 function note(a){
  const own=e=>e.closest(ART)===a,name=[...a.querySelectorAll("a[href]")].filter(own).map(text).find(s=>s&&!dateOf(s))||"";
  const box=[...a.querySelectorAll('div[dir="auto"]')].filter(e=>own(e)&&!e.closest('[role="button"],[role="textbox"],form')&&!e.parentElement.closest('div[dir="auto"]')&&text(e)!==name);
  const like=[...a.querySelectorAll("[aria-label]")].filter(own).map(e=>/([\d০-৯][\d০-৯.,]*\s*[KM]?)\s*(reactions?|টি প্রতিক্রিয়া|জন)/i.exec(e.getAttribute("aria-label"))?.[1]).find(Boolean)||"";
- return{name:name.slice(0,120),text:box.map(words).filter(Boolean).join("\n").replace(/\s*(see more|আরও দেখুন)$/i,""),like};
+ const pics=picsIn([...a.querySelectorAll("img")].filter(i=>own(i)&&!box.some(b=>b.contains(i))));
+ return{pics,pk:pkOf(pics[0]),name:name.slice(0,120),text:box.map(words).filter(Boolean).join("\n").replace(/\s*(see more|আরও দেখুন)$/i,""),like};
 }
 // Only dates that are written out for the reader are used. An unclear one is left empty rather than guessed.
 function dateOf(s){
@@ -85,8 +97,8 @@ function replies(c){
  const known=all.find(x=>c.side.has(x.id)),end=all.find(x=>x.e.tagName==="H2");let s=all.some(x=>x.id===c.id)?-1:known?c.side.get(known.id):end?1:c.end&&all[0]?.y>c.end?2:c.top!=null&&all[0]?.y>c.top?1:-1;
  for(const{e,y,id}of all){
   if(e.tagName==="H2"){if(s===1){s=2;c.end=y}continue}if(id===c.id){s=1;c.top=y;continue}if(!id)continue;c.side.set(id,s);if(s!==1)continue;
-  const m=e.querySelector(MSG),name=called(e.querySelector(NAME)),t=m?words(m):e.querySelector('[data-testid="videoPlayer"]')?say("(video)","(ভিডিও)"):e.querySelector('[data-testid="tweetPhoto"]')?say("(picture)","(ছবি)"):"";
-  if(name&&t)l.push({id,name,text:t,like:/[\d০-৯][\d০-৯.,]*\s*[KMB]?/i.exec(e.querySelector('[data-testid="like"],[data-testid="unlike"]')?.getAttribute("aria-label")||"")?.[0]||""});
+  const its=s=>[...e.querySelectorAll(s)].filter(i=>!i.closest('div[role="link"]')),m=its(MSG)[0],name=called(e.querySelector(NAME)),pics=picsIn(its('[data-testid="tweetPhoto"] img').filter(i=>/pbs\.twimg\.com\/media\//.test(i.src))),t=m?words(m):its('[data-testid="videoPlayer"]').length?say("(video)","(ভিডিও)"):its('[data-testid="tweetPhoto"]').length&&!pics.length?NOPIC():"";
+  if(name&&(t||pics.length))l.push({id,pk:id,pics,name,text:t,like:/[\d০-৯][\d০-৯.,]*\s*[KMB]?/i.exec(e.querySelector('[data-testid="like"],[data-testid="unlike"]')?.getAttribute("aria-label")||"")?.[0]||""});
  }
  return{l,end:!!end&&s===2};
 }
@@ -152,7 +164,7 @@ function read(post){
  const ACTS={like:/^(like|remove like|লাইক|পছন্দ)/i,com:/^(leave a comment|comment|কমেন্ট|মন্তব্য)/i,share:/^(share|send this to|শেয়ার)/i},acts=all('[role="button"][aria-label]').filter(e=>!e.closest(ART)||!isNote(e.closest(ART))).map(e=>[e,Object.keys(ACTS).find(k=>ACTS[k].test(e.getAttribute("aria-label")))]).filter(a=>a[1]);
  for(const[e,k]of acts){let b=e;while(b.parentElement&&b.parentElement!==post&&post.contains(b.parentElement)&&!acts.some(([x])=>x!==e&&b.parentElement.contains(x)))b=b.parentElement;const t=text(b).split("\n").map(clean).filter(Boolean);took(k,t.find(x=>new RegExp(`^${N}$`,"i").test(x)))}
  const left=all("div,span").map(e=>e.childElementCount?"":clean(e.textContent)).find(s=>/^\+\s?[\d০-৯]+$/.test(s))||"";
- return{more:more.length?more:null,open,person,vids,left,pics:pics.filter((p,i)=>pics.findIndex(q=>q.src===p.src)===i).slice(0,10),post:{site,text:said,who,link,date,time,...count,comments:inner.filter(a=>isNote(a)&&seen(a)).map(note).filter(c=>c.text).slice(0,300)}};
+ return{more:more.length?more:null,open,person,vids,left,pics:pics.filter((p,i)=>pics.findIndex(q=>q.src===p.src)===i).slice(0,10),post:{site,text:said,who,link,date,time,...count,comments:inner.filter(a=>isNote(a)&&seen(a)).map(note).filter(c=>c.text||c.pics.length).slice(0,300)}};
 }
 
 const asData=b=>new Promise((ok,no)=>{const r=new FileReader;r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(b)});
@@ -266,7 +278,7 @@ label{display:grid;gap:4px;min-width:0}label>span{color:var(--m);font-size:13px}
 .kind{display:flex;gap:6px}.kind button,.link{border:0;background:var(--f);color:var(--t);border-radius:9px;padding:6px 12px;cursor:pointer}.kind [aria-pressed=true]{background:var(--s);color:var(--st)}
 .pics{display:flex;flex-wrap:wrap;gap:8px}.pics div{position:relative}.pics img{width:74px;height:74px;object-fit:cover;border-radius:10px;display:block;background:var(--f)}
 .x{border:0;background:none;color:var(--m);cursor:pointer;border-radius:8px;width:30px;height:30px;font-size:18px;line-height:1;flex:none}.pics .x{position:absolute;top:3px;right:3px;width:24px;height:24px;background:#000b;color:#fff;font-size:15px}
-summary{cursor:pointer;font-weight:500}.notes>div{display:flex;gap:6px;justify-content:space-between;align-items:start;padding:5px 0;overflow-wrap:anywhere;white-space:pre-wrap}.notes b{font-weight:600}
+.chk{display:flex;gap:9px;align-items:center;cursor:pointer}.chk input{width:17px;height:17px;flex:none;accent-color:#ff7a33;margin:0}.chk>span{color:var(--t);font-size:14px}.notes .pics{margin-top:5px}summary{cursor:pointer;font-weight:500}.notes>div{display:flex;gap:6px;justify-content:space-between;align-items:start;padding:5px 0;overflow-wrap:anywhere;white-space:pre-wrap}.notes b{font-weight:600}
 ul{margin:0;padding:10px 12px 10px 28px;background:var(--f);border-radius:12px;display:grid;gap:5px;font-size:13px}ul:empty{display:none}.mute{color:var(--m);font-size:13px;margin:0}.err{color:var(--a);margin:0}.err:empty{display:none}
 footer{padding:12px 18px 14px;border-top:1px solid var(--l);display:grid;gap:8px}.row{display:flex;gap:8px}.go{flex:1;border:0;background:var(--s);color:var(--st);border-radius:11px;height:42px;font-weight:600;cursor:pointer}.go:disabled{opacity:.55;cursor:default}.soft{border:0;background:var(--f);color:var(--t);border-radius:11px;height:42px;padding:0 14px;cursor:pointer}.tiny{border:0;background:none;color:var(--m);font-size:12.5px;text-decoration:underline;cursor:pointer;padding:2px;justify-self:start}[hidden]{display:none!important}`);
 root.adoptedStyleSheets=[css];
@@ -274,15 +286,17 @@ const ring=h("div",{className:"ring",hidden:true}),pill=h("div",{className:"pill
 const show=()=>{host.classList.toggle("dark",document.documentElement.classList.contains("__fb-dark-mode")||document.documentElement.hasAttribute("dark")||X&&/^rgba?\((\d|[1-4]\d),/.test(getComputedStyle(document.body).backgroundColor));if(!host.isConnected)document.documentElement.append(host)};
 let pillEnd=0,card=null,cardEnd=0;
 const closeCard=()=>{clearTimeout(cardEnd);card?.remove();card=null;tidy()};
-const tell=(s,btn,ms)=>{show();clearTimeout(pillEnd);pill.replaceChildren(h("span",{},s),...(btn?[btn]:[]));pill.hidden=false;if(ms)pillEnd=setTimeout(()=>{pill.hidden=true;tidy()},ms)};
+// A message that changes often keeps its button (k names it), so a click that falls on a change still counts.
+const put=(box,s,btn,k)=>{if(k&&box.kept===k&&!box.hidden){box.firstChild.textContent=s;return}box.kept=k||"";box.replaceChildren(h("span",{},s),...(btn?[btn]:[]))};
+const tell=(s,btn,ms,k)=>{show();clearTimeout(pillEnd);put(pill,s,btn,k);pill.hidden=false;if(ms)pillEnd=setTimeout(()=>{pill.hidden=true;tidy()},ms)};
 const tidy=()=>{if(!picking&&!S&&pill.hidden&&!card&&!fabOn&&!C&&noteBar.hidden)host.remove()};
 
 // The other comments of a post on X. X shows them a few at a time while the person scrolls; each one that comes on the screen is added to the saved post. Nothing is scrolled or opened here.
 let C=null,barEnd=0;const noteBar=h("div",{className:"pill notes",role:"status",hidden:true});root.append(noteBar);
-const bar=(s,btn,ms)=>{clearTimeout(barEnd);show();noteBar.replaceChildren(h("span",{},s),...(btn?[btn]:[]));noteBar.hidden=false;if(ms)barEnd=setTimeout(()=>{noteBar.hidden=true;tidy()},ms)};
+const bar=(s,btn,ms,k)=>{clearTimeout(barEnd);show();put(noteBar,s,btn,k);noteBar.hidden=false;if(ms)barEnd=setTimeout(()=>{noteBar.hidden=true;tidy()},ms)};
 const anyNotes=p=>X&&p?.link&&!!p.com&&!/^[0০]$/.test(p.com),onPage=id=>/^\/\w+\/status\/(\d+)\/?$/.exec(location.pathname)?.[1]===id;
 function collect(a,post,cut){
- endNotes(true);const id=idOf(post.link),c=C={a,post,id,cut:cut||new Set,side:new Map,got:new Map((post.comments||[]).filter(x=>x.id).map(x=>[x.id,x.text])),wait:new Map,at:Date.now(),last:0,sending:null,bad:0};
+ endNotes(true);const id=idOf(post.link),c=C={a,post,id,cut:cut||new Set,side:new Map,got:new Map((post.comments||[]).filter(x=>x.id).map(x=>[x.id,sizeOf(x)])),wait:new Map,at:Date.now(),last:0,sending:null,bad:0};
  c.tick=setInterval(()=>noteTick(c),500);addEventListener("scroll",noteScroll,{capture:true,passive:true});noteTick(c);
 }
 let scrolled=0;const noteScroll=()=>{if(C&&!scrolled)scrolled=setTimeout(()=>{scrolled=0;if(C)noteTick(C)},120)};
@@ -293,17 +307,17 @@ function noteTick(c){
  if(c.off){c.from||=Date.now();if(Date.now()-c.from<800||c.off.some(e=>e.isConnected))return;c.off=null}
  const r=replies(c);let more=false;
  // A reply that was opened with "Show more" is sent again, whole.
- for(const x of r.l){const had=c.got.get(x.id);if(c.cut.has(key(x))||had!=null&&had.length>=x.text.length)continue;c.got.set(x.id,x.text);c.wait.set(x.id,x);more=true}
+ for(const x of r.l){const had=c.got.get(x.id);if(c.cut.has(key(x))||had>=sizeOf(x))continue;c.got.set(x.id,sizeOf(x));c.wait.set(x.id,x);more=true}
  if(more)c.at=Date.now();if(r.end)c.end2=true;
  if(c.wait.size&&!c.sending&&Date.now()-c.last>2500)sendNotes(c);
  const n=c.got.size,s=c.end2?say(`${n} comments. This is the end of the list.`,`${n}টি কমেন্ট। তালিকা এখানেই শেষ।`):say(`${n} of about ${c.post.com} comments. Scroll down and the rest are added.`,`${c.post.com}টির মতো কমেন্টের ${n}টি জমেছে। নিচে স্ক্রল করুন, বাকিগুলোও যোগ হবে।`);
- if(c.drawn!==s){c.drawn=s;bar(s,h("button",{type:"button",onclick:()=>endNotes()},say("Finish","শেষ")))}
+ if(c.drawn!==s){c.drawn=s;bar(s,h("button",{type:"button",onclick:()=>endNotes()},say("Finish","শেষ")),0,"notes")}
  if(Date.now()-c.at>(c.end2?2e4:6e5))endNotes();
 }
 function sendNotes(c){
  if(c.sending||!c.wait.size)return c.sending;const l=[...c.wait.values()].slice(0,300);l.forEach(x=>c.wait.delete(x.id));c.last=Date.now();
  return c.sending=(async()=>{
-  const r=await send({do:"save",post:{site,direct:true,more:true,at:Date.now(),who:c.post.who,text:c.post.text,link:c.post.link,to:c.a.post||0,toQ:c.a.id,images:[],comments:l}}).catch(()=>null);c.sending=null;
+  const r=await send({do:"save",post:{site,direct:true,more:true,at:Date.now(),who:c.post.who,text:c.post.text,link:c.post.link,to:c.a.post||0,toQ:c.a.id,images:[],comments:await withPics(l)}}).catch(()=>null);c.sending=null;
   if(r?.ok&&r.state!=="gone"){c.bad=0;c.a.post||=r.post;return true}
   if(r?.state==="gone")c.lost=true;else{for(const x of l)if(!c.wait.has(x.id))c.wait.set(x.id,x);c.bad++}
   if((c.lost||c.bad>2)&&!c.over){c.over=true;stopNotes(c);if(!c.a.gone)bar(c.lost?say("Stopped. The post is no longer in the case that is open in Dossier.","থেমে গেছে। Dossier-এ এখন যে কেস খোলা, পোস্টটি সেখানে নেই।"):say("The rest of the comments could not be saved. Reload this page and save the post again.","বাকি কমেন্ট সেভ হয়নি। পেজটি রিলোড করে পোস্টটি আবার সেভ করুন।"),null,9000)}return false})();
@@ -336,12 +350,12 @@ function choose(e){
 }
 
 // Step 2: see what was read, fix it, save it. The post stays usable, and what the person opens there is added here.
-const key=c=>c.name+"\n"+c.text;
+const key=c=>c.name+"\n"+(c.text||"\n"+(c.pk||""));
 function openPanel(post){
  const r=read(post);
  if(r.open==="private")return pick(say("That post is not public, so it cannot be saved.","ওই পোস্টটি পাবলিক নয়, তাই সেভ করা যাবে না।"));
  endPick();closePanel();hideFab();
- const s=S={el:post,v:{},own:new Set,notes:new Map,cut:new Set,pics:[],films:[],seen:new Set,kind:r.person?"person":"company",busy:false,r};
+ const s=S={el:post,v:{},own:new Set,notes:new Map,cut:new Set,cutPics:new Set,pics:[],films:[],seen:new Set,kind:r.person?"person":"company",busy:false,r};
  const field=(k,label,o={},tag="input")=>h("label",{},h("span",{},label),s[k]=h(tag,{autocomplete:"off",dir:"auto",...o,oninput:()=>{s.own.add(k);hints()}}));
  const kind=(k,t)=>h("button",{type:"button","aria-pressed":String(s.kind===k),onclick:e=>{s.kind=k;[...e.currentTarget.parentElement.children].forEach(b=>b.setAttribute("aria-pressed",String(b===e.currentTarget)))}},t);
  s.panel=h("section",{className:"panel",role:"dialog","aria-label":say("Save to Dossier","Dossier-এ সেভ")},
@@ -351,7 +365,7 @@ function openPanel(post){
    field("text",say("Text","লেখা"),{rows:4},"textarea"),s.picBox=h("div",{className:"pics"}),s.addPic=h("button",{type:"button",className:"link",hidden:true,onclick:()=>addPics([...document.querySelectorAll(BIG)].filter(seen))},say("Add the open picture","খোলা ছবিটি যোগ করুন")),
    h("div",{className:"two"},field("date",say("Date","তারিখ"),{type:"date"}),field("time",say("Time","সময়"),{type:"time"})),
    field("topic",say("Topic (optional)","টপিক (ঐচ্ছিক)"),{list:"tp"}),h("datalist",{id:"tp"},topics.map(t=>h("option",{value:t}))),
-   s.noteBox=h("details",{className:"notes"}),s.nums=h("p",{className:"mute"})),
+   s.noteBox=h("details",{className:"notes"}),s.picsOn=h("label",{className:"chk",hidden:true},h("input",{type:"checkbox",checked:picsToo,onchange:e=>{picsToo=e.target.checked;try{chrome.storage.local.set({notePics:picsToo})}catch(x){}drawNotes()}}),s.picsN=h("span")),s.nums=h("p",{className:"mute"})),
   h("footer",{},s.err=h("p",{className:"err",role:"alert"}),h("div",{className:"row"},s.go=h("button",{type:"button",className:"go",onclick:()=>save(true)},say("Save","সেভ")),h("button",{type:"button",className:"soft",onclick:()=>pick()},say("Pick another","অন্যটি বাছুন"))),
    h("div",{className:"row"},h("button",{type:"button",className:"tiny",onclick:()=>save(false)},say("Open in Dossier to add more","আরও তথ্য দিতে Dossier-এ খুলুন")),h("button",{type:"button",className:"tiny",onclick:report},say("Something missing?","কিছু বাদ পড়েছে?")))));
  root.append(s.panel);show();take(r);findMeta(post).then(m=>{if(S!==s)return;if(m.link&&!/\/posts\/|permalink|story/.test(s.v.link||""))s.meta=s.v.link=m.link;if(m.date&&!s.own.has("date")&&!s.own.has("time")){s.date.value=m.date;s.time.value=m.time;s.own.add("date").add("time")}hints()});s.go.focus();s.tick=setInterval(watch,900);
@@ -361,7 +375,7 @@ function take(r){
  const s=S;s.r=r;
  for(const k of["who","text","date","time"]){const v=r.post[k];if(v&&!s.own.has(k)&&(k!=="text"||v.length>s.text.value.length)&&s[k].value!==v)s[k].value=v}
  for(const k of["like","com","share","views","link","title","profile"])if(r.post[k]&&!(k==="link"&&s.meta))s.v[k]=r.post[k];
- let more=false;for(const c of r.post.comments)if(!s.cut.has(key(c))&&!s.notes.has(key(c))){s.notes.set(key(c),c);more=true}
+ let more=false;for(const x of r.post.comments){const c={...x,pics:(x.pics||[]).filter(u=>!s.cutPics.has(pkOf(u)))},k=key(c),old=s.notes.get(k);if(s.cut.has(k)||!c.text&&!c.pics.length||old&&sizeOf(old)>=sizeOf(c))continue;s.notes.set(k,c);more=true}
  if(more||!s.noteBox.childElementCount)drawNotes();addPics([...r.pics,...r.vids]);hints();
 }
 function watch(){
@@ -377,8 +391,8 @@ async function addPics(l){
 }
 const drawPics=()=>S.picBox.replaceChildren(...S.pics.filter(p=>p.data).map(p=>h("div",{},h("img",{src:p.data,alt:""}),h("button",{type:"button",className:"x","aria-label":say("Remove picture","ছবি সরান"),onclick:()=>{S.pics.splice(S.pics.indexOf(p),1);drawPics()}},"×"))));
 function drawNotes(){
- const s=S,n=s.notes.size;s.noteBox.hidden=!n;
- s.noteBox.replaceChildren(h("summary",{},say(`${n} ${n===1?"comment":"comments"}`,`${n}টি কমেন্ট`)),...[...s.notes].map(([k,c])=>h("div",{},h("span",{dir:"auto"},h("b",{},c.name)," "+c.text),h("button",{type:"button",className:"x","aria-label":say("Remove comment","কমেন্ট সরান"),onclick:()=>{s.notes.delete(k);s.cut.add(k);drawNotes();hints()}},"×"))));
+ const s=S,n=s.notes.size,m=[...s.notes.values()].reduce((a,c)=>a+(c.pics?.length||0),0);s.noteBox.hidden=!n;s.picsOn.hidden=!m;s.picsN.textContent=say(`Keep the ${m===1?"picture":m+" pictures"} in the comments`,`কমেন্টের ${m}টি ছবিও রাখুন`);if(m&&!s.shown){s.shown=true;s.noteBox.open=true}
+ s.noteBox.replaceChildren(h("summary",{},say(`${n} ${n===1?"comment":"comments"}`,`${n}টি কমেন্ট`)),...[...s.notes].map(([k,c])=>h("div",{},h("span",{dir:"auto"},h("b",{},c.name)," "+c.text,picsToo&&c.pics?.length?h("div",{className:"pics"},c.pics.map(u=>h("div",{},h("img",{src:u,alt:""}),h("button",{type:"button",className:"x","aria-label":say("Remove picture","ছবি সরান"),onclick:()=>{s.cutPics.add(pkOf(u));c.pics=c.pics.filter(x=>x!==u);if(!c.text&&!c.pics.length){s.notes.delete(k);s.cut.add(k)}drawNotes();hints()}},"×")))):null),h("button",{type:"button",className:"x","aria-label":say("Remove comment","কমেন্ট সরান"),onclick:()=>{s.notes.delete(k);s.cut.add(k);drawNotes();hints()}},"×"))));
 }
 // Says only what is still missing, and how to get it.
 function hints(){
@@ -424,11 +438,11 @@ async function save(direct){
  if(!s.text.value.trim()&&!s.pics.length&&!s.films.length){s.err.textContent=say("Add some text or a picture first.","আগে কিছু লেখা বা ছবি দিন।");return s.text.focus()}
  s.busy=true;s.go.disabled=true;s.go.textContent=say("Saving…","সেভ হচ্ছে…");await Promise.all(s.pics.map(p=>p.wait));
  const films=s.films.filter(f=>f.keep||s.pics.some(p=>p.v===f.v)),images=await putImages(s.pics.map(p=>p.data).filter(Boolean)),[shot]=await putImages([s.el.isConnected&&await shotPost(s.el)].filter(Boolean));if(S!==s)return;s.go.textContent=say("Saving…","সেভ হচ্ছে…");
- const a=await send({do:"save",post:{site,direct,at:Date.now(),kind:s.kind,...s.v,who:s.who.value.trim(),text:s.text.value.trim(),date:s.date.value,time:s.time.value,topic:s.topic.value.trim(),comments:[...s.notes.values()],images,shot,missed:s.missed||0}});
+ const a=await send({do:"save",post:{site,direct,at:Date.now(),kind:s.kind,...s.v,who:s.who.value.trim(),text:s.text.value.trim(),date:s.date.value,time:s.time.value,topic:s.topic.value.trim(),comments:await withPics([...s.notes.values()]),images,shot,missed:s.missed||0}});
  if(S!==s)return;
  if(!a?.ok){s.busy=false;s.go.disabled=false;s.go.textContent=say("Save","সেভ");s.err.textContent=say("Could not save. Copy anything you typed, reload this page and try again.","সেভ হয়নি। কিছু লিখে থাকলে কপি করে রাখুন, পেজ রিলোড করে আবার চেষ্টা করুন।");return}
  closePanel();if(!direct)return tidy();
- const el=s.el;saved.set(el,sign(el));a.els=[el];a.data={who:s.who.value.trim(),text:s.text.value.trim(),link:s.v.link||"",com:s.v.com||"",comments:[...s.notes.values()]};a.cut=s.cut;told(a,[],false,false);if(films.length)bringVideos(films,{who:s.who.value.trim(),text:s.text.value.trim(),link:s.v.link||""},a);
+ const el=s.el;saved.set(el,sign(el));a.els=[el];a.data={who:s.who.value.trim(),text:s.text.value.trim(),link:s.v.link||"",com:s.v.com||"",comments:[...s.notes.values()]};a.cut=s.cut;told(a,[],false,false);if(films.length&&!a.film)bringVideos(films,{who:s.who.value.trim(),text:s.text.value.trim(),link:s.v.link||""},a);
 }
 // The shape of the post without its words, names or addresses, for finding out why something was not read.
 async function report(){
@@ -439,6 +453,7 @@ async function report(){
 // Facebook has one-key shortcuts, such as L for like. Typing in the panel must never reach them.
 for(const k of["keydown","keypress","keyup"])addEventListener(k,e=>{
  if(k==="keydown"&&e.key==="Escape"&&(picking||S&&e.target===host)){e.preventDefault();e.stopImmediatePropagation();picking?endPick():(closePanel(),tidy());return}
+ if(k==="keydown"&&e.key==="Escape"&&card&&!S){closeCard();return}
  if(e.target===host){e.stopImmediatePropagation();if(k==="keydown"&&e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();save(true)}}
 },true);
 // An open post on Facebook pulls the cursor back into itself, which would make the panel impossible to type in.
@@ -460,7 +475,7 @@ async function begin(){
 window.dossierPick=begin;
 
 // The Save button on a post. It only finds where the post is; the post is read when the button is clicked.
-let fabKnown=false,fabPost=null,fabWait=0,fabHide=0;const jobs=new Map,saved=new WeakMap,sign=p=>Y?postLink(location.href):clean((p.querySelector(MSG)||p.querySelector(NAME+",h2,h3,h4"))?.textContent).slice(0,60);
+let fabKnown=false,fabSign="",twice=0,fabPost=null,fabWait=0,fabHide=0;const jobs=new Map,saved=new WeakMap,sign=p=>Y?postLink(location.href):clean((p.querySelector(MSG)||p.querySelector(NAME+",h2,h3,h4"))?.textContent).slice(0,60);
 // The same keys the app makes from what it holds. The words are a second way, for when Facebook hides the link.
 const linkKey=u=>u.replace(/^https?:\/\/(www\.|m\.|web\.)?/i,"").replace(/\/$/,"").toLowerCase(),wordKey=(who,t)=>{const l=(t||"").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu,"").slice(0,40);return l.length<15?"":who.trim().toLowerCase()+"|"+l};
 function known(p){
@@ -481,7 +496,9 @@ function hover(x,y){
  if(!live()){fabOn=false;host.remove();return}if(!fabOn||picking||S)return;const t=document.elementFromPoint(x,y);if(t===host){clearTimeout(fabHide);fabHide=0;return}
  let p=fabPost&&fabPost!==document.body&&fabPost.contains(t)?fabPost:postAt(t);if(p&&!Y&&!p.querySelector(NAME+",h2,h3,h4"))p=null;
  if(!p){if(fabPost&&!fabHide)fabHide=setTimeout(()=>{fabHide=0;hideFab()},500);return}
- clearTimeout(fabHide);fabHide=0;if(p!==fabPost||!fabKnown)fabKnown=known(p);fabPost=p;label();show();fab.hidden=false;placeFab();
+ clearTimeout(fabHide);fabHide=0;const now=sign(p);if(p!==fabPost||!fabKnown||now!==fabSign)fabKnown=known(p);fabSign=now;fabPost=p;
+ if(!twice&&[...document.querySelectorAll("dossier-save")].some(e=>e!==host)){twice=1;tell(say("Two copies of Save to Dossier are on, so there are two buttons. Remove the old one on the chrome://extensions page.","Save to Dossier-এর দুটি কপি চালু আছে, তাই দুটি বাটন। chrome://extensions পেজে গিয়ে পুরনোটি সরান।"),h("button",{type:"button",onclick:()=>{pill.hidden=true;tidy()}},say("OK","ঠিক আছে")))}
+ label();show();fab.hidden=false;placeFab();
 }
 // Always looks at where the mouse is now, also when the page moves under a mouse that stands still.
 let mouse=null;const again=()=>{if(fabOn&&mouse&&!fabWait)fabWait=setTimeout(()=>{fabWait=0;hover(...mouse)},80)};
@@ -489,7 +506,7 @@ addEventListener("mousemove",e=>{mouse=[e.clientX,e.clientY];again()},{capture:t
 addEventListener("scroll",()=>{if(fabPost)placeFab();again()},{capture:true,passive:true});
 // Leaving the page would stop a video that is still coming.
 addEventListener("beforeunload",e=>{if(live()&&films.size)e.preventDefault()});
-const progress=()=>{const l=[...films];if(l.length)tell(l.map(j=>j.text).join(", ")+". "+(l.some(j=>j.rec)?say("Keep the video on the screen until it is done.","শেষ না হওয়া পর্যন্ত ভিডিওটি স্ক্রিনে রাখুন।"):say("Keep this page open until it is done.","শেষ না হওয়া পর্যন্ত পেজটি খোলা রাখুন।")),h("button",{type:"button",onclick:()=>{l.forEach(j=>{j.stop=true})}},say("Skip video","ভিডিও বাদ দিন")))};
+const progress=()=>{const l=[...films];if(l.length)tell(l.map(j=>j.text).join(", ")+". "+(l.some(j=>j.rec)?say("Keep the video on the screen until it is done.","শেষ না হওয়া পর্যন্ত ভিডিওটি স্ক্রিনে রাখুন।"):say("Keep this page open until it is done.","শেষ না হওয়া পর্যন্ত পেজটি খোলা রাখুন।")),h("button",{type:"button",onclick:()=>{films.forEach(j=>{j.stop=true})}},say("Skip video","ভিডিও বাদ দিন")),0,"film")};
 // One click: open the rest of this post's text, read the post, save it. Several posts can be on their way at once.
 async function quick(post){
  if(jobs.has(post))return;if(!live()){host.remove();return alert(say("Save to Dossier was updated. Reload this page to use it.","Save to Dossier আপডেট হয়েছে। ব্যবহার করতে পেজটি রিলোড করুন।"))}
@@ -506,14 +523,14 @@ async function quick(post){
   const vids=list.filter(isFilm).map(v=>({v,find:findVideo(v,post,r.post.link)}));await Promise.all(vids.map(x=>x.find));
   const stills=[];let missed=0;for(const i of list){const d=await picture(i);if(d)stills.push(d);else if(!isFilm(i))missed++}
   const images=await putImages(stills);missed+=stills.length-images.length;if(!r.post.text&&!images.length&&!vids.length)return panel();
-  const a=await send({do:"save",post:{direct:true,at:Date.now(),kind:r.person?"person":"company",...r.post,images,shot,missed}});
+  const a=await send({do:"save",post:{direct:true,at:Date.now(),kind:r.person?"person":"company",...r.post,comments:await withPics(r.post.comments||[]),images,shot,missed}});
   if(!a?.ok){end();return tell(say("Could not save. The browser may be out of space. Reload this page and try again.","সেভ হয়নি। ব্রাউজারে জায়গা কম থাকতে পারে। পেজটি রিলোড করে আবার চেষ্টা করুন।"),null,7000)}
   saved.set(post,sign(post)||mark);if(fabPost===post)fabKnown=true;end();a.els=[post];a.data=r.post;
-  told(a,[!r.post.date&&say("date","তারিখ"),!r.post.link&&say("link","লিংক"),r.more&&say("part of the text","লেখার কিছু অংশ"),missed&&say("a picture","একটি ছবি"),r.left&&say(r.left+" pictures",r.left+"টি ছবি"),shots&&!shot&&say("screenshot","স্ক্রিনশট")].filter(Boolean),false,r.open==="unknown");if(vids.length)bringVideos(vids,r.post,a);
+  told(a,[!r.post.date&&say("date","তারিখ"),!r.post.link&&say("link","লিংক"),r.more&&say("part of the text","লেখার কিছু অংশ"),missed&&say("a picture","একটি ছবি"),r.left&&say(r.left+" pictures",r.left+"টি ছবি"),shots&&!shot&&say("screenshot","স্ক্রিনশট")].filter(Boolean),false,r.open==="unknown");if(vids.length&&!a.film)bringVideos(vids,r.post,a);
  }catch(e){end();tell(say("Could not read this post. Try the ⋯ button.","পোস্টটি পড়া যায়নি। ⋯ বাটন দিয়ে চেষ্টা করুন।"),null,6000)}
 }
-const learn=d=>{if("button"in d)fabOn=!!window.dossierAuto&&d.button!==false;if("lang"in d&&d.lang)bn=d.lang==="bn";if("topics"in d)topics=d.topics||[];if("cases"in d)cases=d.cases||[];if("shots"in d)shots=!!d.shots;if("marks"in d)marks=new Set(Object.values(d.marks||{}).flat())};
-const know=()=>chrome.storage.local.get({button:true,lang:"",topics:[],cases:[],shots:false,marks:{}}).then(learn,()=>{});
+const learn=d=>{if("button"in d)fabOn=!!window.dossierAuto&&d.button!==false;if("lang"in d&&d.lang)bn=d.lang==="bn";if("topics"in d)topics=d.topics||[];if("cases"in d)cases=d.cases||[];if("shots"in d)shots=!!d.shots;if("notePics"in d)picsToo=d.notePics!==false;if("marks"in d)marks=new Set(Object.values(d.marks||{}).flat())};
+const know=()=>chrome.storage.local.get({button:true,lang:"",topics:[],cases:[],shots:false,notePics:true,marks:{}}).then(learn,()=>{});
 try{chrome.storage.onChanged.addListener((c,area)=>{if(area&&area!=="local")return;learn(Object.fromEntries(Object.entries(c).map(([k,v])=>[k,v.newValue])));if(c.button&&c.button.newValue===false)endNotes(true);if(!fabOn){hideFab();if(picking)endPick();tidy()}else if(fabPost&&c.marks){fabKnown=known(fabPost);label()}})}catch(e){}
 if(window.dossierAuto){
  know();

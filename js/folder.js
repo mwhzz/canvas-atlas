@@ -33,12 +33,12 @@ async function layCase(d,dir,used){
  for(const w of d.profiles)people.set(w.id,free(`${dir}/People`,fileName(w.name)||"No name","md"));
  for(const p of[...d.posts].sort((a,b)=>a.id-b.id)){
   const who=P.get(p.profile)?.name||"Unknown",say=fileName(p.title||p.text,46),base=[p.date,fileName(who,30)].filter(Boolean).join(" ")+(say?" - "+say:""),path=free(`${dir}/Posts/${fileName(p.topic,50)||"No topic"}`,base,"md"),pics=[],rest=[];
-  for(const m of p.media)pics.push(await bin(m,base));
+  for(const m of p.media)pics.push(await bin(m,base));const said=new Map;for(const c of p.comments)for(const m of c.media||[]){const x=await bin(m,`${base} (comment by ${fileName(c.name,24)||"someone"})`);if(x)said.set(c.id,[...(said.get(c.id)||[]),x])}
   // The original of a picture is named after its post as well. A document keeps its own name.
   for(const f of p.files||[])rest.push([f.name,f.type,await bin(f,kind(f.type)==="Documents"?fileName(f.name.replace(/\.[a-z0-9]{1,8}$/i,""))||base:/^image\//.test(f.type)?base+(/-screenshot\.png$/.test(f.name)?" (screenshot)":" (original)"):base,f.name,f.type)]);
   text(path,head({title:p.title,author:who,platform:PLAT[p.platform]?.n||p.platform,topic:p.topic,date:p.date,time:p.time,link:p.link,place:p.area,position:p.lat!=null?`${p.lat}, ${p.lon}`:"",likes:num(p.like)||"",comments:num(p.com)||"",shares:num(p.share)||"",views:num(p.views)||"",sure:TRUST[p.trust]||"",source:SOURCE[p.source]||"",why:p.why,tags:uniq([tagOf(p.topic||""),p.platform]),dossier:p.id})
    +(p.title?`# ${p.title}\n\n`:"")+(p.text?p.text+"\n\n":"")+pics.filter(Boolean).map(x=>link(path,x,"",true)+"\n\n").join("")+rest.filter(x=>x[2]).map(([n,t,x])=>link(path,x,n,/^video|^audio/.test(t))+"\n\n").join("")
-   +(people.has(p.profile)?`By ${link(path,people.get(p.profile),who)}\n`:"")+(p.comments.length?`\n## Comments\n\n${p.comments.map(c=>`- **${c.name}**: ${c.text.replace(/\n/g,"\n  ")}${num(c.like)?` (${num(c.like)} likes)`:""}`).join("\n")}\n`:""));cards.set(p.id,path);
+   +(people.has(p.profile)?`By ${link(path,people.get(p.profile),who)}\n`:"")+(p.comments.length?`\n## Comments\n\n${p.comments.map(c=>`- **${c.name}**: ${c.text.replace(/\n/g,"\n  ")}${num(c.like)?` (${num(c.like)} likes)`:""}${(said.get(c.id)||[]).map(x=>`\n  ${link(path,x,"",true)}`).join("")}`).join("\n")}\n`:""));cards.set(p.id,path);
  }
  for(const w of d.profiles){const path=people.get(w.id),pic=w.avatar?await bin(w.avatar,fileName(w.name)||"No name"):"";
   text(path,head({name:w.name,type:TYPE[w.type],work:w.field,country:w.country,date:w.date,position:w.lat!=null?`${w.lat}, ${w.lon}`:"",sure:TRUST[w.trust]||"",tags:uniq([tagOf(w.field||"")]),dossier:w.id})+`# ${w.name}\n\n`+(pic?link(path,pic,"",true)+"\n\n":"")+(w.bio?w.bio+"\n\n":"")+w.accounts.map(a=>`- ${PLAT[a.platform]?.n||a.platform}: ${a.url||a.handle}${a.followers?` (${a.followers} followers)`:""}`).join("\n")+"\n")}

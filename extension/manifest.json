@@ -1,7 +1,7 @@
 {
  "manifest_version": 3,
  "name": "Save to Dossier",
- "version": "1.10.0",
+ "version": "1.11.0",
  "description": "Saves posts from Facebook, X and YouTube, GitHub projects, and any page with its videos and documents, to Dossier.",
  "icons": {
   "16": "icon-16.png",

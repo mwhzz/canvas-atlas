@@ -61,7 +61,7 @@ function postForm(id,preset={}){
    if(!a)w.accounts.push({platform:k,handle:h,url,followers:0});else if(!a.handle&&h)Object.assign(a,{handle:h,url});
    const v={profile:w.id,platform:k,topic:d.topic,area:w.country==="Bangladesh"?area:"",date:d.date,link:b.link,...(bulk.length?{title:m.title||"",text:k==="youtube"?"":m.text||"",media:[],like:0,com:0,share:0,views:0,files:[]}:{title:d.title,text:d.text,media,files,trust:d.trust,source:d.source,why:d.why,time:d.time,like:num(d.like),com:num(d.com),share:num(d.share),views:num(d.views)})};
    if(id){const o=postOf(id);if(["text","title","link","date"].some(k=>o[k]!==v[k]))o.old=[...(o.old||[]),{at:Date.now(),text:o.text,title:o.title,link:o.link,date:o.date}].slice(-30);Object.assign(o,v);return}
-   const pid=uid();db.posts.push({id:pid,comments:bulk.length?[]:cmts.map(c=>({id:uid(),name:c.name||"Someone",text:c.text,like:num(c.like)})),saved:Date.now(),old:[],trust:"",source:"",why:"",time:"",...v});made.push(pid);idx=null;
+   const pid=uid();db.posts.push({id:pid,comments:bulk.length?[]:cmts.map(c=>({id:uid(),name:c.name||"Someone",text:c.text,like:num(c.like),...(c.pk?{pk:c.pk}:{}),...(c.media?{media:c.media}:{})})),saved:Date.now(),old:[],trust:"",source:"",why:"",time:"",...v});made.push(pid);idx=null;
    if(page==="canvas"&&!bulk.length)joinRoots(place({pid}));
   }));
   if(!id)last={at:Date.now(),who:w.name,topic:d.topic,platform:plat};

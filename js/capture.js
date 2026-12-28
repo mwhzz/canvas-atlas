@@ -106,11 +106,15 @@ async function fromExtension(p){
  for(const[i,d]of(Array.isArray(p.images)?p.images:[])
   .slice(0,10).entries())if(d instanceof Blob&&/^image\/(jpeg|png|webp|gif|avif)$/.test(d.type))files.push(new File([d],`${siteOf(p)}-${i+1}.${d.type.slice(6)}`,{type:d.type}));else if(/^data:image\/(jpeg|png|webp|gif|avif);base64,/.test(d))files.push(new File([await(await fetch(d)).blob()],`${siteOf(p)}-${i+1}.${d.slice(11,d.indexOf(";"))}`,{type:d.slice(5,d.indexOf(";"))}));
  const link=/^https:\/\//.test(p.link)?cleanUrl(s(p.link)):"",kept=await keepImages(files);for(const d of(Array.isArray(p.docs)?p.docs:[]).slice(0,60))if(d instanceof Blob){const k=await keepFile(d,link);if(k)kept.files.push(k)}for(const f of[...await extVideos(p,link),...await extShot(p,link)])kept.files.push(f);kept.files.forEach(f=>f.from=link);
- const v={platform:siteOf(p),url:link,title:s(p.title,300),by:/^https:\/\//.test(p.profile)?p.profile:"",time:/^\d\d:\d\d$/.test(p.time)?p.time:"",topic:s(p.topic,120),text:s(p.text),guess:s(p.who,120),date:/^\d{4}-\d\d-\d\d$/.test(p.date)?p.date:"",...Object.fromEntries(["like","com","share","views"].map(k=>[k,s(p[k],20)])),comments:(Array.isArray(p.comments)?p.comments:[]).slice(0,300).map(c=>({name:s(c.name,120),text:s(c.text),like:num(c.like)})).filter(c=>c.text),...kept};if(p.direct)return saveDirect(v,p.kind==="person"?"person":"company");
+ const v={platform:siteOf(p),url:link,title:s(p.title,300),by:/^https:\/\//.test(p.profile)?p.profile:"",time:/^\d\d:\d\d$/.test(p.time)?p.time:"",topic:s(p.topic,120),text:s(p.text),guess:s(p.who,120),date:/^\d{4}-\d\d-\d\d$/.test(p.date)?p.date:"",...Object.fromEntries(["like","com","share","views"].map(k=>[k,s(p[k],20)])),comments:await extNotes(p),...kept};if(p.direct)return saveDirect(v,p.kind==="person"?"person":"company");
  postForm(0,v);
  if(p.missed)toast("Some pictures could not be read. Drag them here from the post.");
 }
 // What can still be done from Facebook right after saving: set the topic, take the post back, or move it to another case.
+// Comments from the extension, with the pictures people put in them. pk is the mark of a comment where it came from, so the same one is not added twice.
+const extNote=c=>({name:String(c?.name||"").slice(0,120)||"Someone",text:String(c?.text||"").slice(0,20000),like:num(c?.like),...(c?.pk?{pk:String(c.pk).slice(0,120)}:{})}),PIC_ONLY=/^\((picture|ছবি)\)$/;
+const extPics=async c=>{const l=(Array.isArray(c?.pics)?c.pics:[]).slice(0,4).filter(b=>b instanceof Blob&&/^image\/(jpeg|png|webp|gif|avif)$/.test(b.type)),media=l.length?await shrinkAll(l.map(b=>new File([b],"comment picture",{type:b.type})),1600):[];return media.length?{media}:{}};
+async function extNotes(p){const out=[];for(const c of(Array.isArray(p.comments)?p.comments:[]).slice(0,300)){const n={...extNote(c),...await extPics(c)};if(n.text||n.media)out.push(n)}return out}
 const extNew=new Map,extPut=new Map;
 function takeOut(id){
  const w=extNew.get(id),p=postOf(id);if(!p)return;const gone=new Set(db.notes.filter(n=>n.pid===id).map(n=>n.id));db.posts=db.posts.filter(x=>x!==p);db.notes=db.notes.filter(n=>!gone.has(n.id));db.links=db.links.filter(l=>!gone.has(l[0])&&!gone.has(l[1]));
@@ -141,12 +145,17 @@ function saveDirect(v,type){
 }
 async function addToOld(o,p){
  const vids=(o.files||[]).some(f=>/^video\//.test(f.type))?[]:await extVideos(p,o.link||p.link);if(!(o.files||[]).some(f=>SHOT.test(f.name)))vids.push(...await extShot(p,o.link||p.link));
- const k=c=>c.name+"\n"+c.text,have=new Set(o.comments.map(k)),l=(Array.isArray(p.comments)?p.comments:[]).slice(0,300).map(c=>({id:uid(),name:String(c.name||"Someone").slice(0,120),text:String(c.text||"").slice(0,20000),like:num(c.like)})).filter(c=>c.text&&!have.has(k(c)));
+ const film=(o.files||[]).some(f=>/^video\//.test(f.type)),l=[],fix=[],byPk=new Map,byText=new Map;for(const c of o.comments){if(c.pk)byPk.set(c.pk,c);byText.set(c.name+"\n"+c.text,c)}
+ for(const x of(Array.isArray(p.comments)?p.comments:[]).slice(0,300)){
+  const c=extNote(x),t=byText.get(c.name+"\n"+c.text),old=c.pk&&byPk.get(c.pk)||(t&&!(t.pk&&c.pk)?t:null);if(!old){const n={id:uid(),...c,...await extPics(x)};if(n.text||n.media){l.push(n);if(n.pk)byPk.set(n.pk,n);byText.set(n.name+"\n"+n.text,n)}continue}
+  // Known already. A picture or the rest of a long text that was missing before is put in.
+  const m=old.media?{}:await extPics(x),set={...m,...(c.text.length>old.text.length||m.media&&PIC_ONLY.test(old.text)?{text:c.text}:{})};if(Object.keys(set).length)fix.push([old,{...set,...(c.pk?{pk:c.pk}:{})}]);
+ }
  // A long comment that was cut short before and is here in full now takes the place of the short one.
- const longer=[];for(let i=l.length;i--;){const c=o.comments.find(x=>x.name===l[i].name&&x.text.length>100&&l[i].text.startsWith(x.text.replace(/…$/,"")));if(c)longer.push([c.id,l.splice(i,1)[0].text])}
+ const longer=[];for(let i=l.length;i--;){const c=o.comments.find(x=>x.name===l[i].name&&x.text.length>100&&l[i].text.startsWith(x.text.replace(/…$/,"")));if(c)longer.push([c.id,l.splice(i,1)[0].text])}for(const[old,set]of fix)longer.push([old.id,set.text,set])
  const gap={};if(!o.date&&/^\d{4}-\d\d-\d\d$/.test(p.date))gap.date=p.date;if(!o.link&&/^https:\/\//.test(p.link))gap.link=cleanUrl(p.link);
  const docs=[];for(const d of(Array.isArray(p.docs)?p.docs:[]).slice(0,60))if(d instanceof Blob&&!(o.files||[]).some(f=>f.name===d.name&&f.size===d.size)){const k=await keepFile(d,o.link);if(k)docs.push(k)}vids.push(...docs);
- if(l.length||longer.length||vids.length||Object.keys(gap).length)change(()=>{const q=postOf(o.id);q.comments.push(...l);for(const[id,t]of longer){const c=q.comments.find(c=>c.id===id);if(c)c.text=t}if(vids.length)q.files=[...(q.files||[]),...vids];Object.assign(q,gap)});if(!p.more)toast(l.length?`${plural(l.length,"comment")} added`:vids.some(f=>/^video\//.test(f.type))?"The video was added to the saved post":vids.length?"The files were added to the saved post":"You already saved this one.");return{state:"old",post:o.id,added:l.length,video:vids.some(f=>/^video\//.test(f.type)),topic:o.topic,case:caseId};
+ if(l.length||longer.length||vids.length||Object.keys(gap).length)change(()=>{const q=postOf(o.id);q.comments.push(...l);for(const[id,t,set]of longer){const c=q.comments.find(c=>c.id===id);if(c)Object.assign(c,set||{text:t})}if(vids.length)q.files=[...(q.files||[]),...vids];Object.assign(q,gap)});if(!p.more)toast(l.length?`${plural(l.length,"comment")} added`:fix.length?"What was missing in the comments was added":vids.some(f=>/^video\//.test(f.type))?"The video was added to the saved post":vids.length?"The files were added to the saved post":"You already saved this one.");return{state:"old",post:o.id,added:l.length,film,video:vids.some(f=>/^video\//.test(f.type)),topic:o.topic,case:caseId};
 }
 addEventListener("message",async e=>{
  if(e.source!==window||!appReady)return;const m=e.data;

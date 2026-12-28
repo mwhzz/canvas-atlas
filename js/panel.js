@@ -42,7 +42,7 @@ function weeks(l,t){
 function report(){
  const l=inRange(),t=group(l,"topic"),sum=l.reduce((x,p)=>x+score(p),0),lead=t[0],best=[...l].sort((x,y)=>score(y)-score(x)||y.date.localeCompare(x.date)).slice(0,4),span=range||7,up=movement(span).slice(0,3),pat=patterns(l);
  const who=Object.values(l.reduce((o,p)=>{o[p.profile]??={id:p.profile,n:0,s:0};o[p.profile].n++;o[p.profile].s+=score(p);return o},{})).sort((a,b)=>b.s-a.s||b.n-a.n).slice(0,3);
- const said=l.flatMap(p=>p.comments.map(c=>({...c,p}))).sort((a,b)=>b.like-a.like).slice(0,3),loose=l.filter(p=>!p.topic),bare=db.profiles.filter(w=>isPoster(w)&&!index().of.get(w.id).length),noland=db.profiles.filter(w=>isPoster(w)&&!w.country),pf=group(l,"platform"),wh=where(l);
+ const said=l.flatMap(p=>p.comments.filter(c=>c.text).map(c=>({...c,p}))).sort((a,b)=>b.like-a.like).slice(0,3),loose=l.filter(p=>!p.topic),bare=db.profiles.filter(w=>isPoster(w)&&!index().of.get(w.id).length),noland=db.profiles.filter(w=>isPoster(w)&&!w.country),pf=group(l,"platform"),wh=where(l);
  const nav=`<div class="rep-nav"><b class="orb"></b>${esc(db.name)}<span>${plural(l.length,"post")}${sum?`, ${short(sum)} ${MEAS()}`:""}</span></div>`;
  if(!l.length)return`<div class="rep">${nav}<section class="hero"><h2>${db.posts.length?"Nothing saved in this <em>time range</em>":"Your brief starts with <em>one post</em>"}</h2><p>${db.posts.length?"Choose a longer range above.":"Save a few posts and this shows what is rising, who is ahead and what to study."}</p><button class="orange" data-act="${db.posts.length?"allTime":"newPost"}">${db.posts.length?"Show all time":"Save a post"}</button></section></div>`;
  const sec=(h,note,body)=>`<section><h3>${h}${note?`<small>${note}</small>`:""}</h3>${body}</section>`;

@@ -22,6 +22,8 @@ Move the mouse over a post on Facebook or X, or a video on YouTube. A **Save** b
 
 If Dossier is closed, the post waits and goes in when you open it. The number on the extension's button shows how many are waiting. You can also press Alt+S or right-click a post. 
 
+**Pictures in comments** are saved with the comments that are open, on Facebook and X. The **⋯** panel shows them; remove one with ×, or untick **Keep the pictures in the comments** to leave them all out from then on.
+
 **On and off:** click the extension's icon and use the switch at the top. While it is off, no Save button is shown, no video addresses are remembered, and the icon says OFF.
 
 After saving, a small window lets you choose a topic, move the post to another case, or **Undo**. A post you already have shows **Saved ✓**. Saving it again adds only what is new.
@@ -42,7 +44,7 @@ After saving, a small window lets you choose a topic, move the post to another c
 
 If something is not read, press **Something missing?**. It copies the shape of the post, without names or text, so the cause can be found.
 
-After an update, press the reload arrow on the extensions page. Open Facebook and Dossier pages pick it up by themselves; if the button does not appear, reload the page.
+After you replace the files with a newer version, click the extension's icon and press **Update now**, or press the reload arrow on the extensions page. Posts that are waiting are kept. Open Facebook and Dossier pages pick it up by themselves; if the button does not appear, reload the page.
 
 ## What it does and does not do
 

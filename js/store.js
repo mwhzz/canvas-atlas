@@ -55,7 +55,7 @@ const players=p=>(p.files||[]).filter(PLAYS).map(f=>{const v=f.type[0]==="v";ret
 const hydrate=root=>{root.querySelectorAll("[data-play]:not([src])").forEach(async v=>{const u=await mediaUrl(+v.dataset.play);if(u)v.src=u;else v.replaceWith("This file is not on this device")});hydrate1(root)},hydrate1=root=>root.querySelectorAll("img[data-m]:not([src])").forEach(async i=>{const u=await mediaUrl(+i.dataset.m);if(u)i.src=u});
 // Files of university work that was saved here before it moved to Wisdom Atlas. They must never be cleaned up.
 const fileRefs=r=>[...(r?.starts||[]).flatMap(s=>(s.costs||[]).flatMap(c=>c.file?[c.file]:[])),...[...(r?.works||[]),...(r?.draft?[r.draft]:[])].flatMap(w=>(w.blocks||[]).flatMap(b=>[...(b.items||[]),...(b.file?[b.file]:[])]))];
-const mediaRefs=d=>[...d.posts.flatMap(p=>[...p.media,...(p.files||[])]),...d.profiles.flatMap(p=>p.avatar?[p.avatar]:[]),...d.notes.flatMap(n=>n.kind==="board"?n.items:[])];
+const mediaRefs=d=>[...d.posts.flatMap(p=>[...p.media,...(p.files||[]),...(p.comments||[]).flatMap(c=>c.media||[])]),...d.profiles.flatMap(p=>p.avatar?[p.avatar]:[]),...d.notes.flatMap(n=>n.kind==="board"?n.items:[])];
 // An outline of a picture: its average colours in 8 by 8 squares. Copies that were resized or saved again keep nearly the
 // same one. The averages are worked out here, because one big resize skips pixels and gives another answer for each size.
 function look(src){
@@ -103,7 +103,7 @@ function normalize(d){
    who=q.id;
   }
   return{id:+p.id||uid(),profile:who,platform,title:str(p.title),text:str(p.text),topic:str(p.topic),area,date:str(p.date),link:str(p.link),like:num(p.like),com:num(p.com),share:num(p.share),views:num(p.views),
-   ...facts(p),saved:+p.saved||0,sha:/^[0-9a-f]{64}$/.test(p.sha)?p.sha:"",old:arr(p.old).slice(-30).map(o=>({at:+o.at||0,text:str(o.text),title:str(o.title),link:str(o.link),date:str(o.date)})),files:arr(p.files).map(file).filter(Boolean),media:arr(p.media).map(ref).filter(Boolean),comments:arr(p.comments).map(c=>({id:+c.id||uid(),name:str(c.name),text:str(c.text),like:num(c.like)}))}});
+   ...facts(p),saved:+p.saved||0,sha:/^[0-9a-f]{64}$/.test(p.sha)?p.sha:"",old:arr(p.old).slice(-30).map(o=>({at:+o.at||0,text:str(o.text),title:str(o.title),link:str(o.link),date:str(o.date)})),files:arr(p.files).map(file).filter(Boolean),media:arr(p.media).map(ref).filter(Boolean),comments:arr(p.comments).map(c=>({id:+c.id||uid(),name:str(c.name),text:str(c.text),like:num(c.like),...(c.pk?{pk:str(c.pk)}:{}),...(arr(c.media).length?{media:arr(c.media).map(ref).filter(Boolean)}:{})}))}});
  const pids=new Set(posts.map(p=>p.id));
  const notes=d.notes.map(n=>{const o={id:+n.id||uid(),x:+n.x||0,y:+n.y||0};
   if(n.pid)o.pid=+n.pid;else if(n.who)o.who=+n.who;else if(n.topic)o.topic=str(n.topic);

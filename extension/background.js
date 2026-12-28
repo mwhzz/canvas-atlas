@@ -13,7 +13,7 @@ chrome.commands.onCommand.addListener((c,t)=>{if(c==="pick")start(t)});
 // Switched off, it shows nothing on any page, remembers no videos, and says so on its icon.
 async function showOn(){
  const on=await isOn(),n=(await waiting()).length;chrome.contextMenus.update("save",{visible:on},()=>chrome.runtime.lastError);
- await chrome.action.setBadgeBackgroundColor({color:on||n?"#ff7a33":"#77777c"});await chrome.action.setBadgeText({text:n?String(n):on?"":"OFF"});if(!on){inHear=inHear.then(async()=>{heard={};await chrome.storage.session.remove("heard")}).catch(()=>{})}
+ await chrome.action.setBadgeBackgroundColor({color:on||n?"#ff7a33":"#77777c"});await chrome.action.setBadgeText({text:[...grabs.values()].some(g=>g.state==="run")?"↓":n?String(n):on?"":"OFF"});if(!on){inHear=inHear.then(async()=>{heard={};await chrome.storage.session.remove("heard")}).catch(()=>{})}
 }
 chrome.storage.onChanged.addListener((c,area)=>{if(area==="local"&&c.button)showOn()});
 chrome.runtime.onStartup.addListener(()=>showOn());
@@ -38,7 +38,7 @@ const results=new Map,taking=new Set;
 
 // Videos wait as files in the extension's own storage, because they are too large for a message.
 const files=(mode,fn)=>new Promise((ok,no)=>{const r=indexedDB.open("files",1);r.onupgradeneeded=()=>r.result.createObjectStore("f");r.onerror=()=>no(r.error);r.onsuccess=()=>{const t=r.result.transaction("f",mode),q=fn(t.objectStore("f"));t.oncomplete=()=>{r.result.close();ok(q?.result)};t.onerror=t.onabort=()=>{r.result.close();no(t.error)}}});
-const attached=p=>[...(p?.videos||[]),...(p?.images||[]),...(p?.docs||[]),p?.shot].filter(v=>v?.id);
+const attached=p=>[...(p?.videos||[]),...(p?.images||[]),...(p?.docs||[]),...(p?.comments||[]).flatMap(c=>c.pics||[]),p?.shot].filter(v=>v?.id);
 const drop=l=>l?.length?files("readwrite",s=>{l.forEach(v=>s.delete(v.id))}).catch(()=>{}):0;
 chrome.runtime.onStartup.addListener(async()=>{const on=new Set((await waiting()).flatMap(p=>attached(p).map(v=>v.id))),l=await files("readonly",s=>s.getAllKeys());drop(l.filter(k=>!on.has(k)).map(id=>({id})))});
 const parcels=new Map,loads=new Map,MAX=4e8;
@@ -81,6 +81,11 @@ async function viaHelper(url,want,send,st){
 }
 // Downloads started from the small window. They go on when it is closed.
 const grabs=new Map;
+// Work that must go on when the small window is closed. It is listed there, and the browser is kept from putting the extension to sleep.
+async function track(id,name,fn){
+ const g={id:id||crypto.randomUUID(),at:Date.now(),name:String(name).slice(0,150),kind:"save",state:"run",got:0},awake=setInterval(()=>chrome.runtime.getPlatformInfo().catch(()=>{}),2e4);grabs.set(g.id,g);showOn();
+ try{const r=await fn();Object.assign(g,r?.ok?{state:"done",kept:r.state==="waiting"?"later":"yes",post:r.post}:{state:"error",error:"save"});return r}catch(e){g.state="error";g.error="save";throw e}finally{clearInterval(awake);showOn()}
+}
 async function grab(id,m){
  const st=grabs.get(id);
  try{
@@ -194,16 +199,45 @@ async function after(m){
  return await chrome.tabs.sendMessage(app.tab,{to:"dossier",call:{op:m.op,value:m.value,post}}).catch(()=>null)||{};
 }
 async function save(post){
- const id=crypto.randomUUID();if(post.toQ&&!post.to)post={...post,to:await placed(post.toQ)||0};// More comments for a post that is still waiting here go into the same parcel.
+ const id=crypto.randomUUID();if(post.toQ&&!post.to)post={...post,to:await placed(post.toQ)||0};
+ // More comments for a post that is still waiting here go into the same parcel.
  const put=await inTurn(async()=>{const l=await waiting(),{app}=await chrome.storage.session.get("app"),open=!!app&&await chrome.tabs.get(app.tab).then(()=>true,()=>false),t=post.more&&l.find(p=>(p.id===post.toQ||p.more&&p.toQ===post.toQ)&&!taking.has(p.id)&&(p.comments||[]).length+post.comments.length<=300);if(t&&!open){await keep(l.map(p=>p===t?{...p,comments:[...(p.comments||[]),...post.comments]}:p));return true}await keep([...l,{...post,id}])});if(put)return{ok:true,state:"waiting"};
  if(!post.direct){await toApp();return{ok:true}}
  if(await nudge())for(let i=0;i<(taking.has(id)||post.videos?.length?250:25)&&!results.has(id);i++)await new Promise(r=>setTimeout(r,160));
  const r=results.get(id)||{state:"waiting",topic:post.topic};results.delete(id);taking.delete(id);return{ok:true,id,...r};
 }
 
+async function getDocs(m){
+ const l=(m.list||[]).slice(0,60),got=[];let bad=0;
+ for(const d of l){const u=new URL(d.url);if(!/^https?:$/.test(u.protocol)){bad++;continue}
+  if(m.way==="down"){try{await chrome.downloads.download({url:u.href,filename:"Dossier/"+safeName(d.name),conflictAction:"uniquify"})}catch(e){try{await chrome.downloads.download({url:u.href})}catch(x){bad++}}continue}
+  try{
+   const r=await fetch(u,{credentials:"include"}),type=(r.headers.get("content-type")||"").split(";")[0];if(!r.ok||/^text\/html/.test(type)||+r.headers.get("content-length")>MAX)throw 0;const b=await r.blob();if(b.size>MAX||!b.size)throw 0;
+   const told=/filename\*?=(?:UTF-8\'\')?"?([^";]+)/i.exec(r.headers.get("content-disposition")||"")?.[1];let name=d.name;try{if(told)name=decodeURIComponent(told)}catch(e){}
+   const id=crypto.randomUUID();await files("readwrite",s=>s.put(new Blob([b],{type:type||"application/octet-stream"}),id));got.push({id,name:safeName(name)});
+  }catch(e){bad++}
+ }
+ if(m.way==="down")return{ok:l.length-bad,bad};if(!got.length)return{ok:0,bad};
+ const r=await save({direct:true,site:"report",kind:"company",who:m.host,title:m.title,link:m.page,text:"",date:"",docs:got,at:Date.now()});return{ok:got.length,bad,state:r.state,post:r.post};
+}
+async function getRepo(m){
+ if(![m.o,m.r].every(x=>/^[\w.-]+$/.test(x||"")))return{};const base=`https://github.com/${m.o}/${m.r}`,ref=/^[\w.-]+$/.test(m.ref||"")?"refs/heads/"+m.ref:"HEAD",zip=`${base}/archive/${ref}.zip`,name=safeName(`${m.r}${m.ref?"-"+m.ref:""}.zip`);
+ if(m.way==="down"){await chrome.downloads.download({url:zip,filename:"Dossier/"+safeName(`${m.o} ${m.r}${m.ref?" "+m.ref:""}.zip`),conflictAction:"uniquify"});return{ok:true}}
+ const api=async(p,accept)=>{try{const r=await fetch(`https://api.github.com/repos/${m.o}/${m.r}${p}`,{headers:{accept},credentials:"omit"});return r.ok?r:null}catch(e){return null}},info=await(await api("","application/vnd.github+json"))?.json()||null,docs=[],put=async(b,n)=>{const id=crypto.randomUUID();await files("readwrite",s=>s.put(b,id));docs.push({id,name:n})};
+ const rm=await api("/readme"+(m.ref?"?ref="+m.ref:""),"application/vnd.github.raw+json");if(rm)await put(new Blob([await rm.text()],{type:"text/markdown"}),"README.md");
+ // Without a zip the details are still worth keeping.
+ let big=false,got=false;try{const ac=new AbortController,r=await fetch(zip,{credentials:"include",signal:ac.signal});if(!r.ok||!/zip/.test(r.headers.get("content-type")||""))throw 0;const l=[],rd=r.body.getReader();let n=0;for(;;){const{done,value}=await rd.read();if(done)break;l.push(value);n+=value.length;if(n>MAX){big=true;ac.abort();throw 0}}await put(new Blob(l,{type:"application/zip"}),name);got=true}catch(e){}
+ const text=info?[info.description,[info.language,info.license?.spdx_id&&info.license.spdx_id!=="NOASSERTION"?info.license.spdx_id:"",info.pushed_at?"updated "+info.pushed_at.slice(0,10):""].filter(Boolean).join(", "),(info.topics||[]).slice(0,8).map(t=>"#"+t).join(" ")].filter(Boolean).join("\n\n"):String(m.about||"");
+ if(!info&&!docs.length)return{ok:false};
+ const r=await save({direct:true,site:"auto",kind:info?.owner?.type==="User"?"person":"company",who:info?.owner?.login||m.o,profile:"https://github.com/"+m.o,title:`${m.o}/${m.r}`,text,link:base,date:(info?.created_at||"").slice(0,10),like:info?String(info.stargazers_count):"",share:info?String(info.forks_count):"",docs,images:[],at:Date.now()});return{ok:true,zip:got,big,state:r.state,post:r.post};
+}
 chrome.runtime.onMessage.addListener((m,from,reply)=>{
  if(from.id!==chrome.runtime.id)return;
- const jobs={
+ const jobs=jobsFor(m,from);if(!Object.hasOwn(jobs,m.do))return;
+ jobs[m.do]().then(reply,e=>reply({error:String(e?.message||e)}));return true;
+});
+function jobsFor(m,from){
+ return{
   save:()=>save(m.post),
   open:async()=>{await toApp(m.show);return{ok:true}},
   count:async()=>({n:(await waiting()).length}),
@@ -227,19 +261,7 @@ chrome.runtime.onMessage.addListener((m,from,reply)=>{
   // The person pressed the button in the small window while a post was in front of them.
   pickHere:async()=>{const[t]=await chrome.tabs.query({active:true,lastFocusedWindow:true});await start(t);return{}},
   // Documents the person ticked in the small window. They go to Downloads, or into Dossier.
-  docs:async()=>{
-   const l=(m.list||[]).slice(0,60),got=[];let bad=0;
-   for(const d of l){const u=new URL(d.url);if(!/^https?:$/.test(u.protocol)){bad++;continue}
-    if(m.way==="down"){try{await chrome.downloads.download({url:u.href,filename:"Dossier/"+safeName(d.name),conflictAction:"uniquify"})}catch(e){try{await chrome.downloads.download({url:u.href})}catch(x){bad++}}continue}
-    try{
-     const r=await fetch(u,{credentials:"include"}),type=(r.headers.get("content-type")||"").split(";")[0];if(!r.ok||/^text\/html/.test(type)||+r.headers.get("content-length")>MAX)throw 0;const b=await r.blob();if(b.size>MAX||!b.size)throw 0;
-     const told=/filename\*?=(?:UTF-8\'\')?"?([^";]+)/i.exec(r.headers.get("content-disposition")||"")?.[1];let name=d.name;try{if(told)name=decodeURIComponent(told)}catch(e){}
-     const id=crypto.randomUUID();await files("readwrite",s=>s.put(new Blob([b],{type:type||"application/octet-stream"}),id));got.push({id,name:safeName(name)});
-    }catch(e){bad++}
-   }
-   if(m.way==="down")return{ok:l.length-bad,bad};if(!got.length)return{ok:0,bad};
-   const r=await save({direct:true,site:"report",kind:"company",who:m.host,title:m.title,link:m.page,text:"",date:"",docs:got,at:Date.now()});return{ok:got.length,bad,state:r.state};
-  },
+  docs:()=>m.way==="down"?getDocs(m):track(m.job,m.title||m.host,()=>getDocs(m)),
   // One page, read when the person pressed Save in the small window. The picture is what was on the screen.
   page:async()=>{
    const o=m.page,put=async u=>{const b=await(await fetch(u)).blob();if(!/^image\//.test(b.type)||b.size>2e7)return null;const id=crypto.randomUUID();await files("readwrite",s=>s.put(b,id));return{id}};
@@ -247,17 +269,7 @@ chrome.runtime.onMessage.addListener((m,from,reply)=>{
    return save({direct:true,site:"auto",kind:"company",who:o.site,title:o.title,text:o.text,link:o.link,date:o.date||"",images:[pic||again].filter(Boolean),...(shot?{shot}:{}),at:Date.now()});
   },
   // A GitHub project: its details from GitHub's public address for programs, its README, and all its files in one zip.
-  repo:async()=>{
-   if(![m.o,m.r].every(x=>/^[\w.-]+$/.test(x||"")))return{};const base=`https://github.com/${m.o}/${m.r}`,ref=/^[\w.-]+$/.test(m.ref||"")?"refs/heads/"+m.ref:"HEAD",zip=`${base}/archive/${ref}.zip`,name=safeName(`${m.r}${m.ref?"-"+m.ref:""}.zip`);
-   if(m.way==="down"){await chrome.downloads.download({url:zip,filename:"Dossier/"+safeName(`${m.o} ${m.r}${m.ref?" "+m.ref:""}.zip`),conflictAction:"uniquify"});return{ok:true}}
-   const api=async(p,accept)=>{try{const r=await fetch(`https://api.github.com/repos/${m.o}/${m.r}${p}`,{headers:{accept},credentials:"omit"});return r.ok?r:null}catch(e){return null}},info=await(await api("","application/vnd.github+json"))?.json()||null,docs=[],put=async(b,n)=>{const id=crypto.randomUUID();await files("readwrite",s=>s.put(b,id));docs.push({id,name:n})};
-   const rm=await api("/readme"+(m.ref?"?ref="+m.ref:""),"application/vnd.github.raw+json");if(rm)await put(new Blob([await rm.text()],{type:"text/markdown"}),"README.md");
-   // Without a zip the details are still worth keeping.
-   let big=false,got=false;try{const ac=new AbortController,r=await fetch(zip,{credentials:"include",signal:ac.signal});if(!r.ok||!/zip/.test(r.headers.get("content-type")||""))throw 0;const l=[],rd=r.body.getReader();let n=0;for(;;){const{done,value}=await rd.read();if(done)break;l.push(value);n+=value.length;if(n>MAX){big=true;ac.abort();throw 0}}await put(new Blob(l,{type:"application/zip"}),name);got=true}catch(e){}
-   const text=info?[info.description,[info.language,info.license?.spdx_id&&info.license.spdx_id!=="NOASSERTION"?info.license.spdx_id:"",info.pushed_at?"updated "+info.pushed_at.slice(0,10):""].filter(Boolean).join(", "),(info.topics||[]).slice(0,8).map(t=>"#"+t).join(" ")].filter(Boolean).join("\n\n"):String(m.about||"");
-   if(!info&&!docs.length)return{ok:false};
-   const r=await save({direct:true,site:"auto",kind:info?.owner?.type==="User"?"person":"company",who:info?.owner?.login||m.o,profile:"https://github.com/"+m.o,title:`${m.o}/${m.r}`,text,link:base,date:(info?.created_at||"").slice(0,10),like:info?String(info.stargazers_count):"",share:info?String(info.forks_count):"",docs,images:[],at:Date.now()});return{ok:true,zip:got,big,state:r.state};
-  },
+  repo:()=>m.way==="down"?getRepo(m):track(m.job,m.o+"/"+m.r,()=>getRepo(m)),
   // Videos through the helper on this computer.
   helper:async()=>{try{return await helped({op:"hello"})}catch(e){return{ok:false}}},
   grab:async()=>{const u=new URL(m.url);if(!/^https?:$/.test(u.protocol))return{};const id=crypto.randomUUID();grabs.set(id,{id,at:Date.now(),name:String(m.name||u.hostname).slice(0,150),want:m.want,got:0,state:"run",p:0});await chrome.action.setBadgeText({text:"↓"});grab(id,m);return{id}},
@@ -270,8 +282,11 @@ chrome.runtime.onMessage.addListener((m,from,reply)=>{
   // The copy of the app that was open last is the one that gets the posts.
   hello:async()=>{if(m.first)await inTurn(async()=>{const l=await waiting();if(l.some(p=>p.tries))await keep(l.map(p=>({...p,tries:0})))});await chrome.storage.session.set({app:{tab:from.tab.id}});await chrome.storage.local.set({home:from.url.split(/[?#]/)[0],lang:m.lang==="bn"?"bn":"en",topics:(m.topics||[]).map(String),cases:(m.cases||[]).map(c=>({id:+c.id,name:String(c.name||"")}))});const{marks={}}=await chrome.storage.local.get("marks"),ids=new Set((m.cases||[]).map(c=>String(c.id)));for(const k of Object.keys(marks))if(!ids.has(k))delete marks[k];marks[+m.case||0]=(m.saved||[]).map(String);await chrome.storage.local.set({marks});return{ok:true}},
   next:async()=>({post:(await waiting()).find(p=>(p.tries||0)<3)||null}),
-  done:()=>inTurn(async()=>{results.set(m.id,{state:m.state,added:m.added,video:m.video,post:m.post,board:m.board,topic:m.topic,case:m.case});await placed(m.id,m.post);setTimeout(()=>results.delete(m.id),1e4);const l=await waiting();await keep(l.filter(p=>p.id!==m.id));await drop(attached(l.find(p=>p.id===m.id)));return{ok:true}})
+  done:()=>inTurn(async()=>{if(m.state||!results.has(m.id))results.set(m.id,{state:m.state||"saved",added:m.added,video:m.video,film:m.film,post:m.post,board:m.board,topic:m.topic,case:m.case});if(m.post)await placed(m.id,m.post);setTimeout(()=>results.delete(m.id),1e4);const l=await waiting();await keep(l.filter(p=>p.id!==m.id));await drop(attached(l.find(p=>p.id===m.id)));return{ok:true}})
  };
- if(!Object.hasOwn(jobs,m.do))return;
- jobs[m.do]().then(reply,e=>reply({error:String(e?.message||e)}));return true;
+}
+// Chrome may close the small window when it asks for leave. What the person had pressed is then done here.
+chrome.permissions.onAdded.addListener(async()=>{
+ await new Promise(r=>setTimeout(r,1500));const{pending:p}=await chrome.storage.session.get("pending");if(!p)return;await chrome.storage.session.remove("pending");
+ if(Date.now()-p.at<18e4&&["repo","docs"].includes(p.m?.do)&&await chrome.permissions.contains({origins:p.origins}))await jobsFor(p.m,{})[p.m.do]().catch(()=>{});
 });
