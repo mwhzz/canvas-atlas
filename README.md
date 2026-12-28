@@ -54,6 +54,16 @@ Not sure where to start? Open **Example projects** from the Case page. There are
 
 **[Open the live app](https://mwhzz.github.io/canvas-atlas/)**, or download the repo and open `index.html`. There is nothing to install.
 
+**One case, one locked file:** choose **Lock this case in a file** in the menu of the case. All of it (posts, pictures, videos, sound, documents, canvas) moves into a single encrypted `.dossier` file on any disk, with a password of its own. It grows when you add, shrinks when you delete, and is the one thing you send to others. It needs Chrome or Edge on a computer.
+
+- Without the password nothing in it can be read, not even names or how many posts there are. Only its size shows, and that it is a Dossier file.
+- The content is encrypted with AES-256-GCM under a random key. The password locks that key through Argon2id with 256 MB of memory for each guess. No public-key cryptography is used, which is the part quantum computers are expected to break; AES-256 is considered safe against them. The strength that is left is the strength of your password, so use the one the app makes for you.
+- Nobody can recover a lost password.
+- The copy the browser works with is encrypted with the same password. The open copy from before is deleted once the file has been read back and checked; like any deleted file, traces of it can stay on the disk for a while. To avoid that, begin a sensitive case in a locked file.
+- If two people work on copies of the file apart from each other, opening one over the other joins them.
+- Every save writes the file anew and swaps it in at the end, so a pulled disk never leaves it half written. It therefore needs free room for a second copy, and a very large file takes a while to save.
+- Things you download with the plain Download buttons, and posts the extension holds until Dossier is opened, are outside this file.
+
 **Several people, one project:** each person works alone, without internet, and downloads a Backup. On one computer choose **Open or join backups** in the menu of the case, pick all the files at once and press **Put together**. The same post becomes one with the comments, pictures and files of everyone; each new post shows whose it is. Where two people wrote different things, both are kept and you choose. The same file can be added again later: only what is new comes in, and one Undo takes it all back.
 
 **One zip for a computer without internet:** `python tools/pack-offline.py` makes `dist/Dossier-offline.zip` with the app, the browser extension and a guide in Bangla and English. Work saved on the website and in the folder are kept apart; a Backup carries it over.

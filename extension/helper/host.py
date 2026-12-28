@@ -1,5 +1,5 @@
 # The Dossier helper. The browser starts it for one download and it ends with it.
-# It talks only to the Save to Dossier extension, and saves into the Dossier folder in Downloads.
+# It talks only to the Save to Dossier extension. Plain downloads go into the Dossier folder in Downloads.
 import base64, json, os, re, shutil, struct, subprocess, sys, tempfile, threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -131,6 +131,10 @@ def get(m):
             why = [e.strip() for e in errors if "ERROR" in e]
             return send({"error": why[-1] if why else "no subtitles" if want == "subs" else "nothing was downloaded"})
         done = []
+        # What goes into Dossier leaves no open copy in Downloads. Only a file too large to hand over is kept there.
+        inside = bool(m.get("send")) and all(os.path.getsize(os.path.join(tmp, f)) <= MAX_SEND for f in made)
+        if inside:
+            done, made = [os.path.join(tmp, f) for f in made], []
         for f in made:
             base, ext = os.path.splitext(f)
             to, i = os.path.join(FOLDER, f), 2

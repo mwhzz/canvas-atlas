@@ -24,13 +24,15 @@ const EMPTY=()=>({root:newRoot(),name:"My research board",summary:"",ignored:[],
 
 // Storage
 let dbp;
-const openDB=()=>dbp??=new Promise((ok,no)=>{const r=indexedDB.open("canvasAtlas",1);r.onupgradeneeded=()=>{r.result.createObjectStore("kv");r.result.createObjectStore("media")};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+// Work from a locked file that somebody else began is kept in a place of its own. Empty means one's own work.
+const mySpace=(()=>{try{const s=JSON.parse(localStorage.getItem("dossierSpaces")||"{}").now||"";return/^\w{3,20}$/.test(s)?s:""}catch(e){return""}})(),DB_NAME=mySpace?"canvasAtlas-"+mySpace:"canvasAtlas";
+const openDB=()=>dbp??=new Promise((ok,no)=>{const r=indexedDB.open(DB_NAME,1);r.onupgradeneeded=()=>{r.result.createObjectStore("kv");r.result.createObjectStore("media")};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 async function idb(store,mode,fn){
  const d=await openDB();
  return new Promise((ok,no)=>{const t=d.transaction(store,mode),r=fn(t.objectStore(store));t.oncomplete=()=>ok(r?.result);t.onerror=t.onabort=()=>no(t.error);if(mode==="readwrite")t.commit?.()});
 }
 let warned=false,timer=0,dirty=false;
-const channel="BroadcastChannel"in window?new BroadcastChannel("canvasAtlas"):null;
+const channel="BroadcastChannel"in window?new BroadcastChannel(DB_NAME):null;
 const failed=()=>{if(!warned)toast("This browser is not saving your changes. Download a backup now.",["Backup",backup]);warned=true};
 // Saves run one after another, so an older one can never land on top of a newer one.
 let saving=Promise.resolve();
@@ -131,7 +133,7 @@ let db=EMPTY(),past=[],future=[];
 async function load(){
  let s;try{const w=await lockInfo();if(w)await lockScreen(w);await readCases();caseId=cases.now;s=await kvGet(caseKey())}catch(e){failed()}
  // First run: bring over a board from the older version. The old copy is left alone.
- if(!s){try{s=localStorage.getItem(KEY)||localStorage.getItem(OLD_KEY)}catch(e){}if(s)dirty=true}
+ if(!s&&!mySpace){try{s=localStorage.getItem(KEY)||localStorage.getItem(OLD_KEY)}catch(e){}if(s)dirty=true}
  if(s)try{const d=JSON.parse(s);await keepOldWork(d.research);db=normalize(d)}catch(e){console.warn("Could not load the saved board",e)}
  idx=null;if(dirty)save();setTimeout(sweep,8e3);
 }

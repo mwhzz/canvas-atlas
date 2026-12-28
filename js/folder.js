@@ -120,7 +120,7 @@ async function syncOpen(){
  if(took)render();if(both)toast(`This was changed in two places. The one from here is kept as “${both}”.`);putApp(root).catch(e=>console.warn("App copy",e));return took;
 }
 // A picture that is not in this browser is read from the folder, so a large library opens at once on another computer.
-async function foldGet(id){const m=plainFold()&&fold1.media?.[id];if(!m)return null;try{const f=await fileAt(fold1.dir,m[0]);return f&&new Blob([f],{type:m[1]})}catch(e){return null}}
+async function foldGet(id){if(boxOn())return boxMedia(id);const m=plainFold()&&fold1.media?.[id];if(!m)return null;try{const f=await fileAt(fold1.dir,m[0]);return f&&new Blob([f],{type:m[1]})}catch(e){return null}}
 // Dossier itself goes along, so it opens from the pen drive without internet.
 let appDone=false;
 async function putApp(root){

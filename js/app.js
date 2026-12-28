@@ -85,8 +85,8 @@ const ACT={
  clearFilters(){range=0;showPosts({})},
  rangeMenu:e=>under(e,RANGES.map(([n,l])=>[l,()=>{range=n;drawPanel()},n===range?"cur":""])),
  zoomMenu(e){const r=e.getBoundingClientRect();showMenu(r.left,r.top-170,[["Fit everything",fit],0,...[.5,1,1.5].map(z=>[z*100+"%",()=>{glide();zoomTo(z)}])])},
- boardMenu:e=>under(e,[...(has("cases")||cases.list.length>1?[["All cases",caseList]]:[]),...(has("cases")?[["New case",newCaseForm],0]:[]),["Rename",()=>ask({title:"Rename",label:"Name",ok:"Rename",value:db.name},v=>change(()=>db.name=v))],
-  ["Download backup",backup],["Open or join backups",()=>$("restoreFile").click()],...(cases.list.length>1?[["Join cases",joinCases]]:[]),...(openDiffs().length?[["See differences",diffList]]:[]),vault?["Password lock",()=>lockMenu(e)]:["Lock with a password",lockForm],0,
+ boardMenu:e=>under(e,[...(has("cases")||cases.list.length>1||mySpace||Object.keys(spaces().files).length?[["All cases",caseList]]:[]),...(has("cases")?[["New case",newCaseForm],0]:[]),["Rename",()=>ask({title:"Rename",label:"Name",ok:"Rename",value:db.name},v=>change(()=>db.name=v))],
+  ...(boxOn()?[["Close this file",boxClose]]:canBox()?[["Lock this case in a file",()=>boxNew(true)]]:[]),["Download backup",backup],["Open or join backups",()=>$("restoreFile").click()],...(cases.list.length>1?[["Join cases",joinCases]]:[]),...(openDiffs().length?[["See differences",diffList]]:[]),vault?["Password lock",()=>lockMenu(e)]:["Lock with a password",lockForm],0,
   ["Settings",settings],["Example projects",()=>ACT.example()],0,
   [has("cases")?"Empty this case":"Empty library",()=>sure(has("cases")?"Empty this case?":"Empty this library?","Its profiles, posts and cards will be removed. You can undo this until you close the page.",has("cases")?"Empty case":"Empty library",()=>{change(()=>{db={...EMPTY(),name:db.name};sel=null;lib.who=0});toast("Emptied",["Undo",undo])}),"bad"]]),
  nodeMenu(e,id){const n=nodeOf(id),p=n.pid&&postOf(n.pid);pick(id);

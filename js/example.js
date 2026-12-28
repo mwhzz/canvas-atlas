@@ -4,7 +4,7 @@ let demoJob=null;const getDemos=()=>typeof DEMOS!=="undefined"&&!demoJob?Promise
 async function openDemo(k){
  toast("Building the example…");const x=DEMOS.find(d=>d.id===k);
  const d=normalize(await x.make());for(const f of x.page==="library"?USES[x.use].on:["case",...(x.needs||[])])if(!has(f))setFeature(f,true);
- await newCase(d);if(x.tab)cs.tab=x.tab;go(x.page||"case");cs.pf=cs.pq=cs.pt=cs.grp=cs.q=cs.kind=cs.sure=cs.who="";range=0;render();toast(x.made?"This is a made-up example. Delete it any time from All cases.":"This is real information. Delete it any time from All cases.");
+ if(await newCase(d)===false)return;if(x.tab)cs.tab=x.tab;go(x.page||"case");cs.pf=cs.pq=cs.pt=cs.grp=cs.q=cs.kind=cs.sure=cs.who="";range=0;render();toast(x.made?"This is a made-up example. Delete it any time from All cases.":"This is real information. Delete it any time from All cases.");
 }
 async function examples(){
  try{await getDemos()}catch(e){return toast("The examples could not be opened")}

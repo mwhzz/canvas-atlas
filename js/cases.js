@@ -15,19 +15,23 @@ async function openCase(id){
  if(id===caseId)return;if(dlg.open)dlg.close();await leaveCase();let d;
  try{d=normalize(JSON.parse(await kvGet(caseKey(id))))}catch(e){return toast("That case could not be opened. Nothing was changed.")}showCase(d,id);toast(`Opened ${db.name}`);
 }
-async function newCase(d){await leaveCase();const id=uid();cases.list.push({id,name:d.name,n:0});showCase({...EMPTY(),...d},id);toast(`${d.name} is open`)}
-const newCaseForm=()=>ask({title:"New case",label:"Case name",ok:"Create case"},v=>newCase({name:v}));
+async function newCase(d){if(mySpace){toast("This file holds one case. Go back to your own work for another one.");return false}await leaveCase();const id=uid();cases.list.push({id,name:d.name,n:0});showCase({...EMPTY(),...d},id);toast(`${d.name} is open`)}
+function newCaseForm(){
+ if(mySpace)return boxNew();if(!canBox())return ask({title:"New case",label:"Case name",ok:"Create case"},v=>newCase({name:v}));
+ openDialog(`<h2>New case</h2><label>Case name<input name="v" autocomplete="off" dir="auto" autofocus></label><p class="mute">A locked file has a password and can be sent to others.</p><footer><button type="button" class="soft ncf">In a locked file</button><button class="solid">Create case</button></footer>`,d=>{if(!d.v.trim())return false;setTimeout(()=>newCase({name:d.v.trim()}))});
+ dlg.querySelector(".ncf").onclick=()=>boxNew(false,dlg.querySelector("[name=v]").value.trim());
+}
 async function dropCase(id){
  const c=cases.list.find(c=>c.id===id);
  sure(`Delete ${esc(c.name)}?`,`${c.n?`Its ${plural(c.n,"post and profile").replace("post and profiles","posts and profiles")} go too.`:"It is empty."} Download a backup first if you may need it.`,"Delete case",async()=>{
   await flush();await saving;if(id===caseId){const o=cases.list.find(x=>x.id!==id);await openCase(o.id);if(caseId===id)return;await flush();await saving}
-  const s=await kvGet(caseKey(id));cases.list=cases.list.filter(x=>x.id!==id);await kvSet(caseKey(id),null);await keepCases();if(plainFold()){(fold1.gone??={})[caseKey(id)]=Date.now();foldDue.add(caseKey(id));foldSoon()}
+  const s=await kvGet(caseKey(id));cases.list=cases.list.filter(x=>x.id!==id);await kvSet(caseKey(id),null);await keepCases();if(plainFold()||boxOn()){(fold1.gone??={})[caseKey(id)]=Date.now();foldDue.add(caseKey(id));foldSoon()}
   toast("Case deleted",["Undo",async()=>{await kvSet(caseKey(id),s);cases.list.push(c);keepCases();if(fold1?.gone)delete fold1.gone[caseKey(id)];toast("Case is back")}]);
  });
 }
 function caseList(){
- openDialog(`<h2>Cases</h2><div class="alist cases">${cases.list.map(c=>`<div><button type="button" class="wrow" data-case="${c.id}"${c.id===caseId?' aria-current="true"':""}><b dir="auto">${esc(c.id===caseId?db.name:c.name)}</b><small>${c.id===caseId?"Open now":plural(c.n||0,"item")}</small></button>${cases.list.length>1?`<button type="button" class="ghost sq" data-gone="${c.id}" aria-label="Delete ${esc(c.name)}">${icon("close")}</button>`:""}</div>`).join("")}</div><footer><button type="button" class="soft" data-close>Close</button><button type="button" class="solid nc">New case</button></footer>`,()=>{});
- dlg.querySelector(".nc").onclick=newCaseForm;dlg.querySelector(".alist").onclick=e=>{const o=e.target.closest("[data-case]"),x=e.target.closest("[data-gone]");if(o){dlg.close();openCase(+o.dataset.case)}else if(x)dropCase(+x.dataset.gone)};
+ openDialog(`<h2>Cases</h2><div class="alist cases">${cases.list.map(c=>`<div><button type="button" class="wrow" data-case="${c.id}"${c.id===caseId?' aria-current="true"':""}><b dir="auto">${esc(c.id===caseId?db.name:c.name)}</b><small>${c.id===caseId?"Open now":plural(c.n||0,"item")}</small></button>${cases.list.length>1?`<button type="button" class="ghost sq" data-gone="${c.id}" aria-label="Delete ${esc(c.name)}">${icon("close")}</button>`:""}</div>`).join("")}${mySpace?`<div><button type="button" class="wrow" data-box=""><b>My own work</b><small>In this browser</small></button></div>`:""}${Object.values(spaces().files).filter(f=>f.space!==mySpace).map(f=>`<div><button type="button" class="wrow" data-box="${esc(f.space)}"><b dir="auto">${esc(f.name)}</b><small>Locked file</small></button></div>`).join("")}</div><footer>${canBox()?`<button type="button" class="ghost bxo">Open a locked file</button>`:""}<button type="button" class="soft" data-close>Close</button><button type="button" class="solid nc">New case</button></footer>`,()=>{});
+ dlg.querySelector(".nc").onclick=newCaseForm;const bo=dlg.querySelector(".bxo");if(bo)bo.onclick=()=>boxOpen();dlg.querySelector(".alist").onclick=e=>{const b=e.target.closest("[data-box]");if(b)return boxGo(b.dataset.box);const o=e.target.closest("[data-case]"),x=e.target.closest("[data-gone]");if(o){dlg.close();openCase(+o.dataset.case)}else if(x)dropCase(+x.dataset.gone)};
 }
 // Removes pictures and files that no case uses any more. It waits while files are being saved, because a restored backup brings back old files before its case is written. If any case cannot be read, nothing is removed.
 async function sweep(){
