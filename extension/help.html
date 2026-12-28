@@ -4,7 +4,9 @@
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{width:328px;margin:0;padding:16px;background:var(--b);color:var(--t);font:400 14px/1.5 system-ui,"Segoe UI","Noto Sans Bengali",sans-serif}
 header{display:flex;align-items:center;gap:9px;font-size:15px;font-weight:600;margin-bottom:14px}header img{width:26px;height:26px;border-radius:7px}
-#wait{margin-left:auto;font-size:12px;font-weight:600;background:#ff7a33;color:#1a0b02;border-radius:99px;padding:2px 10px}
+#wait{font-size:12px;font-weight:600;background:#ff7a33;color:#1a0b02;border-radius:99px;padding:2px 10px}
+.sw{margin-left:auto;display:flex;align-items:center;gap:8px;background:none;color:inherit;padding:4px 2px;font-size:13px;font-weight:600}.sw i{width:42px;height:24px;border-radius:99px;background:var(--k);position:relative;transition:background .18s}.sw i:after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0005;transition:transform .18s}.sw[aria-checked=true] i{background:#ff7a33}.sw[aria-checked=true] i:after{transform:translateX(18px)}
+.off .scene{opacity:.35;filter:grayscale(1)}.off .scene *{animation-play-state:paused!important}
 /* A small post, with the button being pressed */
 .scene{position:relative;height:148px;border-radius:16px;background:var(--f);overflow:hidden;margin-bottom:16px}
 .post{position:absolute;left:26px;right:26px;top:20px;bottom:-14px;border-radius:13px;background:var(--c);box-shadow:0 6px 22px #0002;padding:13px}
@@ -22,8 +24,9 @@ h1{font-size:19px;line-height:1.25;letter-spacing:-.01em;margin:0 0 5px}html[lan
 button{font:inherit;cursor:pointer;border:0}:focus-visible{outline:3px solid #ff7a33;outline-offset:2px}
 .go{display:block;width:100%;height:44px;border-radius:13px;font-weight:600;background:#ff7a33;color:#1a0b02;transition:background .15s}.go:hover{background:#ff8d50}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.two button{height:40px;border-radius:12px;background:var(--f);color:inherit;font-weight:500}.two button:hover{background:var(--k)}
+.sites{margin-top:0}.sites button{background:#ff7a33;color:#1a0b02;font-weight:600;height:44px}.sites button:hover{background:#ff8d50}
 </style>
-<header><img src="icon-128.png" alt=""><span>Dossier</span><span id="wait" hidden></span></header>
+<header><img src="icon-128.png" alt=""><span>Dossier</span><span id="wait" hidden></span><button class="sw" id="on" role="switch" aria-checked="true"><span></span><i></i></button></header>
 <div class="scene" aria-hidden="true"><div class="post"><div class="who"><i></i><b></b></div><div class="line"></div><div class="pic"></div><div class="save"><span class="n"></span><span class="y"></span></div></div>
 <svg class="hand" viewBox="0 0 20 24"><path d="M2 1.500v17l4.300-4 3 7 3.200-1.400-3-6.800 6-.3z" fill="#fff" stroke="#0b0b0b" stroke-width="1.500" stroke-linejoin="round"/></svg></div>
-<h1></h1><p id="how"></p><button class="go" id="fb"></button><div class="two"><button id="app"></button><button id="set"></button></div><script src="help.js"></script></html>
+<h1></h1><p id="how"></p><button class="go" id="here" hidden></button><div class="two sites"><button id="fb">Facebook</button><button id="x">X</button></div><div class="two"><button id="app"></button><button id="set"></button></div><script src="help.js"></script></html>

@@ -1,6 +1,6 @@
 # Save to Dossier
 
-Saves one Facebook post, with its pictures and the comments you have open, to Dossier. Works in Chrome and Edge on a computer.
+Saves one post from Facebook or X, with its pictures, video and the comments you have open, to Dossier. Works in Chrome and Edge on a computer.
 
 ## Add it
 
@@ -13,18 +13,20 @@ If you open Dossier from `index.html` on your computer instead of the live site,
 
 ## Use it
 
-Move the mouse over a post on Facebook. A **Save** button appears near its top right corner.
+Move the mouse over a post on Facebook or X. A **Save** button appears near its top right corner.
 
-- **Save** keeps the whole post in one click: text, pictures, video, date, counts and the comments that are open. You stay on Facebook.
+- **Save** keeps the whole post in one click: text, pictures, video, date, counts and the comments that are open. You stay on the page.
 - **⋯** opens a panel where you can check and correct everything first. "See more", comments and pictures you open on the post are added while it is open.
 
-If Dossier is closed, the post waits and goes in when you open it. The number on the extension's button shows how many are waiting. You can also press Alt+S or right-click a post. To hide the Save button, right-click the extension's button and untick it.
+If Dossier is closed, the post waits and goes in when you open it. The number on the extension's button shows how many are waiting. You can also press Alt+S or right-click a post. 
+
+**On and off:** click the extension's icon and use the switch at the top. While it is off, no Save button is shown, no video addresses are remembered, and the icon says OFF.
 
 After saving, a small window lets you choose a topic, move the post to another case, or **Undo**. A post you already have shows **Saved ✓**. Saving it again adds only what is new.
 
-**Screenshots:** choose **Turn on screenshots** on the extension's options page. Chrome asks for access to all sites, because it has no smaller permission for this. It is used only for the Facebook post you save. A post longer than the screen is taken in up to four parts, so the page moves for a moment.
+**Screenshots:** choose **Turn on screenshots** on the extension's options page. Chrome asks for access to all sites, because it has no smaller permission for this. It is used only for the post you save. A post longer than the screen is taken in up to four parts, so the page moves for a moment.
 
-**Videos:** the post is saved first and its video is added when it is ready. If the video file cannot be reached, the video is played once from the start and recorded, so a one minute video takes one minute. Keep it on the screen until then. Files up to 400 MB and recordings up to 15 minutes are kept.
+**Videos:** the post is saved first and its video is added when it is ready. Many videos come as separate picture and sound files; these are joined into one MP4 without losing quality. If the video files cannot be reached, the video is played once from the start and recorded, so a one minute video takes one minute. Keep it on the screen until then. Files up to 400 MB and recordings up to 15 minutes are kept.
 
 If something is not read, press **Something missing?**. It copies the shape of the post, without names or text, so the cause can be found.
 
@@ -32,9 +34,9 @@ After an update, press the reload arrow on the extensions page. Open Facebook an
 
 ## What it does and does not do
 
-- It runs on Facebook pages to show the Save button. Until you click, it only looks for where a post is, and keeps or sends nothing.
+- It runs on Facebook and X pages to show the Save button. Until you click, it only looks for where a post is, and sends nothing. While it is on, it remembers the addresses of videos that play in your tabs, so it can find the one you save. They stay in memory and are gone when the tab or the browser is closed.
 - It reads only the post you pick. One click on Save also opens that post's "See more", so the text is complete. It does not load comments or collect in the background. For the date, link and video it also looks at what Facebook has already loaded into the page. If a video is not there, it asks Facebook for that video's own page once.
 - It refuses posts marked as not public, and asks you when it cannot tell.
-- Nothing is sent to a server. The post goes from the browser to your own copy of Dossier. Videos are downloaded from Facebook's video server when you save. Pictures come from the copy the browser already has where possible, otherwise they are loaded again from Facebook's picture server.
+- Nothing is sent to a server. The post goes from the browser to your own copy of Dossier. Videos are downloaded from the video server of Facebook or X when you save. Pictures come from the copy the browser already has where possible, otherwise they are loaded again from the picture server of that site.
 
-Facebook's terms do not allow collecting data by automated means without permission. This tool is made to stay close to copying by hand, but Facebook has not approved it. Keep to single public posts you need, and take care with the names of people who comment.
+The terms of Facebook and of X do not allow collecting data by automated means without permission. This tool is made to stay close to copying by hand, but neither has approved it. Keep to single public posts you need, and take care with the names of people who comment.

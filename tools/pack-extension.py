@@ -6,7 +6,7 @@ guide = """Save to Dossier
 
 বাংলা
 -----
-ফেসবুকের পাবলিক পোস্ট এক ক্লিকে Dossier-এ সেভ করে। কম্পিউটারের Chrome বা Edge লাগবে।
+ফেসবুক ও X (Twitter)-এর পাবলিক পোস্ট এক ক্লিকে Dossier-এ সেভ করে। কম্পিউটারের Chrome বা Edge লাগবে।
 
 ইনস্টল:
 1. এই zip ফাইলে ডান ক্লিক করে Extract All চাপুন। ফোল্ডারটা এমন জায়গায় রাখুন যেখান থেকে মুছবেন না।
@@ -16,15 +16,16 @@ guide = """Save to Dossier
 5. Dossier খুলুন: https://mwhzz.github.io/canvas-atlas/
 
 ব্যবহার:
-ফেসবুকে একটি পাবলিক পোস্টের ওপর মাউস নিন, তারপর Save চাপুন।
+ফেসবুক বা X-এ একটি পাবলিক পোস্টের ওপর মাউস নিন, তারপর Save চাপুন।
+চালু বা বন্ধ করতে এক্সটেনশনের আইকনে ক্লিক করে ওপরের সুইচ চাপুন।
 
 মনে রাখুন:
 - সেভ করা সবকিছু শুধু আপনার নিজের ব্রাউজারে থাকে। Dossier-এ মাঝে মাঝে Backup নিন।
-- ফেসবুক এই এক্সটেনশন অনুমোদন করেনি, আর তাদের নিয়মে অনুমতি ছাড়া অটোমেটিক তথ্য তোলা নিষেধ। শুধু দরকারি পাবলিক পোস্ট নিন।
+- ফেসবুক বা X এই এক্সটেনশন অনুমোদন করেনি, আর তাদের নিয়মে অনুমতি ছাড়া অটোমেটিক তথ্য তোলা নিষেধ। শুধু দরকারি পাবলিক পোস্ট নিন।
 
 English
 -------
-Saves public Facebook posts to Dossier in one click. Needs Chrome or Edge on a computer.
+Saves public posts from Facebook and X to Dossier in one click. Needs Chrome or Edge on a computer.
 
 Install:
 1. Right-click this zip and choose Extract All. Keep the folder somewhere you will not delete it.
@@ -34,11 +35,12 @@ Install:
 5. Open Dossier: https://mwhzz.github.io/canvas-atlas/
 
 Use:
-On Facebook, move the mouse over a public post and press Save.
+On Facebook or X, move the mouse over a public post and press Save.
+To turn it on or off, click the extension's icon and use the switch at the top.
 
 Good to know:
 - Everything you save stays in your own browser. Make a Backup in Dossier now and then.
-- Facebook has not approved this extension, and its terms do not allow collecting data by automated means without permission. Keep to public posts you need.
+- Neither Facebook nor X has approved this extension, and their terms do not allow collecting data by automated means without permission. Keep to public posts you need.
 """
 out = root / "docs" / "save-to-dossier.zip"
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:

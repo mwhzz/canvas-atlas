@@ -1,31 +1,36 @@
-// Saves what the person picked. Nothing here reads Facebook without a click.
+// Saves what the person picked. No post is read without a click.
+importScripts("mux.js");
 const HOME="https://mwhzz.github.io/canvas-atlas/";
-const FB=/^https:\/\/([\w-]+\.)?facebook\.com\//;
+const FB=/^https:\/\/(([\w-]+\.)?facebook|x|twitter)\.com\//;
 
+const isOn=async()=>(await chrome.storage.local.get("button")).button!==false;
 async function start(tab,hint){
- if(!FB.test(tab.url||"")){
-  // Not on Facebook: say what to do instead of doing nothing.
-  await chrome.action.setPopup({tabId:tab.id,popup:"help.html"});try{await chrome.action.openPopup()}catch(e){}
-  await chrome.action.setPopup({tabId:tab.id,popup:""});return;
- }
+ if(!FB.test(tab?.url||"")||!await isOn()){try{await chrome.action.openPopup()}catch(e){}return}
  const target={tabId:tab.id};if(hint)await chrome.scripting.executeScript({target,func:h=>{window.dossierHint=h},args:[hint]});
  await chrome.scripting.executeScript({target,func:()=>{window.dossierAsk=true}});await chrome.scripting.executeScript({target,files:["pick.js"]});
 }
-chrome.action.onClicked.addListener(t=>start(t));
-chrome.runtime.onInstalled.addListener(()=>chrome.contextMenus.removeAll(()=>chrome.contextMenus.create({id:"save",title:/^bn/i.test(chrome.i18n.getUILanguage())?"পোস্টটি Dossier-এ সেভ করুন":"Save this post to Dossier",contexts:["page","image","link","selection","video"],documentUrlPatterns:["https://*.facebook.com/*"]},async()=>{const{button}=await chrome.storage.local.get("button");chrome.contextMenus.create({id:"button",type:"checkbox",checked:button!==false,title:/^bn/i.test(chrome.i18n.getUILanguage())?"পোস্টের ওপর সেভ বাটন দেখান":"Show the Save button on posts",contexts:["action"]})})));
-chrome.contextMenus.onClicked.addListener((i,t)=>i.menuItemId==="button"?chrome.storage.local.set({button:i.checked}):start(t,{src:i.srcUrl||"",link:i.linkUrl||"",sel:!!i.selectionText}));
+chrome.commands.onCommand.addListener((c,t)=>{if(c==="pick")start(t)});
+// Switched off, it shows nothing on any page, remembers no videos, and says so on its icon.
+async function showOn(){
+ const on=await isOn(),n=(await waiting()).length;chrome.contextMenus.update("save",{visible:on},()=>chrome.runtime.lastError);
+ await chrome.action.setBadgeBackgroundColor({color:on||n?"#ff7a33":"#77777c"});await chrome.action.setBadgeText({text:n?String(n):on?"":"OFF"});if(!on){inHear=inHear.then(async()=>{heard={};await chrome.storage.session.remove("heard")}).catch(()=>{})}
+}
+chrome.storage.onChanged.addListener((c,area)=>{if(area==="local"&&c.button)showOn()});
+chrome.runtime.onStartup.addListener(()=>showOn());
+chrome.runtime.onInstalled.addListener(()=>chrome.contextMenus.removeAll(()=>chrome.contextMenus.create({id:"save",title:/^bn/i.test(chrome.i18n.getUILanguage())?"পোস্টটি Dossier-এ সেভ করুন":"Save this post to Dossier",contexts:["page","image","link","selection","video"],documentUrlPatterns:["https://*.facebook.com/*","https://x.com/*","https://twitter.com/*"]},()=>showOn())));
+chrome.contextMenus.onClicked.addListener((i,t)=>start(t,{src:i.srcUrl||"",link:i.linkUrl||"",sel:!!i.selectionText}));
 
 // After installing or updating, pages that are already open work without a reload.
 chrome.runtime.onInstalled.addListener(async d=>{
  if(d.reason==="install")chrome.tabs.create({url:chrome.runtime.getURL("setup.html")});
  const all=await chrome.permissions.contains({origins:["<all_urls>"]});await chrome.storage.local.set({shots:all});
  for(const c of chrome.runtime.getManifest().content_scripts)for(const t of await chrome.tabs.query({url:c.matches.filter(m=>m.startsWith("https"))}))chrome.scripting.executeScript({target:{tabId:t.id},files:c.js}).catch(()=>{});
- const n=(await waiting()).length;if(n)chrome.action.setBadgeText({text:String(n)});
+ await showOn();
 });
 
 // Posts wait here until the app says it has them, so nothing is lost if the app is closed or locked.
 const waiting=async()=>(await chrome.storage.local.get("queue")).queue||[];
-const keep=async queue=>{await chrome.storage.local.set({queue});await chrome.action.setBadgeBackgroundColor({color:"#ff7a33"});await chrome.action.setBadgeText({text:queue.length?String(queue.length):""})};
+const keep=async queue=>{await chrome.storage.local.set({queue});await showOn()};
 let line=Promise.resolve();
 const inTurn=fn=>line=line.then(fn,fn);
 const results=new Map,taking=new Set;
@@ -36,16 +41,67 @@ const attached=p=>[...(p?.videos||[]),...(p?.images||[]),p?.shot].filter(v=>v?.i
 const drop=l=>l?.length?files("readwrite",s=>{l.forEach(v=>s.delete(v.id))}).catch(()=>{}):0;
 chrome.runtime.onStartup.addListener(async()=>{const on=new Set((await waiting()).flatMap(p=>attached(p).map(v=>v.id))),l=await files("readonly",s=>s.getAllKeys());drop(l.filter(k=>!on.has(k)).map(id=>({id})))});
 const parcels=new Map,loads=new Map,MAX=4e8;
-async function loadVideo(id,url){
- const st={got:0,total:0},ac=new AbortController;let calm;const wake=()=>{clearTimeout(calm);calm=setTimeout(()=>ac.abort(),3e4)};st.stop=()=>ac.abort();loads.set(id,st);setTimeout(()=>loads.delete(id),36e5);wake();
+const OURS=/(^|\.)fbcdn\.net$|^video\.twimg\.com$/;
+// What the address of a video says about itself. Facebook writes the number of the video in it, X puts it in the path.
+function about(url){
  try{
-  const u=new URL(url);if(u.protocol!=="https:"||!/\.fbcdn\.net$/.test(u.hostname))throw new Error("address");["bytestart","byteend"].forEach(k=>u.searchParams.delete(k));
-  const r=await fetch(u,{credentials:"omit",signal:ac.signal}),type=(r.headers.get("content-type")||"").split(";")[0];if(!r.ok||!/^video\//.test(type))throw new Error("no video");
-  st.packed=!!r.headers.get("content-encoding");st.total=+r.headers.get("content-length")||0;if(st.total>MAX)throw new Error("large");
-  const parts=[],rd=r.body.getReader();for(;;){const{done,value}=await rd.read();if(done)break;wake();parts.push(value);st.got+=value.length;if(st.got>MAX){rd.cancel();throw new Error("large")}}
-  await files("readwrite",s=>s.put(new Blob(parts,{type}),id));Object.assign(st,{done:true,type});
- if(st.total&&st.got<st.total&&!st.packed){await drop([{id}]);st.done=false;throw new Error("cut short")}
- }catch(e){st.error=String(e?.message||e)}finally{clearTimeout(calm)}
+  const u=new URL(url);if(u.protocol!=="https:"||!OURS.test(u.hostname))return null;
+  if(u.hostname==="video.twimg.com"){const m=/\/(\d{6,})\/.*\.m3u8$/.exec(u.pathname);return m&&!/\/(avc1|mp4a|hevc|hvc1)\//.test(u.pathname)?{url,id:m[1],kind:"list"}:null}
+  if(!/\.mp4$/.test(u.pathname))return null;["bytestart","byteend"].forEach(k=>u.searchParams.delete(k));const e=JSON.parse(atob(u.searchParams.get("efg").replace(/-/g,"+").replace(/_/g,"/"))),tag=String(e.vencode_tag||"");
+  return{url:u.href,id:String(e.video_id||""),len:+e.duration_s||0,rate:+e.bitrate||0,tag,kind:/audio/i.test(tag)?"sound":/dash/i.test(tag)?"picture":"whole"};
+ }catch(e){return null}
+}
+// The addresses of the videos that played in each tab, so the one that is saved can be found. Kept in memory only, until the tab or the browser is closed.
+let heard=null;const hear=async()=>heard||=(await chrome.storage.session.get("heard")).heard||{};
+const onVideo=d=>{if(d.tabId<0)return;const a=about(d.url);if(!a?.id)return;inHear=inHear.then(async()=>{if(!await isOn())return;const h=await hear(),l=h[d.tabId]||=[],i=l.findIndex(x=>x.id===a.id&&x.kind===a.kind&&x.tag===a.tag);if(i>=0&&l[i].url===a.url)return;if(i>=0)l.splice(i,1);l.push(a);if(l.length>120)l.splice(0,l.length-120);await chrome.storage.session.set({heard:h})}).catch(()=>{})};
+let inHear=Promise.resolve();
+chrome.webRequest.onBeforeRequest.addListener(onVideo,{urls:["https://*.fbcdn.net/*.mp4*","https://video.twimg.com/*.m3u8*"]});
+chrome.tabs.onRemoved.addListener(id=>{inHear=inHear.then(async()=>{const h=await hear();if(h[id]){delete h[id];await chrome.storage.session.set({heard:h})}}).catch(()=>{})});
+// Every way to get this video, best first. Never guesses: the number must match, or the length when only one video has it.
+async function waysTo(tab,r,len){
+ const ways=[],all=[...(r.tracks||[]).map(about).filter(Boolean),...((await hear())[tab]||[])];if(r.url&&!/^(sound|picture)$/.test(about(r.url)?.kind))ways.push({url:r.url});
+ let mine=r.id?all.filter(a=>a.id===r.id):[];
+ if(!mine.length&&len>0){const near=all.filter(a=>a.len&&Math.abs(a.len-len)<1.01);if(new Set(near.map(a=>a.id)).size===1)mine=near}
+ const old=a=>/h264|avc|baseline/i.test(a.tag)?1:0,best=k=>mine.filter(a=>a.kind===k).sort((a,b)=>k==="sound"?/xhe/i.test(a.tag)-/xhe/i.test(b.tag)||b.rate-a.rate:old(b)-old(a)||b.rate-a.rate)[0]?.url;
+ const whole=best("whole"),v=best("picture"),a=best("sound"),list=best("list");if(whole)ways.push({url:whole});if(v)ways.push({v,a});if(list)ways.push({list});return ways;
+}
+async function loadVideo(id,way){
+ const st={got:0,total:0},ac=new AbortController;let calm;const wake=()=>{clearTimeout(calm);calm=setTimeout(()=>ac.abort(),3e4)};st.stop=()=>ac.abort();loads.set(id,st);setTimeout(()=>loads.delete(id),36e5);wake();
+ const open=async url=>{const u=new URL(url);if(u.protocol!=="https:"||!OURS.test(u.hostname))throw new Error("address");["bytestart","byteend"].forEach(k=>u.searchParams.delete(k));const r=await fetch(u,{credentials:"omit",signal:ac.signal});if(!r.ok)throw new Error("no video "+r.status);wake();return r};
+ const pull=async(url,count=true)=>{
+  const r=await open(url),type=(r.headers.get("content-type")||"").split(";")[0],size=r.headers.get("content-encoding")?0:+r.headers.get("content-length")||0;if(!/^(video|audio)\//.test(type)&&count)throw new Error("no video");if(count)st.total+=size;if(st.total>MAX)throw new Error("large");
+  const parts=[],rd=r.body.getReader();let n=0;for(;;){const{done,value}=await rd.read();if(done)break;wake();parts.push(value);n+=value.length;st.got+=value.length;if(st.got>MAX){rd.cancel();throw new Error("large")}}
+  if(size&&n<size)throw new Error("cut short");return{parts,type};
+ },bytes=async l=>new Uint8Array(await new Blob(l).arrayBuffer());
+ // X gives a list of small parts. The largest picture that plays everywhere is taken, with its sound.
+ const parts=async url=>{
+  const t=await(await open(url)).text(),map=/#EXT-X-MAP:.*?URI="([^"]+)"/.exec(t)?.[1],l=[...new Set([map,...t.split(/\r?\n/).filter(x=>x&&x[0]!=="#")].filter(Boolean))].map(x=>new URL(x,url).href);if(!map||/#EXT-X-KEY:(?!METHOD=NONE)/.test(t))throw new Error("list");
+  const out=[];for(let i=0;i<l.length;i+=4)out.push(...(await Promise.all(l.slice(i,i+4).map(u=>pull(u,false)))).flatMap(x=>x.parts));return bytes(out);
+ };
+ const list=async url=>{
+  const t=await(await open(url)).text(),rows=t.split(/\r?\n/),l=rows.flatMap((x,i)=>x.startsWith("#EXT-X-STREAM-INF")?[{x,u:rows.slice(i+1).find(y=>y&&y[0]!=="#"),r:+/[:,]BANDWIDTH=(\d+)/.exec(x)?.[1]||0,o:/avc1/.test(x)}]:[]).sort((a,b)=>b.o-a.o||b.r-a.r)[0];if(!l?.u)return[await parts(url)];
+  const g=/AUDIO="([^"]+)"/.exec(l.x)?.[1],s=g&&rows.find(x=>x.startsWith("#EXT-X-MEDIA")&&x.includes(`GROUP-ID="${g}"`)&&/URI="/.test(x));
+  return Promise.all([l.u,s&&/URI="([^"]+)"/.exec(s)[1]].filter(Boolean).map(u=>parts(new URL(u,url).href)));
+ };
+ try{
+  let blob;if(way.url){const r=await pull(way.url);if(!/^video\//.test(r.type))throw new Error("no video");blob=new Blob(r.parts,{type:r.type})}
+  else blob=mp4.merge(way.list?await list(way.list):await Promise.all((await Promise.all([way.v,way.a].filter(Boolean).map(u=>pull(u)))).map(x=>bytes(x.parts))));
+  await files("readwrite",s=>s.put(blob,id));Object.assign(st,{done:true,type:blob.type});
+ }catch(e){ac.abort();st.error=String(e?.message||e)}finally{clearTimeout(calm)}
+}
+// On X, inside the page: the video files of this post, from what X has already loaded.
+function findOnX(mark){
+ const el=document.querySelector(`[data-dossier-v="${mark}"]`),art=el?.closest("article");if(!el)return{};
+ const cover=(el.poster||el.querySelector?.("video")?.poster||el.querySelector?.("img")?.src||""),vid=el.tagName==="VIDEO"?el:el.querySelector("video"),num=/video_thumb\/(\d{6,})/.exec(cover)?.[1]||"";
+ if(/^https:\/\/video\.twimg\.com\/.*\.mp4/.test(vid?.currentSrc||""))return{id:num,url:vid.currentSrc};
+ const post=(art?.querySelector("a[href*='/status/'] time")?.closest("a").getAttribute("href")||location.pathname).match(/status\/(\d+)/)?.[1],fits=m=>m?.video_info?.variants,take=l=>{l=(l||[]).filter(fits);const at=[...(art?.querySelectorAll("video")||[])].indexOf(vid),m=num&&l.find(m=>String(m.id_str)===num||(m.media_url_https||"").includes("/"+num+"/"))||(l.length===1?l[0]:num?null:l[at]);if(!m)return null;const v=m.video_info.variants.filter(v=>v.content_type==="video/mp4"&&/^https:\/\/video\.twimg\.com\//.test(v.url)).sort((a,b)=>(b.bitrate||0)-(a.bitrate||0))[0];return{id:num||String(m.id_str||""),url:v?.url}};
+ const fk=Object.keys(el).find(k=>k.startsWith("__reactFiber$"));let store=null;
+ for(let f=fk&&el[fk],i=0;f&&i<4000;i++,f=f.return){const p=f.memoizedProps;if(!p||typeof p!=="object")continue;try{const t=p.tweet||p.data?.tweet;if(t&&(String(t.id_str)===post||num)){const r=take((t.extended_entities||t.entities)?.media);if(r?.url)return r}const s=p.store||p.value?.store;if(typeof s?.getState==="function"){store=s;break}}catch(e){}}
+ try{
+  const all=store?.getState().entities.tweets.entities||{},t=all[post],one=x=>take((x?.extended_entities||x?.entities)?.media);
+  let r=one(t);if(!r?.url){const o=all[t?.quoted_status]||all[t?.retweeted_status];r=one(o)}if(r?.url)return r;
+ }catch(e){}
+ return{id:num};
 }
 // Also inside the page: the time and address of the post, from the part of the page that draws its date.
 function metaInPage(mark){
@@ -53,6 +109,14 @@ function metaInPage(mark){
  const find=(o,d,seen)=>{if(!o||typeof o!=="object"||d>5||seen.size>3000||seen.has(o)||o instanceof Node||o===window)return null;seen.add(o);try{const t=o.creation_time;if(Number.isInteger(t)&&t>1e9&&t<4e9){const u=[o.url,o.wwwURL,o.permalink_url].find(u=>typeof u==="string"&&/^https:\/\/(www|web|m)\.facebook\.com\//.test(u));return{time:t,url:u||""}}}catch(e){}
   for(const k of Object.keys(o)){if(/^(_owner|return|stateNode|alternate|sibling|child|_store|attached_story)$/.test(k))continue;let v;try{v=o[k]}catch(e){continue}if(v&&typeof v==="object"){const r=find(v,d+1,seen);if(r)return r}}return null};
  const links=[...post.querySelectorAll("a")].filter(a=>{const c=a.closest('[role="article"]');return!c||c===post||!c.hasAttribute("aria-label")}).slice(0,14);
+ // A reel has no link on its time. Its date is kept beside the number of the reel, and only that one is used.
+ const reel=/^\/reel\/(\d{6,})/.exec(location.pathname)?.[1];
+ if(reel){
+  let left=60000,hit=0;const seen=new Set,go=(o,own,d)=>{if(hit||!o||typeof o!=="object"||d>45||left--<0||seen.has(o)||o instanceof Node||o===window)return;seen.add(o);try{if([o.id,o.videoId,o.video_id].some(v=>String(v)===reel))own=true;const t=o.creation_time;if(own&&Number.isInteger(t)&&t>1e9&&t<4e9){hit=t;return}}catch(e){}for(const k of Object.keys(o)){if(/^(_owner|return|stateNode|alternate|sibling|child|_store|feedback|comments)$/.test(k))continue;try{go(o[k],own,d+1)}catch(e){}}};
+  for(const s of document.querySelectorAll('script[type="application/json"]'))if(!hit&&s.textContent.includes(reel)&&s.textContent.includes("creation_time"))try{go(JSON.parse(s.textContent),false,0)}catch(e){}
+  if(!hit)for(const v of post.querySelectorAll("video")){const k=Object.keys(v).find(k=>k.startsWith("__reactFiber$"));for(let f=k&&v[k],i=0;f&&i<60&&!hit;i++,f=f.return){left=4000;go(f.memoizedProps,false,34)}}
+  return hit?{time:hit,url:""}:null;
+ }
  for(const a of links){const k=Object.keys(a).find(k=>k.startsWith("__reactFiber$"));let f=k&&a[k];for(let i=0;f&&i<30&&f.stateNode!==post;i++,f=f.return){const seen=new Set;let r=find(f.memoizedProps,0,seen);if(!r&&typeof f.type==="function")for(let q=f.memoizedState,n=0;q&&typeof q==="object"&&n<40&&!r;n++,q=q.next)r=find(q.memoizedState,0,seen);if(r)return r}}
  return null;
 }
@@ -65,22 +129,23 @@ function findInPage(mark,given){
  // The player is told the number of its video a few steps above the video itself.
  if(!id)for(const f of up(60)){if(post&&f.stateNode===post)break;const p=f.memoizedProps;if(!p||typeof p!=="object")continue;const v=[p,p.video,p.videoData,p.playerProps,p.coreVideoPlayerMetaData].flatMap(o=>o&&typeof o==="object"?[o.videoFBID,o.videoID,o.videoId,o.video_id]:[]).find(v=>/^\d{6,}$/.test(String(v)));if(v){id=String(v);break}}
  id||=given||"";
- const dig=root=>{const out=[],seen=new WeakSet;let left=20000;const go=(o,own,d)=>{if(!o||typeof o!=="object"||d>14||left--<0||seen.has(o)||o instanceof Node||o===window)return;seen.add(o);let my=own;try{const v=o.videoFBID??o.videoId??o.videoID??o.video_id??o.id;if(/^\d{6,}$/.test(String(v)))my=String(v)}catch(e){}
-   for(const k of Object.keys(o)){if(/^(_owner|return|stateNode|alternate|sibling|child|_store)$/.test(k))continue;let v;try{v=o[k]}catch(e){continue}if(KEY.test(k.split("(")[0])&&good(v))out.push({url:v,own:my,q:hd(k,o)});else if(v&&typeof v==="object")go(v,my,d+1)}};go(root,"",0);return out};
+ const tracks=[],dig=root=>{const out=[],seen=new WeakSet;let left=20000;const go=(o,own,d)=>{if(!o||typeof o!=="object"||d>14||left--<0||seen.has(o)||o instanceof Node||o===window)return;seen.add(o);let my=own;try{const v=o.videoFBID??o.videoId??o.videoID??o.video_id??o.id;if(/^\d{6,}$/.test(String(v)))my=String(v)}catch(e){}
+   for(const k of Object.keys(o)){if(/^(_owner|return|stateNode|alternate|sibling|child|_store)$/.test(k))continue;let v;try{v=o[k]}catch(e){continue}if(typeof v==="string"&&v.includes(".fbcdn.net")&&v.includes(".mp4")&&tracks.length<900&&/^(base_url|baseurl|url|.*manifest.*|playlist)$/i.test(k))tracks.push(...(v.startsWith("https:")?[v]:(v.replace(/&amp;/g,"&").match(/https:\/\/[^\s<>"]+\.mp4[^\s<>"]*/g)||[])));
+    if(KEY.test(k.split("(")[0])&&good(v))out.push({url:v,own:my,q:hd(k,o)});else if(v&&typeof v==="object")go(v,my,d+1)}};go(root,"",0);return out};
  // Never guess: the address must belong to this video, or be the only video there is.
  const choose=l=>{if(!l.length)return null;const mine=id?l.filter(x=>x.own===id):[],set=mine.length?mine:id&&l.some(x=>x.own)?[]:l;if(!set.length||new Set(set.map(x=>x.own)).size>1)return null;return set.sort((a,b)=>b.q-a.q)[0].url};
  if(good(el.currentSrc))return{url:el.currentSrc,id};
- let steps=0;for(const f of up(80)){const l=dig(f.memoizedProps);if(!l.length&&typeof f.type==="function")for(let q=f.memoizedState,n=0;q&&typeof q==="object"&&n<40;n++,q=q.next)l.push(...dig(q.memoizedState));if(l.length){const u=choose(l);if(u)return{url:u,id};break}if(post&&f.stateNode===post||++steps>80)break}
+ let steps=0;for(const f of up(80)){const l=dig(f.memoizedProps);if(!l.length&&typeof f.type==="function")for(let q=f.memoizedState,n=0;q&&typeof q==="object"&&n<40;n++,q=q.next)l.push(...dig(q.memoizedState));if(l.length){const u=choose(l);if(u)return{url:u,id,tracks};break}if(post&&f.stateNode===post||++steps>80)break}
  if(!id)return{};
- for(const s of document.querySelectorAll('script[type="application/json"]')){const t=s.textContent;if(!t.includes(id)||!t.includes(".mp4"))continue;try{const u=choose(dig(JSON.parse(t)).filter(x=>x.own===id));if(u)return{url:u,id}}catch(e){}}
+ for(const s of document.querySelectorAll('script[type="application/json"]')){const t=s.textContent;if(!t.includes(id)||!t.includes(".mp4"))continue;try{const u=choose(dig(JSON.parse(t)).filter(x=>x.own===id));if(u)return{url:u,id,tracks}}catch(e){}}
  // What Facebook has already loaded for this page, kept by the number of each video.
  try{
   const env=v=>v&&typeof v==="object"?typeof v.getStore==="function"?v:typeof v.environment?.getStore==="function"?v.environment:null:null;let e=null;for(const f of up(3000))if(e=env(f.memoizedProps?.value)||env(f.memoizedProps?.environment)||env(f.memoizedProps))break;
   const src=e?.getStore().getSource();if(src){const l=[],seen=new Set,walk=(k,d)=>{if(d>5||seen.has(k)||seen.size>400)return;seen.add(k);const o=src.get(k);if(!o)return;for(const[n,v]of Object.entries(o)){if(good(v)&&KEY.test(n.split("(")[0]))l.push({url:v,own:id,q:hd(n,o)});else if(v&&typeof v==="object"){if(v.__ref)go(v.__ref,d);else if(Array.isArray(v.__refs))v.__refs.forEach(x=>x&&go(x,d));else dig(v).forEach(x=>l.push({...x,own:id}))}}},
    // Never into another video that this one points to.
-   go=(k,d)=>{const t=src.get(k);if(t&&!(t.__typename==="Video"&&k!==id)&&!/^(User|Page|Story|Feedback|Group)$/.test(t.__typename))walk(k,d+1)};walk(id,0);const u=choose(l);if(u)return{url:u,id}}
+   go=(k,d)=>{const t=src.get(k);if(t&&!(t.__typename==="Video"&&k!==id)&&!/^(User|Page|Story|Feedback|Group)$/.test(t.__typename))walk(k,d+1)};walk(id,0);const u=choose(l);if(u)return{url:u,id,tracks}}
  }catch(e){}
- return{id};
+ return{id,tracks};
 }
 
 // Tells an open copy of the app that something is waiting. False when none is open.
@@ -109,8 +174,8 @@ chrome.runtime.onMessage.addListener((m,from,reply)=>{
   save:()=>save(m.post),
   open:async()=>{await toApp(m.show);return{ok:true}},
   count:async()=>({n:(await waiting()).length}),
-  findVideo:async()=>{const[r]=await chrome.scripting.executeScript({target:{tabId:from.tab.id,frameIds:[from.frameId]},world:"MAIN",func:findInPage,args:[m.mark,m.id||""]});return r?.result||{}},
-  loadVideo:async()=>{const id=crypto.randomUUID();loadVideo(id,m.url);return{id}},
+  findVideo:async()=>{const[r]=await chrome.scripting.executeScript({target:{tabId:from.tab.id,frameIds:[from.frameId]},world:"MAIN",func:m.x?findOnX:findInPage,args:m.x?[m.mark]:[m.mark,m.id||""]});await inHear;const v=r?.result||{};return{id:v.id,ways:await waysTo(from.tab.id,v,+m.len)}},
+  loadVideo:async()=>{const id=crypto.randomUUID();loadVideo(id,m.way||{});return{id}},
   // A recording made on the page arrives in pieces.
   putPiece:async()=>{const id=m.id||crypto.randomUUID(),l=parcels.get(id)||[];const t=atob(m.data),a=new Uint8Array(t.length);for(let i=0;i<t.length;i++)a[i]=t.charCodeAt(i);l.push(a);parcels.set(id,l);if(m.last){parcels.delete(id);if(!/^video\/[\w-]+$/.test(m.type))return{};await files("readwrite",s=>s.put(new Blob(l,{type:m.type}),id))}return{id}},
   loading:async()=>{const{stop,...s}=loads.get(m.id)||{error:"stopped"};return s},
@@ -121,11 +186,13 @@ chrome.runtime.onMessage.addListener((m,from,reply)=>{
   took:async()=>{taking.add(m.id);setTimeout(()=>taking.delete(m.id),6e4);return{}},
   bad:()=>inTurn(async()=>{const l=await waiting(),p=l.find(p=>p.id===m.id);if(p)await keep([...l.filter(x=>x!==p),{...p,tries:(p.tries||0)+1}]);return{}}),
   piece:async()=>{const b=await files("readonly",s=>s.get(m.id));if(!b)return{};const a=new Uint8Array(await b.slice(m.at,m.at+3e6).arrayBuffer());let s="";for(let i=0;i<a.length;i+=32768)s+=String.fromCharCode(...a.subarray(i,i+32768));return{data:btoa(s),size:b.size,type:b.type}},
-  // A picture the page itself may not hand over. Only from Facebook's own picture servers.
-  image:async()=>{const u=new URL(m.url);if(u.protocol!=="https:"||!/\.fbcdn\.net$/.test(u.hostname))return{};const r=await fetch(u,{credentials:"omit",cache:"force-cache"}),b=await r.blob();if(!r.ok||!/^image\//.test(b.type)||b.size>8e6)return{};const a=new Uint8Array(await b.arrayBuffer());let s="";for(let i=0;i<a.length;i+=32768)s+=String.fromCharCode(...a.subarray(i,i+32768));return{url:`data:${b.type};base64,${btoa(s)}`}},
+  // A picture the page itself may not hand over. Only from the picture servers of Facebook and X.
+  image:async()=>{const u=new URL(m.url);if(u.protocol!=="https:"||!/\.fbcdn\.net$|^pbs\.twimg\.com$/.test(u.hostname))return{};const r=await fetch(u,{credentials:"omit",cache:"force-cache"}),b=await r.blob();if(!r.ok||!/^image\//.test(b.type)||b.size>8e6)return{};const a=new Uint8Array(await b.arrayBuffer());let s="";for(let i=0;i<a.length;i+=32768)s+=String.fromCharCode(...a.subarray(i,i+32768));return{url:`data:${b.type};base64,${btoa(s)}`}},
   // Only while that page is the one on the screen, so another tab is never pictured.
   shot:async()=>{const on=async()=>(await chrome.tabs.get(from.tab.id)).active;if(!await on())return{};const url=await chrome.tabs.captureVisibleTab(from.tab.windowId,{format:"png"});return await on()?{url}:{}},
   findMeta:async()=>{const[r]=await chrome.scripting.executeScript({target:{tabId:from.tab.id,frameIds:[from.frameId]},world:"MAIN",func:metaInPage,args:[m.mark]});return r?.result||{}},
+  // The person pressed the button in the small window while a post was in front of them.
+  pickHere:async()=>{const[t]=await chrome.tabs.query({active:true,lastFocusedWindow:true});await start(t);return{}},
   setup:async()=>{await chrome.tabs.create({url:chrome.runtime.getURL("setup.html")});return{}},
   after:()=>after(m),
   // The copy of the app that was open last is the one that gets the posts.
