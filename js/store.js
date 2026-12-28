@@ -112,7 +112,7 @@ function normalize(d){
    who=q.id;
   }
   return{id:+p.id||uid(),profile:who,platform,title:str(p.title),text:str(p.text),topic:str(p.topic),area,date:str(p.date),link:str(p.link),like:num(p.like),com:num(p.com),share:num(p.share),views:num(p.views),
-   ...facts(p),...(p.by?{by:str(p.by)}:{}),saved:+p.saved||0,sha:/^[0-9a-f]{64}$/.test(p.sha)?p.sha:"",old:arr(p.old).slice(-30).map(o=>({at:+o.at||0,text:str(o.text),title:str(o.title),link:str(o.link),date:str(o.date)})),files:arr(p.files).map(file).filter(Boolean),media:arr(p.media).map(ref).filter(Boolean),comments:arr(p.comments).map(c=>({id:+c.id||uid(),name:str(c.name),text:str(c.text),like:num(c.like),...(c.pk?{pk:str(c.pk)}:{}),...(c.re?{re:str(c.re)}:{}),...(c.rn?{rn:str(c.rn)}:{}),...(arr(c.media).length?{media:arr(c.media).map(ref).filter(Boolean)}:{})}))}});
+   ...facts(p),...(cleanLabels(p.tags).length?{tags:cleanLabels(p.tags)}:{}),...(p.by?{by:str(p.by)}:{}),saved:+p.saved||0,sha:/^[0-9a-f]{64}$/.test(p.sha)?p.sha:"",old:arr(p.old).slice(-30).map(o=>({at:+o.at||0,text:str(o.text),title:str(o.title),link:str(o.link),date:str(o.date)})),files:arr(p.files).map(file).filter(Boolean),media:arr(p.media).map(ref).filter(Boolean),comments:arr(p.comments).map(c=>({id:+c.id||uid(),name:str(c.name),text:str(c.text),like:num(c.like),...(c.pk?{pk:str(c.pk)}:{}),...(c.re?{re:str(c.re)}:{}),...(c.rn?{rn:str(c.rn)}:{}),...(arr(c.media).length?{media:arr(c.media).map(ref).filter(Boolean)}:{})}))}});
  const pids=new Set(posts.map(p=>p.id));
  const notes=d.notes.map(n=>{const o={id:+n.id||uid(),x:+n.x||0,y:+n.y||0};
   if(n.pid)o.pid=+n.pid;else if(n.who)o.who=+n.who;else if(n.topic)o.topic=str(n.topic);
@@ -135,7 +135,7 @@ async function load(){
  // First run: bring over a board from the older version. The old copy is left alone.
  if(!s&&!mySpace){try{s=localStorage.getItem(KEY)||localStorage.getItem(OLD_KEY)}catch(e){}if(s)dirty=true}
  if(s)try{const d=JSON.parse(s);await keepOldWork(d.research);db=normalize(d);keepOlder(caseKey(),s)}catch(e){console.warn("Could not load the saved board",e)}
- idx=null;if(dirty)save();setTimeout(sweep,8e3);setTimeout(keyNudge,7e3);
+ idx=null;if(dirty)save();setTimeout(sweep,8e3);setTimeout(()=>keyNudge(),7e3);
 }
 // Another tab saved.
 if(channel)channel.onmessage=async({data:m})=>{
@@ -159,7 +159,7 @@ function index(){
  const base=p=>[p.name,p.field,p.country,COUNTRY_ALIAS[p.country]||"",p.type==="person"?"person people মানুষ":p.type==="company"?"company brand কোম্পানি":TYPE[p.type],p.why||"",p.date||""].join(" ");
  const hay=new Map();
  db.posts.forEach(p=>{const w=prof.get(p.profile);of.get(p.profile)?.push(p);if(p.topic&&!topic.has(p.topic))topic.set(p.topic,topic.size);
-  hay.set(p.id,fold([w?base(w):"",acct(p,w||null).handle,PLAT[p.platform].n,PLAT[p.platform].alias,p.title,p.text,p.topic,p.area,p.why||"",p.by||"",...(p.files||[]).map(f=>f.name),...p.comments.map(c=>c.name+" "+c.text)].join(" ")))});
+  hay.set(p.id,fold([w?base(w):"",acct(p,w||null).handle,PLAT[p.platform].n,PLAT[p.platform].alias,p.title,p.text,p.topic,...(p.tags||[]),p.area,p.why||"",p.by||"",...(p.files||[]).map(f=>f.name),...p.comments.map(c=>c.name+" "+c.text)].join(" ")))});
  db.profiles.forEach(p=>hay.set(p.id,fold([base(p),p.bio,...p.accounts.map(a=>`${a.handle} ${PLAT[a.platform].n} ${PLAT[a.platform].alias}`),...new Set(of.get(p.id).map(x=>x.topic))].join(" "))));
  return idx={prof,post,of,topic,hay,on};
 }

@@ -54,6 +54,8 @@ Not sure where to start? Open **Example projects** from the Case page. There are
 
 **[Open the live app](https://mwhzz.github.io/canvas-atlas/)**, or download the repo and open `index.html`. There is nothing to install.
 
+**Sort a post where you read it:** an open post has its topic, labels, how sure you are, date and district beside it. One click sets each, and the library filters by them. The arrow keys go to the next post, and **Choose several** sets many at once.
+
 **One case, one locked file:** choose **Lock this case in a file** in the menu of the case. All of it (posts, pictures, videos, sound, documents, canvas) moves into a single encrypted `.dossier` file on any disk, with a password of its own. It grows when you add, shrinks when you delete, and is the one thing you send to others. It needs Chrome or Edge on a computer.
 
 - Without the password nothing in it can be read, not even names or how many posts there are. Only its size shows, that it is a Dossier file, and for how many people it was locked.

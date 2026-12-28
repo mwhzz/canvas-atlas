@@ -65,8 +65,8 @@ function keyGuide(then){
  openDialog(`<h2>Working with others</h2><p>You can lock a case for a person, and they never need your password. Three files play a part:</p><ol class="kg"><li><b>Your card</b><small>Ends in .dossier-person. Give it to everybody. Nothing in it is secret.</small></li><li><b>Your key</b><small>Ends in .dossier-key. Keep it for yourself, on a pen drive for example. Never send it.</small></li><li><b>The case</b><small>Ends in .dossier. This is what you send, after you chose who can open it.</small></li></ol><p>So: exchange cards, compare the code by phone, choose the person, send the case.</p><footer><button class="solid">${then?"Go on":"Got it"}</button></footer>`,()=>{if(then)setTimeout(then)});
 }
 // A key without a copy is lost with the computer. This is said once a day until there is one.
-async function keyNudge(){
- const me=canKey()&&await readMe();if(!me||me.kept||dlg.open)return;try{if(localStorage.getItem("dossierKeyAsk")===isoToday())return;localStorage.setItem("dossierKeyAsk",isoToday())}catch(e){}toast("There is no copy of your key yet. If this computer breaks, the key is gone.",["Keep a copy",myKey]);
+async function keyNudge(wait=36e5){
+ const me=canKey()&&await readMe();if(!me||me.kept||dlg.open||Date.now()-me.card.at<wait)return;try{if(localStorage.getItem("dossierKeyAsk")===isoToday())return;localStorage.setItem("dossierKeyAsk",isoToday())}catch(e){}toast("There is no copy of your key yet. If this computer breaks, the key is gone.",["Keep a copy",myKey]);
 }
 function keyPass(){
  openDialog(`<h2>Password of your key</h2><label>Current password<input name="old" type="password" autocomplete="current-password" autofocus></label>${PASS2("New password").replace("at least 10","at least 12").replace(" autofocus","")}<p>A copy you kept earlier still opens with the old password. Keep a new copy and delete the old one.</p>${FOOT("Change password")}`,d=>{

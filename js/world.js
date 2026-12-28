@@ -32,6 +32,8 @@ function cells(l,q){const m=new Map,S=W/36;for(const[z,...p]of l)for(const a of 
  return[...m.values()].map(c=>({z:c.z,box:c.box,get path(){if(!c.p){c.p=new Path2D;c.l.forEach(u=>{c.p.moveTo(u[0],u[1]);for(let i=2;i<u.length;i+=2)c.p.lineTo(u[i],u[i+1])})}return c.p}}))}
 
 const INK={light:{sea:"#dbe6e8",land:"#fbfbf9",in:"#dcdcd6",edge:"#92968f",lake:"#dbe6e8",river:"#c3d6da",road:"#e9d9c6",road2:"#efe9e0",text:"#1a1a18",mute:"#75756f",halo:"#fbfbf9",have:"#ffece1",pick:"#ffd5bd"},dark:{sea:"#0a1013",land:"#1a1a1e",in:"#2a2a30",edge:"#62626c",lake:"#0a1013",river:"#1f3038",road:"#4a3b30",road2:"#2e2b2a",text:"#f1f1f2",mute:"#9a9aa3",halo:"#131316",have:"#3a251b",pick:"#573320"}};
+// The colour of a country that holds something fades away close by, where it would fill the whole screen and say nothing.
+const blend=(a,b,t)=>{t=Math.max(0,Math.min(1,t));return"#"+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t).toString(16).padStart(2,"0")).join("")};
 const PINS=["#ff7a33","#12805c","#2f6fed","#c22f6a","#7a5af0","#0b0b0b"],pinInk=c=>c==="#0b0b0b"&&isDark()?"#f4f4f5":c;
 // Posts and people counted for each country. While the time bar is on, people count when they have a post in that time.
 function tally(){
@@ -56,7 +58,7 @@ function drawBase(w,h,d,key,fast){
  for(const o of[-1,0,1].filter(o=>(o+1)*W>x0&&o*W<x1)){
   const in1=b=>b[2]+o*W>=x0&&b[0]+o*W<=x1&&b[3]>=y0&&b[1]<=y1,px=n=>n/k;g.setTransform(k*d,0,0,k*d,(o*W-x0)*k*d,-y0*k*d);
   if(D?.all)continue;const seen=wd.countries.filter(c=>in1(c.box));
-  for(const c of seen){g.fillStyle=wsel?.country===c.name?I.pick:T.has(c.name)?I.have:I.land;g.fill(c.fill(l),"evenodd")}
+  for(const c of seen){g.fillStyle=wsel?.country===c.name?I.pick:T.has(c.name)?blend(I.have,I.land,(wv.z-4.5)/2):I.land;g.fill(c.fill(l),"evenodd")}
   if(wv.z>=3.4&&!fast){g.strokeStyle=I.in;g.lineWidth=px(1);seen.forEach(c=>g.stroke(c.inner(l)))}
   if(wv.z>=3&&!fast){g.strokeStyle=I.river;g.lineWidth=px(wv.z<6?.8:1.5);wd.rivers.forEach(c=>c.z<=wv.z+1&&in1(c.box)&&g.stroke(c.path))}
   g.fillStyle=I.lake;wd.lakes.forEach(c=>c.z<=wv.z+1.500&&in1(c.box)&&g.fill(c.path,"evenodd"));
@@ -135,9 +137,11 @@ function viewOf(l,most=11){
  const[w,h]=wsize(),wideS=w>759,pl=wideS?380:40,pt=wideS?100:Math.min(320,h*.42),pr=wideS?90:40,pb=90,b=[1e9,1e9,-1e9,-1e9];for(const p of l){b[0]=Math.min(b[0],p.x);b[1]=Math.min(b[1],p.y);b[2]=Math.max(b[2],p.x);b[3]=Math.max(b[3],p.y)}
  const z=Math.max(ZMIN,Math.min(most,Math.log2(Math.min(Math.max(80,w-pl-pr)/Math.max(1e-6,b[2]-b[0]),Math.max(80,h-pt-pb)/Math.max(1e-6,b[3]-b[1]))*W/256))),k=256*2**z/W;return{x:(b[0]+b[2])/2-(pl-pr)/2/k,y:(b[1]+b[3])/2-(pt-pb)/2/k,z};
 }
-const located=()=>[...db.profiles,...db.posts].flatMap(p=>{if(p.lat!=null)return[{x:mx(p.lon),y:my(p.lat)}];const q=p.area&&DISTRICTS.find(q=>q[0]===p.area);return q?[{x:mx(q[1]),y:my(q[2])}]:[]});
+// Everything with a position, and the count in the middle of their country, so no circle ends up under the panel.
+const located=()=>{const l=[...db.profiles,...db.posts].flatMap(p=>{if(p.lat!=null)return[{x:mx(p.lon),y:my(p.lat)}];const q=p.area&&DISTRICTS.find(q=>q[0]===p.area);return q?[{x:mx(q[1]),y:my(q[2])}]:[]});
+ const of=p=>p.type?p.country:profOf(p.profile)?.country,here=new Set([...db.profiles,...db.posts].filter(p=>p.lat!=null||p.area).map(of));return[...l,...uniq(db.posts.filter(p=>p.lat==null&&!p.area).map(of)).filter(n=>here.has(n)&&wd?.byName.get(n)).map(n=>{const c=wd.byName.get(n);return{x:c.x,y:c.y}})]};
 // Each case opens where it was left. The first time, it opens on what it holds.
-function caseView(){if(wcase===caseId)return;cancelAnimationFrame(flyTo.r);if(wcase!==null)wviews["c"+wcase]=[wv.x,wv.y,wv.z];wcase=caseId;const v=wviews["c"+caseId];if(v?.length===3&&v.every(Number.isFinite)){wv={x:v[0],y:v[1],z:v[2]};return}const l=located();if(l.length)wv=viewOf(l)}
+function caseView(){if(wcase===caseId)return;cancelAnimationFrame(flyTo.r);if(wcase!==null)wviews["c"+wcase]=[wv.x,wv.y,wv.z];wcase=caseId;const v=wviews["c"+caseId];if(v?.length===3&&v.every(Number.isFinite)){wv={x:v[0],y:v[1],z:v[2]};return}const l=located();if(l.length)wv=viewOf(l,packs.length?11:8.6)}
 const inView=l=>{if(wv.z<4)return l;const[w,h]=wsize(),k=wscale();return l.filter(p=>{let x=Math.abs(mx(p.lon)-wv.x);x=Math.min(x,W-x);return x*k<w/2&&Math.abs(my(p.lat)-wv.y)*k<h/2})};
 // When the map rests somewhere else, the list on the left follows.
 function listMoved(){if(page!=="world"||wsel||wq.trim()||$("wside")?.contains(document.activeElement))return;if(inView(pins()).map(p=>p.id).join()!==wside.ids)wside()}

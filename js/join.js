@@ -100,6 +100,7 @@ async function joinOne(a,d,src){
    if(y.old.some(o=>near(o[f],v))||f==="text"&&cut(v).length>20&&lettersOf(w).startsWith(cut(v))){x[f]=w;moved=true}else if(!(f==="text"&&cut(w).length>20&&lettersOf(v).startsWith(cut(w))))diff("post",x.id,f,w)}
   const ok=o=>[o.text,o.title,o.link,o.date].join("\n"),seen=new Set([...x.old.map(ok),ok(x)]),more=[...y.old,...(moved?[was]:[])].filter(o=>!seen.has(ok(o))&&seen.add(ok(o)));if(more.length){const l=[...x.old,...more].sort((p,q)=>p.at-q.at);x.old=l.length>30?[l[0],...l.slice(-29)]:l}
   for(const f of["topic","area","trust","source","why","time","pos"])if(f!=="topic"||fold(x.topic)!==fold(y.topic))field("post",x,y,f);
+  if(y.tags?.length)x.tags=cleanLabels([...(x.tags||[]),...y.tags]);
   const w=Pm.get(y.profile);if(w&&w!==x.profile)diff("post",x.id,"profile",w);
   for(const f of["like","com","share","views"])x[f]=Math.max(x[f]||0,y[f]||0);
   const fm=new Map,held=new Set;for(const f of y.files){let g=null;for(const h of x.files)if(!held.has(h)&&h.size===f.size&&(h.sha&&f.sha?h.sha===f.sha:await sameBytes(h,f))){g=h;break}
