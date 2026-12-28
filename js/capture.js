@@ -69,7 +69,7 @@ const saver=()=>{
 };
 function helpers(){
  openDialog(`<h2>Save faster</h2>
- <div class="ways"><div><h3>From Facebook and X, in one go</h3><p>With the extension, every post gets a Save button. One click keeps its text, pictures, video, date, counts and open comments, without leaving the page.</p><p><a href="https://github.com/mwhzz/canvas-atlas/tree/main/extension#readme" target="_blank" rel="noopener">How to add the button</a></p></div>
+ <div class="ways"><div><h3>From Facebook, X and YouTube, in one go</h3><p>With the extension, every post gets a Save button. One click keeps its text, pictures, video, date, counts and open comments, without leaving the page.</p><p><a href="https://github.com/mwhzz/canvas-atlas/tree/main/extension#readme" target="_blank" rel="noopener">How to add the button</a></p></div>
  <div><h3>Drag and paste</h3><p>Drag a picture from any page and drop it here. To add many comments, copy them together and paste them in the comment box of a saved post.</p></div>
  <div><h3>From any website</h3><p>Drag this button to your bookmarks bar. On a post, select its text if you like, then click it.</p><a class="solid drag" href="${esc(saver())}" draggable="true">Save to Dossier</a></div>
  <div><h3>From your phone</h3><p>Open the <a href="${HOME}" target="_blank" rel="noopener">live site</a> in Chrome on Android and choose Install app from the menu. Dossier then appears when you tap Share in other apps.</p></div>
@@ -92,10 +92,10 @@ function readComments(raw){
 }
 // A post sent by the browser extension in the extension folder. It waits there until it is taken here, and until any open window is closed.
 // Lets the extension show which posts are here already: the link, and the first letters of the text for when Facebook hides the link.
-const extMarks=()=>db.posts.filter(p=>p.platform==="facebook"||p.platform==="x").slice(-5000).flatMap(p=>{const l=(p.text||"").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu,"").slice(0,40);return[p.link&&sameLink(cleanUrl(p.link)),l.length>14&&(profOf(p.profile)?.name||"").trim().toLowerCase()+"|"+l].filter(Boolean)});
+const extMarks=()=>db.posts.filter(p=>/^(facebook|x|youtube)$/.test(p.platform)).slice(-5000).flatMap(p=>{const l=(p.text||"").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu,"").slice(0,40);return[p.link&&sameLink(cleanUrl(p.link)),l.length>14&&(profOf(p.profile)?.name||"").trim().toLowerCase()+"|"+l].filter(Boolean)});
 let appReady=false,taking=0,taken="";
 const callExt=first=>{if(appReady&&!dlg.open)postMessage({dossier:"ready",first:first===true,lang,topics:uniq([...[...db.posts].sort((a,b)=>b.id-a.id).slice(0,60).map(p=>p.topic),...topics()]).filter(Boolean).slice(0,200),cases:cases.list.map(c=>({id:c.id,name:c.id===caseId?db.name:c.name})),case:caseId,saved:extMarks()},"*")};
-const siteOf=p=>p.site==="x"?"x":"facebook";
+const siteOf=p=>["x","youtube","report"].includes(p.site)?p.site:"facebook";
 const extVideos=async(p,link)=>{const out=[];for(const b of(Array.isArray(p.videos)?p.videos:[]).slice(0,4))if(b instanceof Blob&&/^video\/[\w-]+$/.test(b.type)){const k=await keepFile(new File([b],`${siteOf(p)}-video-${out.length+1}.${b.type.slice(6)}`,{type:b.type}),link);if(k)out.push(k)}return out};
 const SHOT=/-screenshot\.png$/,extShot=async(p,link)=>{if(!(p.shot instanceof Blob)||p.shot.type!=="image/png")return[];const k=await keepFile(new File([p.shot],siteOf(p)+"-screenshot.png",{type:"image/png"}),link);if(!k)return[];k.captured=+p.at||Date.now();return[k]};
 async function fromExtension(p){
@@ -105,8 +105,8 @@ async function fromExtension(p){
  const s=(v,n=20000)=>String(v||"").slice(0,n),files=[];
  for(const[i,d]of(Array.isArray(p.images)?p.images:[])
   .slice(0,10).entries())if(d instanceof Blob&&/^image\/(jpeg|png|webp|gif|avif)$/.test(d.type))files.push(new File([d],`${siteOf(p)}-${i+1}.${d.type.slice(6)}`,{type:d.type}));else if(/^data:image\/(jpeg|png|webp|gif|avif);base64,/.test(d))files.push(new File([await(await fetch(d)).blob()],`${siteOf(p)}-${i+1}.${d.slice(11,d.indexOf(";"))}`,{type:d.slice(5,d.indexOf(";"))}));
- const link=/^https:\/\//.test(p.link)?cleanUrl(s(p.link)):"",kept=await keepImages(files);for(const f of[...await extVideos(p,link),...await extShot(p,link)])kept.files.push(f);kept.files.forEach(f=>f.from=link);
- const v={platform:siteOf(p),url:link,time:/^\d\d:\d\d$/.test(p.time)?p.time:"",topic:s(p.topic,120),text:s(p.text),guess:s(p.who,120),date:/^\d{4}-\d\d-\d\d$/.test(p.date)?p.date:"",...Object.fromEntries(["like","com","share","views"].map(k=>[k,s(p[k],20)])),comments:(Array.isArray(p.comments)?p.comments:[]).slice(0,300).map(c=>({name:s(c.name,120),text:s(c.text),like:num(c.like)})).filter(c=>c.text),...kept};if(p.direct)return saveDirect(v,p.kind==="person"?"person":"company");
+ const link=/^https:\/\//.test(p.link)?cleanUrl(s(p.link)):"",kept=await keepImages(files);for(const d of(Array.isArray(p.docs)?p.docs:[]).slice(0,60))if(d instanceof Blob){const k=await keepFile(d,link);if(k)kept.files.push(k)}for(const f of[...await extVideos(p,link),...await extShot(p,link)])kept.files.push(f);kept.files.forEach(f=>f.from=link);
+ const v={platform:siteOf(p),url:link,title:s(p.title,300),by:/^https:\/\//.test(p.profile)?p.profile:"",time:/^\d\d:\d\d$/.test(p.time)?p.time:"",topic:s(p.topic,120),text:s(p.text),guess:s(p.who,120),date:/^\d{4}-\d\d-\d\d$/.test(p.date)?p.date:"",...Object.fromEntries(["like","com","share","views"].map(k=>[k,s(p[k],20)])),comments:(Array.isArray(p.comments)?p.comments:[]).slice(0,300).map(c=>({name:s(c.name,120),text:s(c.text),like:num(c.like)})).filter(c=>c.text),...kept};if(p.direct)return saveDirect(v,p.kind==="person"?"person":"company");
  postForm(0,v);
  if(p.missed)toast("Some pictures could not be read. Drag them here from the post.");
 }
@@ -119,7 +119,7 @@ function takeOut(id){
 async function fromFacebook(m){
  const id=+m.post,p=postOf(id);if(dlg.open)return{busy:true};if(!p)return{};
  if(m.op==="topic"){change(()=>{postOf(id).topic=String(m.value||"").slice(0,120)});return{ok:true}}
- if(m.op==="undo"){change(()=>takeOut(id));toast(p.platform==="x"?"The post from X was taken back":"The post from Facebook was taken back",["Undo",undo]);return{ok:true}}
+ if(m.op==="undo"){change(()=>takeOut(id));toast(p.platform==="facebook"?"The post from Facebook was taken back":p.platform==="x"?"The post from X was taken back":"The post was taken back",["Undo",undo]);return{ok:true}}
  if(m.op==="move"){
   const to=cases.list.find(c=>c.id===+m.value);if(!to||to.id===caseId)return{};await flush();await saving;
   // The other case is written first. The post leaves this one only when it is safely there.
@@ -130,19 +130,20 @@ async function fromFacebook(m){
 }
 // Checked on Facebook already, so it is saved without asking again.
 function saveDirect(v,type){
- const l=parseLink(v.url),name=v.guess.trim()||"Someone";
+ const l=parseLink(v.by||v.url),name=v.guess.trim()||"Someone";
  const made=uid();
  change(()=>{
   let w=byHandle(l)||byPoster(name);if(!w){w={id:uid(),name,type,field:"",country:"",bio:"",avatar:null,accounts:[]};db.profiles.push(w);extNew.set(made,w.id)}
   const a=w.accounts.find(a=>a.platform===v.platform);if(!a)w.accounts.push({platform:v.platform,handle:l.handle,url:l.profileUrl,followers:0});else if(!a.handle&&l.handle)Object.assign(a,{handle:l.handle,url:l.profileUrl});
-  db.posts.push({id:made,saved:Date.now(),old:[],trust:"",source:"",why:"",profile:w.id,platform:v.platform,topic:v.topic||guessTopic(v.text,w),area:"",date:v.date,time:v.time,link:v.url,title:"",text:v.text,media:v.media,files:v.files,like:num(v.like),com:num(v.com),share:num(v.share),views:num(v.views),comments:v.comments.map(c=>({id:uid(),...c,name:c.name||"Someone"}))});idx=null;
+  db.posts.push({id:made,saved:Date.now(),old:[],trust:"",source:"",why:"",profile:w.id,platform:v.platform,topic:v.topic||guessTopic([v.title,v.text].filter(Boolean).join("\n"),w),area:"",date:v.date,time:v.time,link:v.url,title:v.title||"",text:v.text,media:v.media,files:v.files,like:num(v.like),com:num(v.com),share:num(v.share),views:num(v.views),comments:v.comments.map(c=>({id:uid(),...c,name:c.name||"Someone"}))});idx=null;
  });
- toast(v.platform==="x"?"Saved from X":"Saved from Facebook",["Undo",undo]);return{state:"saved",post:made,board:db.name,topic:postOf(made).topic,case:caseId};
+ toast({x:"Saved from X",youtube:"Saved from YouTube",report:"Documents saved"}[v.platform]||"Saved from Facebook",["Undo",undo]);return{state:"saved",post:made,board:db.name,topic:postOf(made).topic,case:caseId};
 }
 async function addToOld(o,p){
  const vids=(o.files||[]).some(f=>/^video\//.test(f.type))?[]:await extVideos(p,o.link||p.link);if(!(o.files||[]).some(f=>SHOT.test(f.name)))vids.push(...await extShot(p,o.link||p.link));
  const k=c=>c.name+"\n"+c.text,have=new Set(o.comments.map(k)),l=(Array.isArray(p.comments)?p.comments:[]).slice(0,300).map(c=>({id:uid(),name:String(c.name||"Someone").slice(0,120),text:String(c.text||"").slice(0,20000),like:num(c.like)})).filter(c=>c.text&&!have.has(k(c)));
  const gap={};if(!o.date&&/^\d{4}-\d\d-\d\d$/.test(p.date))gap.date=p.date;if(!o.link&&/^https:\/\//.test(p.link))gap.link=cleanUrl(p.link);
+ const docs=[];for(const d of(Array.isArray(p.docs)?p.docs:[]).slice(0,60))if(d instanceof Blob&&!(o.files||[]).some(f=>f.name===d.name&&f.size===d.size)){const k=await keepFile(d,o.link);if(k)docs.push(k)}vids.push(...docs);
  if(l.length||vids.length||Object.keys(gap).length)change(()=>{const q=postOf(o.id);q.comments.push(...l);if(vids.length)q.files=[...(q.files||[]),...vids];Object.assign(q,gap)});toast(l.length?`${plural(l.length,"comment")} added`:vids.some(f=>/^video\//.test(f.type))?"The video was added to the saved post":"You already saved this one.");return{state:"old",post:o.id,added:l.length,video:vids.some(f=>/^video\//.test(f.type)),topic:o.topic,case:caseId};
 }
 addEventListener("message",async e=>{

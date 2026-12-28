@@ -1,8 +1,8 @@
 {
  "manifest_version": 3,
  "name": "Save to Dossier",
- "version": "1.6.0",
- "description": "Adds a Save button to posts on Facebook and X. One click saves the post, with its pictures and video, to Dossier.",
+ "version": "1.7.0",
+ "description": "Saves posts from Facebook, X and YouTube, and documents from any page, to Dossier in one click.",
  "icons": {
   "16": "icon-16.png",
   "48": "icon-48.png",
@@ -33,7 +33,8 @@
   "storage",
   "unlimitedStorage",
   "contextMenus",
-  "webRequest"
+  "webRequest",
+  "downloads"
  ],
  "content_scripts": [
   {
@@ -51,7 +52,8 @@
     "https://www.facebook.com/*",
     "https://web.facebook.com/*",
     "https://x.com/*",
-    "https://twitter.com/*"
+    "https://twitter.com/*",
+    "https://www.youtube.com/*"
    ],
    "js": [
     "auto.js",
@@ -68,10 +70,14 @@
   "https://mwhzz.github.io/canvas-atlas/*",
   "https://x.com/*",
   "https://twitter.com/*",
-  "https://*.twimg.com/*"
+  "https://*.twimg.com/*",
+  "https://www.youtube.com/*",
+  "https://i.ytimg.com/*"
  ],
  "optional_host_permissions": [
-  "<all_urls>"
+  "<all_urls>",
+  "https://*/*",
+  "http://*/*"
  ],
  "options_ui": {
   "page": "setup.html",

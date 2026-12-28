@@ -1,7 +1,7 @@
 // Saves what the person picked. No post is read without a click.
 importScripts("mux.js");
 const HOME="https://mwhzz.github.io/canvas-atlas/";
-const FB=/^https:\/\/(([\w-]+\.)?facebook|x|twitter)\.com\//;
+const FB=/^https:\/\/(([\w-]+\.)?facebook|x|twitter|www\.youtube)\.com\//;
 
 const isOn=async()=>(await chrome.storage.local.get("button")).button!==false;
 async function start(tab,hint){
@@ -17,13 +17,13 @@ async function showOn(){
 }
 chrome.storage.onChanged.addListener((c,area)=>{if(area==="local"&&c.button)showOn()});
 chrome.runtime.onStartup.addListener(()=>showOn());
-chrome.runtime.onInstalled.addListener(()=>chrome.contextMenus.removeAll(()=>chrome.contextMenus.create({id:"save",title:/^bn/i.test(chrome.i18n.getUILanguage())?"পোস্টটি Dossier-এ সেভ করুন":"Save this post to Dossier",contexts:["page","image","link","selection","video"],documentUrlPatterns:["https://*.facebook.com/*","https://x.com/*","https://twitter.com/*"]},()=>showOn())));
+chrome.runtime.onInstalled.addListener(()=>chrome.contextMenus.removeAll(()=>chrome.contextMenus.create({id:"save",title:/^bn/i.test(chrome.i18n.getUILanguage())?"পোস্টটি Dossier-এ সেভ করুন":"Save this post to Dossier",contexts:["page","image","link","selection","video"],documentUrlPatterns:["https://*.facebook.com/*","https://x.com/*","https://twitter.com/*","https://www.youtube.com/*"]},()=>showOn())));
 chrome.contextMenus.onClicked.addListener((i,t)=>start(t,{src:i.srcUrl||"",link:i.linkUrl||"",sel:!!i.selectionText}));
 
 // After installing or updating, pages that are already open work without a reload.
 chrome.runtime.onInstalled.addListener(async d=>{
  if(d.reason==="install")chrome.tabs.create({url:chrome.runtime.getURL("setup.html")});
- const all=await chrome.permissions.contains({origins:["<all_urls>"]});await chrome.storage.local.set({shots:all});
+ const all=await chrome.permissions.contains({origins:["<all_urls>"]});if(!all)await chrome.storage.local.set({shots:false});
  for(const c of chrome.runtime.getManifest().content_scripts)for(const t of await chrome.tabs.query({url:c.matches.filter(m=>m.startsWith("https"))}))chrome.scripting.executeScript({target:{tabId:t.id},files:c.js}).catch(()=>{});
  await showOn();
 });
@@ -33,11 +33,12 @@ const waiting=async()=>(await chrome.storage.local.get("queue")).queue||[];
 const keep=async queue=>{await chrome.storage.local.set({queue});await showOn()};
 let line=Promise.resolve();
 const inTurn=fn=>line=line.then(fn,fn);
+const safeName=n=>String(n||"").normalize("NFC").replace(/[\\/:*?"<>|\u0000-\u001f]+/g," ").replace(/^[. ]+|[. ]+$/g,"").slice(-150)||"document";
 const results=new Map,taking=new Set;
 
 // Videos wait as files in the extension's own storage, because they are too large for a message.
 const files=(mode,fn)=>new Promise((ok,no)=>{const r=indexedDB.open("files",1);r.onupgradeneeded=()=>r.result.createObjectStore("f");r.onerror=()=>no(r.error);r.onsuccess=()=>{const t=r.result.transaction("f",mode),q=fn(t.objectStore("f"));t.oncomplete=()=>{r.result.close();ok(q?.result)};t.onerror=t.onabort=()=>{r.result.close();no(t.error)}}});
-const attached=p=>[...(p?.videos||[]),...(p?.images||[]),p?.shot].filter(v=>v?.id);
+const attached=p=>[...(p?.videos||[]),...(p?.images||[]),...(p?.docs||[]),p?.shot].filter(v=>v?.id);
 const drop=l=>l?.length?files("readwrite",s=>{l.forEach(v=>s.delete(v.id))}).catch(()=>{}):0;
 chrome.runtime.onStartup.addListener(async()=>{const on=new Set((await waiting()).flatMap(p=>attached(p).map(v=>v.id))),l=await files("readonly",s=>s.getAllKeys());drop(l.filter(k=>!on.has(k)).map(id=>({id})))});
 const parcels=new Map,loads=new Map,MAX=4e8;
@@ -187,12 +188,26 @@ chrome.runtime.onMessage.addListener((m,from,reply)=>{
   bad:()=>inTurn(async()=>{const l=await waiting(),p=l.find(p=>p.id===m.id);if(p)await keep([...l.filter(x=>x!==p),{...p,tries:(p.tries||0)+1}]);return{}}),
   piece:async()=>{const b=await files("readonly",s=>s.get(m.id));if(!b)return{};const a=new Uint8Array(await b.slice(m.at,m.at+3e6).arrayBuffer());let s="";for(let i=0;i<a.length;i+=32768)s+=String.fromCharCode(...a.subarray(i,i+32768));return{data:btoa(s),size:b.size,type:b.type}},
   // A picture the page itself may not hand over. Only from the picture servers of Facebook and X.
-  image:async()=>{const u=new URL(m.url);if(u.protocol!=="https:"||!/\.fbcdn\.net$|^pbs\.twimg\.com$/.test(u.hostname))return{};const r=await fetch(u,{credentials:"omit",cache:"force-cache"}),b=await r.blob();if(!r.ok||!/^image\//.test(b.type)||b.size>8e6)return{};const a=new Uint8Array(await b.arrayBuffer());let s="";for(let i=0;i<a.length;i+=32768)s+=String.fromCharCode(...a.subarray(i,i+32768));return{url:`data:${b.type};base64,${btoa(s)}`}},
+  image:async()=>{const u=new URL(m.url);if(u.protocol!=="https:"||!/\.fbcdn\.net$|^pbs\.twimg\.com$|^i\.ytimg\.com$/.test(u.hostname))return{};const r=await fetch(u,{credentials:"omit",cache:"force-cache"}),b=await r.blob();if(!r.ok||!/^image\//.test(b.type)||b.size>8e6)return{};const a=new Uint8Array(await b.arrayBuffer());let s="";for(let i=0;i<a.length;i+=32768)s+=String.fromCharCode(...a.subarray(i,i+32768));return{url:`data:${b.type};base64,${btoa(s)}`}},
   // Only while that page is the one on the screen, so another tab is never pictured.
   shot:async()=>{const on=async()=>(await chrome.tabs.get(from.tab.id)).active;if(!await on())return{};const url=await chrome.tabs.captureVisibleTab(from.tab.windowId,{format:"png"});return await on()?{url}:{}},
   findMeta:async()=>{const[r]=await chrome.scripting.executeScript({target:{tabId:from.tab.id,frameIds:[from.frameId]},world:"MAIN",func:metaInPage,args:[m.mark]});return r?.result||{}},
   // The person pressed the button in the small window while a post was in front of them.
   pickHere:async()=>{const[t]=await chrome.tabs.query({active:true,lastFocusedWindow:true});await start(t);return{}},
+  // Documents the person ticked in the small window. They go to Downloads, or into Dossier.
+  docs:async()=>{
+   const l=(m.list||[]).slice(0,60),got=[];let bad=0;
+   for(const d of l){const u=new URL(d.url);if(!/^https?:$/.test(u.protocol)){bad++;continue}
+    if(m.way==="down"){try{await chrome.downloads.download({url:u.href,filename:"Dossier/"+safeName(d.name),conflictAction:"uniquify"})}catch(e){try{await chrome.downloads.download({url:u.href})}catch(x){bad++}}continue}
+    try{
+     const r=await fetch(u,{credentials:"include"}),type=(r.headers.get("content-type")||"").split(";")[0];if(!r.ok||/^text\/html/.test(type)||+r.headers.get("content-length")>MAX)throw 0;const b=await r.blob();if(b.size>MAX||!b.size)throw 0;
+     const told=/filename\*?=(?:UTF-8\'\')?"?([^";]+)/i.exec(r.headers.get("content-disposition")||"")?.[1];let name=d.name;try{if(told)name=decodeURIComponent(told)}catch(e){}
+     const id=crypto.randomUUID();await files("readwrite",s=>s.put(new Blob([b],{type:type||"application/octet-stream"}),id));got.push({id,name:safeName(name)});
+    }catch(e){bad++}
+   }
+   if(m.way==="down")return{ok:l.length-bad,bad};if(!got.length)return{ok:0,bad};
+   const r=await save({direct:true,site:"report",kind:"company",who:m.host,title:m.title,link:m.page,text:"",date:"",docs:got,at:Date.now()});return{ok:got.length,bad,state:r.state};
+  },
   setup:async()=>{await chrome.tabs.create({url:chrome.runtime.getURL("setup.html")});return{}},
   after:()=>after(m),
   // The copy of the app that was open last is the one that gets the posts.

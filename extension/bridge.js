@@ -8,7 +8,7 @@ async function whole(v){const parts=[];let at=0,size=1,type="";while(at<size){co
 let giving=false;
 const give=async()=>{
  if(giving)return;giving=true;
- try{const r=await ask({do:"next"});if(r?.post){const all=async l=>{const o=[];for(const v of l||[]){const b=await whole(v);if(b)o.push(b)}return o},videos=await all(r.post.videos),images=await all(r.post.images),[shot]=await all(r.post.shot?[r.post.shot]:[]);window.postMessage({dossier:"post",post:{...r.post,videos,images,shot}},"*")}}finally{giving=false}
+ try{const r=await ask({do:"next"});if(r?.post){const all=async l=>{const o=[];for(const v of l||[]){const b=await whole(v);if(b)o.push(b)}return o},videos=await all(r.post.videos),images=await all(r.post.images),[shot]=await all(r.post.shot?[r.post.shot]:[]),docs=[];for(const d of r.post.docs||[]){const b=await whole(d);if(b)docs.push(new File([b],d.name,{type:b.type}))}window.postMessage({dossier:"post",post:{...r.post,videos,images,docs,shot}},"*")}}finally{giving=false}
 };
 addEventListener("message",async e=>{
  if(e.source!==window||!live()||!isApp())return;

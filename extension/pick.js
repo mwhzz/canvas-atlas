@@ -6,10 +6,10 @@ let shots=false,marks=new Set,cases=[],bn=/^bn/i.test(document.documentElement.l
 // Fails quietly when the extension was updated while this page was open.
 const send=async m=>{try{return await chrome.runtime.sendMessage(m)}catch(e){return null}};
 // The same button works on X, where the parts of a post have other names.
-const X=/^(x|twitter)\.com$/.test(location.hostname),site=X?"x":"facebook",isFilm=e=>e.tagName!=="IMG";
+const X=/^(x|twitter)\.com$/.test(location.hostname),Y=/(^|\.)youtube\.com$/.test(location.hostname),site=X?"x":Y?"youtube":"facebook",isFilm=e=>e.tagName!=="IMG";
 const ART='[role="article"]',UNIT='[aria-posinset],[data-pagelet^="FeedUnit"],[data-pagelet^="TimelineFeedUnit"]';
 const MSG=X?'[data-testid="tweetText"]':'[data-ad-rendering-role="story_message"],[data-ad-comet-preview="message"],[data-ad-preview="message"]';
-const NAME=X?'[data-testid="User-Name"]':'[data-ad-rendering-role="profile_name"]',VIEWER=X?/^$/:/^\/(photo|reel|watch)|\/(videos|photos)\//,BIG='img[data-visualcompletion="media-vc-image"]';
+const NAME=Y?'ytd-channel-name,#channel-name,yt-reel-channel-bar-view-model':X?'[data-testid="User-Name"]':'[data-ad-rendering-role="profile_name"]',VIEWER=X||Y?/^$/:/^\/(photo|reel|watch)|\/(videos|photos)\//,BIG='img[data-visualcompletion="media-vc-image"]';
 const MORE=/^(see more|আরও দেখুন|আরো দেখুন)$/i,clean=s=>(s||"").replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g,"").trim();
 const isNote=a=>/comment|reply|কমেন্ট|মন্তব্য|উত্তর/i.test(a.getAttribute("aria-label")||"");
 const seen=e=>{const r=e.getBoundingClientRect();return r.width>1&&r.height>1};
@@ -29,6 +29,7 @@ function words(e){
 // Comments are articles inside the article of the post, so the outermost one is the post.
 function postAt(el){
  if(X)return el?.closest?.('article[data-testid="tweet"]')||null;
+ if(Y)return!postLink(location.href)?null:/^\/shorts/.test(location.pathname)?inView([...document.querySelectorAll("ytd-reel-video-renderer")])||null:el?.closest?.("ytd-watch-flexy #primary")||(el?.closest?.("ytd-watch-flexy #player-full-bleed-container")?document.querySelector("ytd-watch-flexy #primary"):null);
  let best=el?.closest(UNIT);if(best)return best;
  for(let e=el?.closest(ART);e;e=e.parentElement?.closest(ART))best=e;
  if(best&&!isNote(best))return best;
@@ -43,7 +44,8 @@ function postAt(el){
 }
 function postLink(h){
  try{
-  const u=new URL(h,location.href);if(X){const m=/^\/(\w+)\/status\/(\d+)/.exec(u.pathname);return m&&/^(x|twitter)\.com$/.test(u.hostname)?`https://x.com/${m[1]}/status/${m[2]}`:""}
+  const u=new URL(h,location.href);if(Y){const v=/^\/shorts\/([\w-]{11})/.exec(u.pathname)?.[1],w=u.pathname==="/watch"&&/^[\w-]{11}$/.exec(u.searchParams.get("v")||"")?.[0];return v?"https://www.youtube.com/shorts/"+v:w?"https://www.youtube.com/watch?v="+w:""}
+  if(X){const m=/^\/(\w+)\/status\/(\d+)/.exec(u.pathname);return m&&/^(x|twitter)\.com$/.test(u.hostname)?`https://x.com/${m[1]}/status/${m[2]}`:""}
   if(!/(^|\.)facebook\.com$/.test(u.hostname))return"";
   if(!/\/(posts|permalink|videos|reel)\/[^/]+|\/(permalink|story)\.php|\/photo(\.php)?\/?$|\/watch\/?$/.test(u.pathname))return"";
   if(/\/(permalink|story)\.php/.test(u.pathname)&&!u.searchParams.get("story_fbid"))return"";
@@ -87,8 +89,19 @@ function readX(post){
  return{more:more.length?more:null,open:name?.querySelector('[data-testid="icon-lock"]')?"private":"public",person:!name?.querySelector('[data-testid="icon-verified"] linearGradient'),vids,left:"",pics:pics.slice(0,10),
   post:{site,text:said,who:called(name),link,date:d&&!isNaN(d)?`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`:"",time:d&&!isNaN(d)?p(d.getHours())+":"+p(d.getMinutes()):"",like:n('[data-testid="like"],[data-testid="unlike"]'),com:n('[data-testid="reply"]'),share:n('[data-testid="retweet"],[data-testid="unretweet"]'),views:n('a[href$="/analytics"]')||n('[role="group"][aria-label]',new RegExp(N+"(?:views?|টি ভিউ|ভিউ)","i")),comments:comments.slice(0,300)}};
 }
+const covers=new Map;
+function readY(post){
+ const t=s=>[...post.querySelectorAll(s)].filter(seen).map(text).find(Boolean)||"",num=s=>/[\d০-৯][\d০-৯.,]*\s*[KMB]?/i.exec(s||"")?.[0].trim()||"",link=postLink(location.href),id=link.slice(-11),short=/shorts/.test(link);
+ const box=post.querySelector("#description-inline-expander"),by=[...post.querySelectorAll("ytd-video-owner-renderer a[href^='/'],yt-reel-channel-bar-view-model a[href^='/']")].find(a=>text(a)),more=box&&[...box.querySelectorAll("#expand")].filter(seen);
+ // The full date and count are in the label that shows when the mouse rests on the short ones.
+ const tip=clean(post.querySelector("ytd-watch-info-text tp-yt-paper-tooltip")?.textContent||text(post.querySelector("ytd-watch-info-text"))).split(/•|\s{2,}/).map(clean),day=tip.map(dateOf).find(Boolean)||"";
+ if(!covers.has(id)){const i=new Image;i.src=`https://i.ytimg.com/vi/${id}/hqdefault.jpg`;covers.set(id,i)}
+ const like=[...post.querySelectorAll("like-button-view-model button[aria-label]")].map(b=>num(b.getAttribute("aria-label"))).find(Boolean)||"";
+ return{more:more?.length?more:null,open:"public",person:false,vids:[],left:"",pics:[covers.get(id)],post:{site,title:short?t("yt-shorts-video-title-view-model,h2"):t("h1"),text:clean([...(box?.querySelectorAll("yt-attributed-string,#plain-snippet-text,yt-formatted-string")||[])].filter(seen).map(text).find(Boolean)).replace(/\s*(…|\.\.\.)?\s*(more|আরও)$/i,""),who:by?text(by).replace(/^@/,""):"",profile:by?by.href:"",link,date:day,time:"",like,com:num(t("ytd-comments-header-renderer #count")),share:"",views:num(tip.find(x=>/view|ভিউ/i.test(x))),
+  comments:[...post.querySelectorAll("ytd-comment-thread-renderer")].map(c=>({name:text(c.querySelector("#author-text")).replace(/^@/,""),text:text(c.querySelector("#content-text")),like:num(text(c.querySelector("#vote-count-middle")))})).filter(c=>c.text).slice(0,300)}};
+}
 function read(post){
- if(X)return readX(post);
+ if(X)return readX(post);if(Y)return readY(post);
  const inner=[...post.querySelectorAll(ART)].filter(a=>a!==post&&(isNote(a)||a.parentElement.closest(ART)));
  const own=e=>!inner.some(a=>a.contains(e)),all=s=>[...post.querySelectorAll(s)].filter(own);
  const trim=t=>t.replace(/(…|\.\.\.)?\s*(see more|আরও দেখুন|আরো দেখুন)$/i,"").replace(/\s*(see less|কম দেখুন)$/i,"").trim();
@@ -138,7 +151,7 @@ async function findVideo(v,post,link){
 }
 // The exact time and address of the post, which the page knows but shows only under the mouse.
 async function findMeta(post){
- if(X)return{};const mark=crypto.randomUUID();post.setAttribute("data-dossier-m",mark);
+ if(X||Y)return{};const mark=crypto.randomUUID();post.setAttribute("data-dossier-m",mark);
  try{const m=await send({do:"findMeta",mark}),o={},d=m?.time?new Date(m.time*1000):null,p=n=>String(n).padStart(2,"0");if(d&&d<=Date.now()+864e5){o.date=`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;o.time=p(d.getHours())+":"+p(d.getMinutes())}if(m?.url)o.link=postLink(m.url);return o}finally{post.removeAttribute("data-dossier-m")}
 }
 const calm=ms=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(r,ms))));
@@ -208,6 +221,7 @@ const load=src=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>ok(i);i.one
 // The picture the browser has already shown. If it cannot be read, the part of the screen that shows it is used.
 async function picture(img){
  if(isFilm(img)){try{if(img.tagName!=="VIDEO")throw 0;for(let i=0;i<20&&img.readyState<2&&!img.poster;i++)await new Promise(f=>setTimeout(f,150));const c=document.createElement("canvas");c.width=img.videoWidth;c.height=img.videoHeight;if(c.width){c.getContext("2d").drawImage(img,0,0);return c.toDataURL("image/jpeg",.92)}}catch(e){}const p=X&&(img.poster||img.querySelector("img")?.src);if(p){const a=await send({do:"image",url:p});if(a?.url)return a.url}}
+ else if(Y){for(const n of["maxresdefault","hqdefault"]){const a=await send({do:"image",url:img.src.replace("hqdefault",n)});if(a?.url)return a.url}return null}
  else if(X){const u=new URL(img.currentSrc||img.src);if(u.searchParams.has("name")){u.searchParams.set("name","large");const a=await send({do:"image",url:u.href});if(a?.url)return a.url}}
  else try{const r=await fetch(img.currentSrc||img.src,{cache:"force-cache",credentials:"omit"}),b=await r.blob();if(r.ok&&/^image\//.test(b.type)&&b.size<8e6)return asData(b)}catch(e){}
  if(img.tagName==="IMG"){const a=await send({do:"image",url:img.currentSrc||img.src});if(a?.url)return a.url}
@@ -241,7 +255,7 @@ ul{margin:0;padding:10px 12px 10px 28px;background:var(--f);border-radius:12px;d
 footer{padding:12px 18px 14px;border-top:1px solid var(--l);display:grid;gap:8px}.row{display:flex;gap:8px}.go{flex:1;border:0;background:var(--s);color:var(--st);border-radius:11px;height:42px;font-weight:600;cursor:pointer}.go:disabled{opacity:.55;cursor:default}.soft{border:0;background:var(--f);color:var(--t);border-radius:11px;height:42px;padding:0 14px;cursor:pointer}.tiny{border:0;background:none;color:var(--m);font-size:12.5px;text-decoration:underline;cursor:pointer;padding:2px;justify-self:start}[hidden]{display:none!important}`);
 root.adoptedStyleSheets=[css];
 const ring=h("div",{className:"ring",hidden:true}),pill=h("div",{className:"pill",role:"status",hidden:true});root.append(ring,pill);
-const show=()=>{host.classList.toggle("dark",document.documentElement.classList.contains("__fb-dark-mode")||X&&/^rgba?\((\d|[1-4]\d),/.test(getComputedStyle(document.body).backgroundColor));if(!host.isConnected)document.documentElement.append(host)};
+const show=()=>{host.classList.toggle("dark",document.documentElement.classList.contains("__fb-dark-mode")||document.documentElement.hasAttribute("dark")||X&&/^rgba?\((\d|[1-4]\d),/.test(getComputedStyle(document.body).backgroundColor));if(!host.isConnected)document.documentElement.append(host)};
 let pillEnd=0,card=null,cardEnd=0;
 const closeCard=()=>{clearTimeout(cardEnd);card?.remove();card=null;tidy()};
 const tell=(s,btn,ms)=>{show();clearTimeout(pillEnd);pill.replaceChildren(h("span",{},s),...(btn?[btn]:[]));pill.hidden=false;if(ms)pillEnd=setTimeout(()=>{pill.hidden=true;tidy()},ms)};
@@ -292,7 +306,7 @@ function closePanel(){if(!S)return;S.stop=true;clearInterval(S.tick);S.panel.rem
 function take(r){
  const s=S;s.r=r;
  for(const k of["who","text","date","time"]){const v=r.post[k];if(v&&!s.own.has(k)&&(k!=="text"||v.length>s.text.value.length)&&s[k].value!==v)s[k].value=v}
- for(const k of["like","com","share","views","link"])if(r.post[k]&&!(k==="link"&&s.meta))s.v[k]=r.post[k];
+ for(const k of["like","com","share","views","link","title","profile"])if(r.post[k]&&!(k==="link"&&s.meta))s.v[k]=r.post[k];
  let more=false;for(const c of r.post.comments)if(!s.cut.has(key(c))&&!s.notes.has(key(c))){s.notes.set(key(c),c);more=true}
  if(more||!s.noteBox.childElementCount)drawNotes();addPics([...r.pics,...r.vids]);hints();
 }
@@ -380,18 +394,19 @@ async function begin(){
  if(hint?.src)el=[...document.images].find(i=>i.currentSrc===hint.src||i.src===hint.src);
  if(!el&&hint?.link)el=[...document.links].find(a=>a.href===hint.link);
  if(!el&&hint?.sel)el=getSelection().anchorNode?.parentElement;
+ if(!el&&Y)el=document.querySelector("ytd-watch-flexy #primary,ytd-reel-video-renderer");
  if(!el&&X&&postLink(location.href))el=[...document.querySelectorAll("article a[href*='/status/']")].find(a=>postLink(a.href)===postLink(location.href));
- if(!el&&!X){const m=[...document.querySelectorAll('[role="dialog"]')].filter(d=>seen(d)&&d.querySelector(MSG)).pop()||(postLink(location.href)?document.querySelector('[role="main"]'):null);el=m?.querySelector(MSG)||(VIEWER.test(location.pathname)?document.querySelector(BIG+",video"):null)}
+ if(!el&&!X&&!Y){const m=[...document.querySelectorAll('[role="dialog"]')].filter(d=>seen(d)&&d.querySelector(MSG)).pop()||(postLink(location.href)?document.querySelector('[role="main"]'):null);el=m?.querySelector(MSG)||(VIEWER.test(location.pathname)?document.querySelector(BIG+",video"):null)}
  const post=el&&postAt(el);post?openPanel(post):pick();
 }
 window.dossierPick=begin;
 
 // The Save button on a post. It only finds where the post is; the post is read when the button is clicked.
-let fabKnown=false,fabPost=null,fabWait=0,fabHide=0;const jobs=new Map,saved=new WeakMap,sign=p=>clean((p.querySelector(MSG)||p.querySelector(NAME+",h2,h3,h4"))?.textContent).slice(0,60);
+let fabKnown=false,fabPost=null,fabWait=0,fabHide=0;const jobs=new Map,saved=new WeakMap,sign=p=>Y?postLink(location.href):clean((p.querySelector(MSG)||p.querySelector(NAME+",h2,h3,h4"))?.textContent).slice(0,60);
 // The same keys the app makes from what it holds. The words are a second way, for when Facebook hides the link.
 const linkKey=u=>u.replace(/^https?:\/\/(www\.|m\.|web\.)?/i,"").replace(/\/$/,"").toLowerCase(),wordKey=(who,t)=>{const l=(t||"").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu,"").slice(0,40);return l.length<15?"":who.trim().toLowerCase()+"|"+l};
 function known(p){
- if(saved.has(p)&&saved.get(p)===sign(p))return true;if(!marks.size||p===document.body)return false;if(X){const a=[...p.querySelectorAll("a[href*='/status/'] time")][0]?.closest("a"),u=postLink(a?.href||location.href);return!!u&&marks.has(linkKey(u))}
+ if(saved.has(p)&&saved.get(p)===sign(p))return true;if(!marks.size||p===document.body)return false;if(Y)return marks.has(linkKey(postLink(location.href)));if(X){const a=[...p.querySelectorAll("a[href*='/status/'] time")][0]?.closest("a"),u=postLink(a?.href||location.href);return!!u&&marks.has(linkKey(u))}
  const who=text(p.querySelector(NAME+",h2,h3,h4")?.querySelector("strong")||p.querySelector(NAME)).split("\n")[0],k=wordKey(who,[...p.querySelectorAll(MSG)].map(words).find(Boolean)?.replace(/(…|\.\.\.)?\s*(see more|আরও দেখুন|আরো দেখুন)$/i,""));if(k&&marks.has(k))return true;
  for(const a of p.querySelectorAll("a[href]")){if(a.closest(ART)&&isNote(a.closest(ART)))continue;const u=postLink(a.href);if(u&&/\/posts\/|permalink|story|videos|reel/.test(u))return marks.has(linkKey(u))}return false;
 }
@@ -406,7 +421,7 @@ function placeFab(){
 }
 function hover(x,y){
  if(!live()){fabOn=false;host.remove();return}if(!fabOn||picking||S)return;const t=document.elementFromPoint(x,y);if(t===host){clearTimeout(fabHide);fabHide=0;return}
- let p=fabPost&&fabPost!==document.body&&fabPost.contains(t)?fabPost:postAt(t);if(p&&!p.querySelector(NAME+",h2,h3,h4"))p=null;
+ let p=fabPost&&fabPost!==document.body&&fabPost.contains(t)?fabPost:postAt(t);if(p&&!Y&&!p.querySelector(NAME+",h2,h3,h4"))p=null;
  if(!p){if(fabPost&&!fabHide)fabHide=setTimeout(()=>{fabHide=0;hideFab()},500);return}
  clearTimeout(fabHide);fabHide=0;if(p!==fabPost||!fabKnown)fabKnown=known(p);fabPost=p;label();show();fab.hidden=false;placeFab();
 }

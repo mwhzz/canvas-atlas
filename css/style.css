@@ -175,3 +175,15 @@ dialog footer .again{order:-1;margin-right:auto;padding:0 11px;margin-left:-11px
 dialog details summary{cursor:pointer;font-size:13px;color:var(--mute);padding:3px 0}dialog details[open]{display:grid;gap:11px}dialog details label{margin-top:7px}
 input[type=number]{appearance:textfield;-moz-appearance:textfield}input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{appearance:none;margin:0}
 @media(max-width:759px){#pages button{padding:0 8px}}
+/* Finding a lost card */
+#finder{position:fixed;left:22px;bottom:76px;width:min(340px,calc(100vw - 20px));max-height:min(520px,calc(100dvh - 170px));z-index:7;flex-direction:column;align-items:stretch;gap:4px;padding:8px;border-radius:18px;box-shadow:var(--lift)}
+.fq{display:flex;align-items:center;gap:8px;padding:0 0 0 8px;flex:none}.fq input{flex:1;min-width:0;border:0;background:none;outline:0;height:38px;font-size:15px;padding:0}
+#findQ::-webkit-search-cancel-button{display:none}
+#findList{overflow:auto;overscroll-behavior:contain}#findList h3{display:flex;gap:8px;font-size:12.5px;font-weight:500;color:var(--mute);padding:8px 8px 4px;margin:0}#findList h3 small{color:inherit}
+#findList button{display:flex;gap:10px;align-items:center;justify-content:flex-start;width:100%;height:auto;text-align:start;padding:8px;border-radius:11px;background:none;white-space:normal}#findList button:hover,#findList button:focus-visible{background:var(--soft)}
+#findList span{min-width:0;display:grid}#findList b,#findList small{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#findList small{color:var(--mute);font-weight:400}#findList>p{padding:6px 8px 8px}
+#lost{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:5;height:42px;padding:0 18px;border-radius:13px;box-shadow:var(--lift)}
+.node.found{animation:found 2.1s ease-out}@keyframes found{0%{outline:3px solid var(--orange);outline-offset:4px}35%{outline:4px solid var(--orange);outline-offset:14px}70%{outline:3px solid var(--orange);outline-offset:5px}100%{outline:3px solid transparent;outline-offset:5px}}.node.found{border-radius:18px}
+body:not([data-page=canvas]) :is(#finder,#lost){display:none}
+@media(max-width:759px){#finder{left:10px;bottom:calc(118px + env(safe-area-inset-bottom))}#lost{bottom:calc(122px + env(safe-area-inset-bottom));white-space:nowrap}}
+@media(prefers-reduced-motion:reduce){.node.found{animation-duration:.01s}}

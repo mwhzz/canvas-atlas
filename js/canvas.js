@@ -55,23 +55,23 @@ function drawView(){
  space.style.transform=`translate(${view.x}px,${view.y}px) scale(${view.z})`;
  const g=22*view.z*(view.z<.6?2:1);stage.style.backgroundSize=`${g}px ${g}px`;stage.style.backgroundPosition=`${view.x}px ${view.y}px`;
  if($("pc"))$("pc").textContent=Math.round(view.z*100)+"%";
- clearTimeout(drawView.t);drawView.t=setTimeout(()=>{try{localStorage.setItem(PREF,JSON.stringify(view))}catch(e){}},300);
+ clearTimeout(drawView.t);drawView.t=setTimeout(()=>{lost();try{localStorage.setItem(PREF,JSON.stringify(view))}catch(e){}},300);
 }
 function glide(){space.classList.add("glide");clearTimeout(glide.t);glide.t=setTimeout(()=>space.classList.remove("glide"),420)}
 function zoomTo(z,cx,cy){
  const r=stage.getBoundingClientRect();cx=(cx??r.left+r.width/2)-r.left;cy=(cy??r.top+r.height/2)-r.top;
- z=Math.max(.25,Math.min(2,z));view.x=cx-(cx-view.x)*z/view.z;view.y=cy-(cy-view.y)*z/view.z;view.z=z;drawView();
+ z=Math.max(.08,Math.min(2,z));view.x=cx-(cx-view.x)*z/view.z;view.y=cy-(cy-view.y)*z/view.z;view.z=z;drawView();
 }
 // Area of the stage that is not covered by the toolbar or the panel.
 function clear(){
  const s=stage.getBoundingClientRect(),m=innerWidth<760,p=!m&&!document.body.classList.contains("no-side")?$("side").offsetWidth+24:20;
- return{l:m?16:90,t:78,r:s.width-p,b:s.height-(m?84:40)};
+ return{l:m?16:find.open?384:90,t:78,r:s.width-p,b:s.height-(m?84:40)};
 }
 function fit(list){
  const l=Array.isArray(list)&&list.length?list:db.notes;if(!l.length)return;
  const b=l.map(n=>[n.x,n.y,n.x+wOf(n),n.y+(elOf(n.id)?.offsetHeight||160)]),c=clear();
  const x=Math.min(...b.map(v=>v[0])),y=Math.min(...b.map(v=>v[1])),w=Math.max(...b.map(v=>v[2]))-x,h=Math.max(...b.map(v=>v[3]))-y;
- view.z=Math.max(.25,Math.min(1,(c.r-c.l)/w,(c.b-c.t)/h));
+ view.z=Math.max(.08,Math.min(1,(c.r-c.l)/w,(c.b-c.t)/h));
  view.x=c.l+(c.r-c.l-w*view.z)/2-x*view.z;view.y=c.t+(c.b-c.t-h*view.z)/2-y*view.z;glide();drawView();
 }
 function focusNode(id){

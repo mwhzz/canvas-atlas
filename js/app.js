@@ -20,9 +20,9 @@ function drawBars(){
  $("panelBtn").innerHTML=icon("side");$("setBtn").innerHTML=icon("gear");
  const n=db.posts.reduce((a,p)=>a+score(p),0);$("total").innerHTML=n?`<b class="orb"></b>${short(n)} ${MEAS()}`:"";
  $("tools").innerHTML=TOOLS.map(t=>t?`<button class="${t[0]===tool?"on":""}" data-act="tool" data-v="${t[0]}" aria-label="${t[1]}" data-hint="${t[1]}" data-key="${t[2]}">${icon(t[0])}</button>`:"<hr>").join("");
- $("zoom").innerHTML=`<button class="ghost" data-act="zoomMenu" aria-haspopup="menu" aria-label="Zoom"><span id="pc">${Math.round(view.z*100)}%</span>${icon("down")}</button><hr><button class="ghost sq" data-act="undo" aria-label="Undo" title="Undo (Ctrl+Z)"${past.length?"":" disabled"}>${icon("undo")}</button><button class="ghost sq" data-act="redo" aria-label="Redo" title="Redo (Ctrl+Y)"${future.length?"":" disabled"}>${icon("redo")}</button>`;
+ $("zoom").innerHTML=`<button class="ghost" data-act="zoomMenu" aria-haspopup="menu" aria-label="Zoom"><span id="pc">${Math.round(view.z*100)}%</span>${icon("down")}</button><hr><button class="ghost" data-act="find" title="Find a card (F)">${icon("search")}<span>Find</span></button><hr><button class="ghost sq" data-act="undo" aria-label="Undo" title="Undo (Ctrl+Z)"${past.length?"":" disabled"}>${icon("undo")}</button><button class="ghost sq" data-act="redo" aria-label="Redo" title="Redo (Ctrl+Y)"${future.length?"":" disabled"}>${icon("redo")}</button>`;
 }
-function render(){drawBars();drawCanvas();page==="library"?drawLibrary():page==="world"?openWorld():page==="case"?drawCase():drawPanel()}
+function render(){drawBars();drawCanvas();if(page!=="canvas")findBox(false);else if(find.open)findRows();lost();page==="library"?drawLibrary():page==="world"?openWorld():page==="case"?drawCase():drawPanel()}
 
 // Menu, toast and tooltip
 let menuFns=[];
@@ -98,7 +98,7 @@ const ACT={
  dropItem:(e,id)=>change(()=>nodeOf(id).items.splice(+e.dataset.i,1)),
  addImage(e,id){pickImages(f=>addImages(f,id))},
  editPost:e=>postForm(+e.dataset.id),deletePost:e=>deletePost(+e.dataset.id),
- locate(e){const id=+e.dataset.id;if(dlg.open)dlg.close();if(page!=="canvas")go("canvas");let n=db.notes.find(n=>n.pid===id);if(!n)change(()=>{n=place({pid:id});joinRoots(n)});if(innerWidth<760)document.body.classList.add("no-side");focusNode(n.id)}
+ locate(e){const id=+e.dataset.id;if(dlg.open)dlg.close();if(page!=="canvas")go("canvas");let n=db.notes.find(n=>n.pid===id);if(!n)change(()=>{n=place({pid:id});joinRoots(n)});if(innerWidth<760)document.body.classList.add("no-side");focusNode(n.id);flash(n.id)}
 };
 document.addEventListener("click",e=>{
  const b=e.target.closest("[data-act]");
@@ -136,6 +136,7 @@ addEventListener("keydown",e=>{
  if(e.code==="Space"&&!e.target.closest("button,a")){e.preventDefault();if(!heldTool&&tool!=="hand"){heldTool=tool;tool="hand";drawBars()}return}
  if((e.key==="Delete"||e.key==="Backspace")&&sel){e.preventDefault();removeNode(sel);return}
  if(e.code==="KeyD"&&!e.repeat){toggleTheme();return}
+ if(e.code==="KeyF"&&!e.repeat){e.preventDefault();findBox(true);return}
  const t=!e.repeat&&TOOLS.find(t=>t&&"Key"+t[2]===e.code);if(t){e.preventDefault();hideMenu();useTool(t[0])}
 });
 addEventListener("keyup",e=>{if(e.code==="Space"&&heldTool){tool=heldTool;heldTool=null;drawBars()}});

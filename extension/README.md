@@ -1,6 +1,6 @@
 # Save to Dossier
 
-Saves one post from Facebook or X, with its pictures, video and the comments you have open, to Dossier. Works in Chrome and Edge on a computer.
+Saves one post from Facebook, X or YouTube, with its pictures, video and the comments you have open, to Dossier. Works in Chrome and Edge on a computer.
 
 ## Add it
 
@@ -13,7 +13,7 @@ If you open Dossier from `index.html` on your computer instead of the live site,
 
 ## Use it
 
-Move the mouse over a post on Facebook or X. A **Save** button appears near its top right corner.
+Move the mouse over a post on Facebook or X, or a video on YouTube. A **Save** button appears near its top right corner.
 
 - **Save** keeps the whole post in one click: text, pictures, video, date, counts and the comments that are open. You stay on the page.
 - **⋯** opens a panel where you can check and correct everything first. "See more", comments and pictures you open on the post are added while it is open.
@@ -26,6 +26,10 @@ After saving, a small window lets you choose a topic, move the post to another c
 
 **Screenshots:** choose **Turn on screenshots** on the extension's options page. Chrome asks for access to all sites, because it has no smaller permission for this. It is used only for the post you save. A post longer than the screen is taken in up to four parts, so the page moves for a moment.
 
+**YouTube:** keeps the title, channel, description, date, counts, picture and the comments that are on the screen. The video file itself is not saved.
+
+**Documents:** on any page, click the extension's icon. It lists the PDF, Word, Excel, PowerPoint and similar files linked there, and Google Docs. Tick the ones you want, then save them in Dossier or download them. The page is looked at only when you open that window.
+
 **Videos:** the post is saved first and its video is added when it is ready. Many videos come as separate picture and sound files; these are joined into one MP4 without losing quality. If the video files cannot be reached, the video is played once from the start and recorded, so a one minute video takes one minute. Keep it on the screen until then. Files up to 400 MB and recordings up to 15 minutes are kept.
 
 If something is not read, press **Something missing?**. It copies the shape of the post, without names or text, so the cause can be found.
@@ -34,7 +38,7 @@ After an update, press the reload arrow on the extensions page. Open Facebook an
 
 ## What it does and does not do
 
-- It runs on Facebook and X pages to show the Save button. Until you click, it only looks for where a post is, and sends nothing. While it is on, it remembers the addresses of videos that play in your tabs, so it can find the one you save. They stay in memory and are gone when the tab or the browser is closed.
+- It runs on Facebook, X and YouTube pages to show the Save button. Until you click, it only looks for where a post is, and sends nothing. While it is on, it remembers the addresses of videos that play in your tabs, so it can find the one you save. They stay in memory and are gone when the tab or the browser is closed.
 - It reads only the post you pick. One click on Save also opens that post's "See more", so the text is complete. It does not load comments or collect in the background. For the date, link and video it also looks at what Facebook has already loaded into the page. If a video is not there, it asks Facebook for that video's own page once.
 - It refuses posts marked as not public, and asks you when it cannot tell.
 - Nothing is sent to a server. The post goes from the browser to your own copy of Dossier. Videos are downloaded from the video server of Facebook or X when you save. Pictures come from the copy the browser already has where possible, otherwise they are loaded again from the picture server of that site.

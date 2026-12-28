@@ -6,7 +6,7 @@ guide = """Save to Dossier
 
 বাংলা
 -----
-ফেসবুক ও X (Twitter)-এর পাবলিক পোস্ট এক ক্লিকে Dossier-এ সেভ করে। কম্পিউটারের Chrome বা Edge লাগবে।
+ফেসবুক, X (Twitter) ও YouTube-এর পাবলিক পোস্ট, আর যেকোনো পেজের ডকুমেন্ট এক ক্লিকে Dossier-এ সেভ করে। কম্পিউটারের Chrome বা Edge লাগবে।
 
 ইনস্টল:
 1. এই zip ফাইলে ডান ক্লিক করে Extract All চাপুন। ফোল্ডারটা এমন জায়গায় রাখুন যেখান থেকে মুছবেন না।
@@ -16,7 +16,8 @@ guide = """Save to Dossier
 5. Dossier খুলুন: https://mwhzz.github.io/canvas-atlas/
 
 ব্যবহার:
-ফেসবুক বা X-এ একটি পাবলিক পোস্টের ওপর মাউস নিন, তারপর Save চাপুন।
+ফেসবুক, X বা YouTube-এ একটি পাবলিক পোস্ট বা ভিডিওর ওপর মাউস নিন, তারপর Save চাপুন।
+ডকুমেন্ট নিতে যেকোনো পেজে এক্সটেনশনের আইকনে ক্লিক করুন।
 চালু বা বন্ধ করতে এক্সটেনশনের আইকনে ক্লিক করে ওপরের সুইচ চাপুন।
 
 মনে রাখুন:
@@ -25,7 +26,7 @@ guide = """Save to Dossier
 
 English
 -------
-Saves public posts from Facebook and X to Dossier in one click. Needs Chrome or Edge on a computer.
+Saves public posts from Facebook, X and YouTube, and documents from any page, to Dossier in one click. Needs Chrome or Edge on a computer.
 
 Install:
 1. Right-click this zip and choose Extract All. Keep the folder somewhere you will not delete it.
@@ -35,7 +36,8 @@ Install:
 5. Open Dossier: https://mwhzz.github.io/canvas-atlas/
 
 Use:
-On Facebook or X, move the mouse over a public post and press Save.
+On Facebook, X or YouTube, move the mouse over a public post or video and press Save.
+For documents, click the extension's icon on any page.
 To turn it on or off, click the extension's icon and use the switch at the top.
 
 Good to know:
