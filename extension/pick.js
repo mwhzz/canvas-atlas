@@ -63,6 +63,7 @@ function read(post){
  const words=text(msg).replace(/(…|\.\.\.)?\s*(see more|আরও দেখুন|আরো দেখুন)$/i,"").replace(/\s*(see less|কম দেখুন)$/i,"").trim();
  const name=all('[data-ad-rendering-role="profile_name"]')[0]||all("h2,h3,h4").find(h=>h.querySelector("a,strong")&&text(h));
  const who=text(name?.querySelector("strong")||name?.querySelector("a")||name).split("\n")[0].slice(0,120);
+ const person=/\/profile\.php|\/people\/|\/user\//.test((name?.querySelector("a")||name?.closest("a"))?.href||"");
  // A post's own link comes before the links of its photos.
  const as=all("a[href]").filter(a=>!msg?.contains(a)),links=as.map(a=>postLink(a.href)).filter(Boolean),rank=u=>/\/posts\/|permalink|story/.test(u)?0:/videos|reel|watch/.test(u)?1:2;
  const here=postLink(location.href),link=(here&&!post.matches(UNIT)?here:"")||links.sort((a,b)=>rank(a)-rank(b))[0]||"";
@@ -71,7 +72,7 @@ function read(post){
  const tip=[...document.querySelectorAll('[role="tooltip"]')].map(text).find(s=>dateOf(s)&&/\d{4}|[০-৯]{4}/.test(s));
  if(tip&&as.some(a=>a.matches(":hover")||a.getAttribute("aria-describedby"))){date=dateOf(tip);time=timeOf(tip)}
  // Who can see it, from the label of the small icon beside the date.
- const mark=all("[aria-label],svg title").map(e=>clean(e.getAttribute("aria-label")||e.textContent)).filter(s=>/^shared with|শেয়ার করা হয়েছে|এর সাথে শেয়ার/i.test(s)).join(" ");
+ const mark=all("[aria-label],svg title").map(e=>clean(e.getAttribute("aria-label")||e.textContent)).filter(s=>/^shared with|শেয়ার করা হয়েছে|এর সাথে শেয়ার|^(public|friends|your friends|only me|custom|পাবলিক|বন্ধুরা|শুধু আমি)$/i.test(s)).join(" ");
  const open=!mark?"unknown":/public|পাবলিক|সবাই|সর্বজনীন/i.test(mark)?"public":"private";
  const N="([\\d০-৯][\\d০-৯.,]*\\s*[KMB]?)",count={},lines=(post.innerText||"").split("\n").map(clean),took=(k,v)=>{if(v&&!count[k])count[k]=v.trim()};
  const skip=new Set([...text(msg).split("\n").map(clean),...inner.flatMap(a=>text(a).split("\n").map(clean))]);
@@ -80,16 +81,30 @@ function read(post){
   took("com",new RegExp(`^${N}\\s*(comments?|টি কমেন্ট|টি মন্তব্য|কমেন্ট|মন্তব্য)$`,"i").exec(l)?.[1]);took("share",new RegExp(`^${N}\\s*(shares?|টি শেয়ার|শেয়ার)$`,"i").exec(l)?.[1]);took("views",new RegExp(`^${N}\\s*(views?|plays?|ভিউ)$`,"i").exec(l)?.[1]);
  });
  const big=VIEWER.test(location.pathname)?[...document.querySelectorAll(BIG)].filter(seen):[],pics=big.length?big:all("img").filter(i=>{const r=i.getBoundingClientRect();return i.complete&&r.width>=140&&r.height>=100&&i.naturalWidth>=140&&!msg?.contains(i)&&/^https:/.test(i.currentSrc||i.src)});
+ // Some posts show only a number beside each icon.
+ const ACTS={like:/^(like|remove like|লাইক|পছন্দ)/i,com:/^(leave a comment|comment|কমেন্ট|মন্তব্য)/i,share:/^(share|send this to|শেয়ার)/i},acts=all('[role="button"][aria-label]').filter(e=>!e.closest(ART)||!isNote(e.closest(ART))).map(e=>[e,Object.keys(ACTS).find(k=>ACTS[k].test(e.getAttribute("aria-label")))]).filter(a=>a[1]);
+ for(const[e,k]of acts){let b=e;while(b.parentElement&&b.parentElement!==post&&post.contains(b.parentElement)&&!acts.some(([x])=>x!==e&&b.parentElement.contains(x)))b=b.parentElement;const t=text(b).split("\n").map(clean).filter(Boolean);took(k,t.find(x=>new RegExp(`^${N}$`,"i").test(x)))}
  const vids=all("video").filter(seen),left=all("div,span").map(e=>e.childElementCount?"":clean(e.textContent)).find(s=>/^\+\s?[\d০-৯]+$/.test(s))||"";
- return{more:!!more,open,vids,left,pics:pics.filter((p,i)=>pics.findIndex(q=>q.src===p.src)===i).slice(0,10),post:{text:words,who,link,date,time,...count,comments:inner.filter(a=>isNote(a)&&seen(a)).map(note).filter(c=>c.text).slice(0,300)}};
+ return{more,open,person,vids,left,pics:pics.filter((p,i)=>pics.findIndex(q=>q.src===p.src)===i).slice(0,10),post:{text:words,who,link,date,time,...count,comments:inner.filter(a=>isNote(a)&&seen(a)).map(note).filter(c=>c.text).slice(0,300)}};
 }
 
 const asData=b=>new Promise((ok,no)=>{const r=new FileReader;r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(b)});
+// The address of the video on the screen, or nothing when it cannot be told for sure.
+async function findVideo(v,post,link){
+ const mark=crypto.randomUUID();v.setAttribute("data-dossier-v",mark);post?.setAttribute("data-dossier-p","");
+ try{return(await send({do:"findVideo",mark,id:/\/(?:videos|reel)\/(?:[^/]+\/)?(\d{6,})|[?&]v=(\d{6,})/.exec(link||"")?.slice(1).find(Boolean)}))?.url||""}finally{v.removeAttribute("data-dossier-v");post?.removeAttribute("data-dossier-p")}
+}
+async function getVideos(urls,onText){
+ const out=[];for(const url of urls){if(!url)continue;const j=await send({do:"loadVideo",url});if(!j?.id)continue;
+  for(;;){await new Promise(f=>setTimeout(f,400));const s=await send({do:"loading",id:j.id});if(!s||s.error)break;if(s.done){out.push({id:j.id});break}onText(say("Video ","ভিডিও ")+(s.total?Math.floor(s.got/s.total*100)+"%":(s.got/1048576).toFixed(1)+" MB"))}}
+ return out;
+}
 const load=src=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>ok(i);i.onerror=no;i.src=src});
 // The picture the browser has already shown. If it cannot be read, the part of the screen that shows it is used.
 async function picture(img){
  if(img.tagName==="VIDEO"){try{const c=document.createElement("canvas");c.width=img.videoWidth;c.height=img.videoHeight;if(c.width){c.getContext("2d").drawImage(img,0,0);return c.toDataURL("image/jpeg",.92)}}catch(e){}}
  else try{const r=await fetch(img.currentSrc||img.src,{cache:"force-cache",credentials:"omit"}),b=await r.blob();if(r.ok&&/^image\//.test(b.type)&&b.size<8e6)return asData(b)}catch(e){}
+ if(img.tagName==="IMG"){const a=await send({do:"image",url:img.currentSrc||img.src});if(a?.url)return a.url}
  try{
   const r=img.getBoundingClientRect(),x=Math.max(0,r.left),y=Math.max(0,r.top),w=Math.min(innerWidth,r.right)-x,h=Math.min(innerHeight,r.bottom)-y;if(w<80||h<80)return null;
   host.style.visibility="hidden";await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));const s=await send({do:"shot"});host.style.visibility="";if(!s?.url)return null;
@@ -105,6 +120,7 @@ css.replaceSync(`:host{all:initial;--b:#fff;--t:#0b0b0b;--m:#66666a;--l:#e4e4e3;
 *{box-sizing:border-box;font:400 14px/1.45 system-ui,"Segoe UI","Noto Sans Bengali",sans-serif}
 .ring{position:fixed;border:3px solid #ff7a33;border-radius:12px;pointer-events:none;z-index:2147483646}
 .pill{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:2147483647;background:#0b0b0b;color:#fff;padding:12px 18px;border-radius:14px;box-shadow:0 8px 30px #0006;max-width:min(560px,90vw);font-weight:500;font-size:15px;display:flex;gap:14px;align-items:center}.pill button{background:#ffffff24;color:#fff;border:0;border-radius:9px;padding:7px 12px;cursor:pointer;white-space:nowrap;font-weight:500}
+.fab{position:fixed;z-index:2147483645;display:flex;border-radius:11px;overflow:hidden;box-shadow:0 2px 10px #0007,0 0 0 1px #ffffff30;background:#0b0b0b}.fab button{border:0;background:none;color:#fff;height:34px;padding:0 12px 0 9px;font-weight:600;font-size:14px;display:flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}.fab button+button{padding:0 10px;border-left:1px solid #ffffff2e}.fab button:hover{background:#ffffff1f}.fab button:disabled{cursor:default}.fab i{width:18px;height:18px;flex:none;background:#ff7a33;clip-path:path("M2 1h7l2.500 3H11a6.500 6.500 0 0 1 0 13H2z")}
 .panel{position:fixed;top:68px;right:16px;width:min(370px,calc(100vw - 32px));max-height:calc(100vh - 84px);z-index:2147483647;background:var(--b);color:var(--t);border-radius:18px;box-shadow:0 12px 48px #0005,0 0 0 1px var(--l);display:flex;flex-direction:column}
 header{display:flex;align-items:center;justify-content:space-between;padding:14px 12px 8px 18px}header b{font-size:17px;font-weight:600}
 .body{overflow:auto;overscroll-behavior:contain;padding:4px 18px 14px;display:grid;gap:12px;flex:1;min-height:0}
@@ -121,10 +137,10 @@ const ring=h("div",{className:"ring",hidden:true}),pill=h("div",{className:"pill
 const show=()=>{host.classList.toggle("dark",document.documentElement.classList.contains("__fb-dark-mode"));if(!host.isConnected)document.documentElement.append(host)};
 let pillEnd=0;
 const tell=(s,btn,ms)=>{show();clearTimeout(pillEnd);pill.replaceChildren(h("span",{},s),...(btn?[btn]:[]));pill.hidden=false;if(ms)pillEnd=setTimeout(()=>{pill.hidden=true;tidy()},ms)};
-const tidy=()=>{if(!picking&&!S&&pill.hidden)host.remove()};
+const tidy=()=>{if(!picking&&!S&&pill.hidden&&!fabOn)host.remove()};
 
 // Step 1: point at a post.
-let picking=false,now=null,xy=[0,0],S=null;
+let picking=false,now=null,xy=[0,0],S=null,fabOn=false;
 const draw=e=>{const r=e?.isConnected&&e!==document.body&&e.getBoundingClientRect();ring.hidden=!r;if(r)Object.assign(ring.style,{left:r.left-3+"px",top:r.top-3+"px",width:r.width+6+"px",height:r.height+6+"px"})};
 const look=()=>{now=postAt(document.elementFromPoint(...xy));draw(now)};
 const move=e=>{xy=[e.clientX,e.clientY];look()};
@@ -148,8 +164,8 @@ const key=c=>c.name+"\n"+c.text;
 function openPanel(post){
  const r=read(post);
  if(r.open==="private")return pick(say("That post is not public, so it cannot be saved.","ওই পোস্টটি পাবলিক নয়, তাই সেভ করা যাবে না।"));
- endPick();closePanel();
- const s=S={el:post,v:{},own:new Set,notes:new Map,cut:new Set,pics:[],seen:new Set,kind:"company",busy:false,r};
+ endPick();closePanel();hideFab();
+ const s=S={el:post,v:{},own:new Set,notes:new Map,cut:new Set,pics:[],seen:new Set,kind:r.person?"person":"company",busy:false,r};
  const field=(k,label,o={},tag="input")=>h("label",{},h("span",{},label),s[k]=h(tag,{autocomplete:"off",dir:"auto",...o,oninput:()=>{s.own.add(k);hints()}}));
  const kind=(k,t)=>h("button",{type:"button","aria-pressed":String(s.kind===k),onclick:e=>{s.kind=k;[...e.currentTarget.parentElement.children].forEach(b=>b.setAttribute("aria-pressed",String(b===e.currentTarget)))}},t);
  s.panel=h("section",{className:"panel",role:"dialog","aria-label":say("Save to Dossier","Dossier-এ সেভ")},
@@ -181,7 +197,7 @@ function watch(){
 }
 async function addPics(l){
  const s=S;for(const i of l){const k=i.tagName==="VIDEO"?"video"+(s.r.vids.indexOf(i)):i.currentSrc||i.src;if(s.seen.has(k)||s.pics.length>=10)continue;s.seen.add(k);
-  const p={data:null};s.pics.push(p);p.wait=picture(i).then(d=>{p.data=d;if(!d){s.pics.splice(s.pics.indexOf(p),1);s.missed=(s.missed||0)+1}if(S===s){drawPics();hints()}});await p.wait}
+  const p={data:null};if(i.tagName==="VIDEO")p.src=findVideo(i,s.el,s.v.link||s.r.post.link);s.pics.push(p);p.wait=picture(i).then(d=>{p.data=d;if(!d){s.pics.splice(s.pics.indexOf(p),1);s.missed=(s.missed||0)+1}if(S===s){drawPics();hints()}});await p.wait}
 }
 const drawPics=()=>S.picBox.replaceChildren(...S.pics.filter(p=>p.data).map(p=>h("div",{},h("img",{src:p.data,alt:""}),h("button",{type:"button",className:"x","aria-label":say("Remove picture","ছবি সরান"),onclick:()=>{S.pics.splice(S.pics.indexOf(p),1);drawPics()}},"×"))));
 function drawNotes(){
@@ -196,22 +212,23 @@ function hints(){
  if(!s.date.value)l.push(say("No date yet. Rest the mouse on the time of the post, or type it.","তারিখ পাওয়া যায়নি। পোস্টের সময়ের ওপর মাউস রাখুন, অথবা লিখে দিন।"));
  if(r.left)l.push(say(`${r.left} more pictures. Open one on the post, then add it here.`,`আরও ${r.left}টি ছবি আছে। পোস্টে একটি খুলে এখানে যোগ করুন।`));
  if(s.missed)l.push(say("Some pictures could not be read. Drag them into Dossier after saving.","কিছু ছবি পড়া যায়নি। সেভ করার পর সেগুলো টেনে Dossier-এ নিন।"));
- if(r.vids.length)l.push(say("Videos are saved as one still picture.","ভিডিওর শুধু একটি স্থির ছবি সেভ হয়।"));
  if(s.v.com&&!/^[0০]/.test(s.v.com)&&!s.notes.size)l.push(say(`${s.v.com} comments. Open the ones you want on the post and they are added here.`,`${s.v.com}টি কমেন্ট আছে। যেগুলো চান পোস্টে খুলুন, এখানে যোগ হয়ে যাবে।`));
  if(s.last!==l.join()){s.last=l.join();s.hint.replaceChildren(...l.map(t=>h("li",{},t)))}
  const v=s.v;s.nums.textContent=[v.like&&say(v.like+" likes",v.like+" লাইক"),v.com&&say(v.com+" comments",v.com+" কমেন্ট"),v.share&&say(v.share+" shares",v.share+" শেয়ার"),v.views&&say(v.views+" views",v.views+" ভিউ")].filter(Boolean).join(" · ");
 }
+const NOVID=()=>say("The video itself could not be read, so one still was kept. Open the video on its own page and save again.","আসল ভিডিওটি পড়া যায়নি, একটি স্থির ছবি রাখা হয়েছে। ভিডিওটি আলাদা পেজে খুলে আবার সেভ করুন।");
 async function save(direct){
  const s=S;if(!s||s.busy)return;s.err.textContent="";
  if(!s.who.value.trim()){s.err.textContent=say("Add who posted this.","কে পোস্ট করেছে লিখুন।");return s.who.focus()}
  if(!s.text.value.trim()&&!s.pics.length){s.err.textContent=say("Add some text or a picture first.","আগে কিছু লেখা বা ছবি দিন।");return s.text.focus()}
  s.busy=true;s.go.disabled=true;s.go.textContent=say("Saving…","সেভ হচ্ছে…");await Promise.all(s.pics.map(p=>p.wait));
- const a=await send({do:"save",post:{direct,kind:s.kind,...s.v,who:s.who.value.trim(),text:s.text.value.trim(),date:s.date.value,time:s.time.value,topic:s.topic.value.trim(),comments:[...s.notes.values()],images:s.pics.map(p=>p.data).filter(Boolean),missed:s.missed||0}});
+ const vids=s.pics.filter(p=>p.src),videos=await getVideos(await Promise.all(vids.map(p=>p.src)),t=>{s.go.textContent=t}),noVid=vids.length-videos.length;if(S!==s)return;s.go.textContent=say("Saving…","সেভ হচ্ছে…");
+ const a=await send({do:"save",post:{direct,kind:s.kind,...s.v,who:s.who.value.trim(),text:s.text.value.trim(),date:s.date.value,time:s.time.value,topic:s.topic.value.trim(),comments:[...s.notes.values()],videos,images:s.pics.map(p=>p.data).filter(Boolean),missed:s.missed||0}});
  if(S!==s)return;
  if(!a?.ok){s.busy=false;s.go.disabled=false;s.go.textContent=say("Save","সেভ");s.err.textContent=say("Could not save. Copy anything you typed, reload this page and try again.","সেভ হয়নি। কিছু লিখে থাকলে কপি করে রাখুন, পেজ রিলোড করে আবার চেষ্টা করুন।");return}
  closePanel();if(!direct)return tidy();
  const b=h("button",{type:"button",onclick:()=>{pill.hidden=true;tidy();send({do:"open"})}},say("Open Dossier","Dossier খুলুন"));
- tell(a.state==="old"?a.added?say(`Already saved. New comments added: ${a.added}.`,`আগেই সেভ করা ছিল। নতুন ${a.added}টি কমেন্ট যোগ হয়েছে।`):say("You already saved this post.","এই পোস্ট আগেই সেভ করা আছে।"):a.state==="saved"?say("Saved to Dossier.","Dossier-এ সেভ হয়েছে।"):say("Kept here. It goes into Dossier when you open it.","রাখা হয়েছে। Dossier খুললে সেখানে চলে যাবে।"),b,7000);
+ tell((a.state==="old"?a.added?say(`Already saved. New comments added: ${a.added}.`,`আগেই সেভ করা ছিল। নতুন ${a.added}টি কমেন্ট যোগ হয়েছে।`):a.video?say("Already saved. The video was added.","আগেই সেভ করা ছিল। ভিডিওটি যোগ হয়েছে।"):say("You already saved this post.","এই পোস্ট আগেই সেভ করা আছে।"):a.state==="saved"?say("Saved to Dossier.","Dossier-এ সেভ হয়েছে।"):say("Kept here. It goes into Dossier when you open it.","রাখা হয়েছে। Dossier খুললে সেখানে চলে যাবে।"))+(noVid?" "+NOVID():""),b,noVid?12000:7000);
 }
 // The shape of the post without its words, names or addresses, for finding out why something was not read.
 async function report(){
@@ -239,5 +256,51 @@ async function begin(){
  if(!el){const m=[...document.querySelectorAll('[role="dialog"]')].filter(d=>seen(d)&&d.querySelector(MSG)).pop()||(postLink(location.href)?document.querySelector('[role="main"]'):null);el=m?.querySelector(MSG)||(VIEWER.test(location.pathname)?document.querySelector(BIG+",video"):null)}
  const post=el&&postAt(el);post?openPanel(post):pick();
 }
-window.dossierPick=begin;begin();
+window.dossierPick=begin;
+
+// The Save button on a post. It only finds where the post is; the post is read when the button is clicked.
+let fabPost=null,fabBusy=false,fabWait=0,fabHide=0;
+const fabText=h("span"),fabMain=h("button",{type:"button",onclick:e=>{if(e.isTrusted&&fabPost)quick(fabPost)}},h("i"),fabText),fabMore=h("button",{type:"button",onclick:e=>{if(e.isTrusted&&fabPost&&!fabBusy){const p=fabPost;hideFab();openPanel(p)}}},"⋯"),fab=h("div",{className:"fab",hidden:true},fabMain,fabMore);root.append(fab);
+const label=()=>{fabText.textContent=say("Save","সেভ");fabMain.title=say("Save this post to Dossier","পোস্টটি Dossier-এ সেভ করুন");fabMore.title=say("Check it before saving","সেভের আগে দেখে নিন");fabMore.setAttribute("aria-label",fabMore.title)};
+const hideFab=()=>{fab.hidden=true;fabPost=null};
+function placeFab(){
+ if(!fabPost)return;if(!fabPost.isConnected)return hideFab();const whole=fabPost===document.body,r=whole?{top:60,bottom:innerHeight,right:innerWidth}:fabPost.getBoundingClientRect();
+ if(r.bottom<110||r.top>innerHeight-40)return hideFab();
+ // Left of the menu and close buttons that Facebook puts in the corner.
+ fab.style.right=innerWidth-r.right+100+"px";fab.style.top=Math.min(Math.max(r.top+14,64),r.bottom-46)+"px";
+}
+function hover(x,y){
+ if(!fabOn||fabBusy||picking||S)return;const t=document.elementFromPoint(x,y);if(t===host){clearTimeout(fabHide);fabHide=0;return}
+ let p=fabPost&&fabPost!==document.body&&fabPost.contains(t)?fabPost:postAt(t);if(p&&!p.querySelector(NAME+",h2,h3,h4"))p=null;
+ if(!p){if(fabPost&&!fabHide)fabHide=setTimeout(()=>{fabHide=0;if(!fabBusy)hideFab()},500);return}
+ clearTimeout(fabHide);fabHide=0;if(p!==fabPost){fabPost=p;label()}show();fab.hidden=false;placeFab();
+}
+addEventListener("mousemove",e=>{if(fabOn&&!fabWait){const x=e.clientX,y=e.clientY;fabWait=setTimeout(()=>{fabWait=0;hover(x,y)},80)}},{capture:true,passive:true});
+addEventListener("scroll",()=>{if(fabPost)placeFab()},{capture:true,passive:true});
+// One click: open the rest of this post's text, read the post, save it.
+async function quick(post){
+ if(fabBusy)return;fabBusy=true;fabMain.disabled=true;fabText.textContent=say("Saving…","সেভ হচ্ছে…");
+ const free=()=>{fabBusy=false;fabMain.disabled=false;label()};
+ try{
+  let r=read(post);
+  if(r.open==="private"){free();return tell(say("This post is not public, so it was not saved.","এই পোস্টটি পাবলিক নয়, তাই সেভ হয়নি।"),null,5000)}
+  if(r.more){const n=r.post.text.length;r.more.click();for(let i=0;i<15;i++){await new Promise(f=>setTimeout(f,100));r=read(post);if(!r.more||r.post.text.length>n)break}}
+  const list=[...r.pics,...r.vids].slice(0,10);if(!r.post.who||!r.post.text&&!list.length){free();hideFab();return openPanel(post)}
+  const images=[];for(const i of list){const d=await picture(i);if(d)images.push(d)}
+  if(!r.post.text&&!images.length&&!r.vids.length){free();hideFab();return openPanel(post)}
+  const vids=list.filter(i=>i.tagName==="VIDEO"),urls=[];for(const v of vids)urls.push(await findVideo(v,post,r.post.link));
+  const videos=await getVideos(urls,t=>{fabText.textContent=t}),noVid=vids.length-videos.length;fabText.textContent=say("Saving…","সেভ হচ্ছে…");
+  const missed=list.length-images.length,a=await send({do:"save",post:{direct:true,kind:r.person?"person":"company",...r.post,images,videos,missed}});
+  if(!a?.ok){free();return tell(say("Could not save. Reload this page and try again.","সেভ হয়নি। পেজটি রিলোড করে আবার চেষ্টা করুন।"),null,6000)}
+  fabText.textContent=say("Saved","সেভ হয়েছে");
+  const lack=[!r.post.date&&say("date","তারিখ"),r.more&&say("part of the text","লেখার কিছু অংশ"),missed&&say("a picture","একটি ছবি"),r.left&&say(r.left+" pictures",r.left+"টি ছবি")].filter(Boolean);
+  const head=a.state==="old"?a.added?say(`Already saved. New comments added: ${a.added}.`,`আগেই সেভ করা ছিল। নতুন ${a.added}টি কমেন্ট যোগ হয়েছে।`):a.video?say("Already saved. The video was added.","আগেই সেভ করা ছিল। ভিডিওটি যোগ হয়েছে।"):say("You already saved this post.","এই পোস্ট আগেই সেভ করা আছে।"):a.state==="saved"?say("Saved to Dossier.","Dossier-এ সেভ হয়েছে।"):say("Kept here. It goes into Dossier when you open it.","রাখা হয়েছে। Dossier খুললে সেখানে চলে যাবে।");
+  tell([head,a.state!=="old"&&lack.length&&say("Not included: ","আসেনি: ")+lack.join(", ")+".",r.open==="unknown"&&say("Could not tell if it is public.","পাবলিক কি না বোঝা যায়নি।"),noVid&&NOVID()].filter(Boolean).join(" "),h("button",{type:"button",onclick:()=>{pill.hidden=true;tidy();send({do:"open"})}},say("Open Dossier","Dossier খুলুন")),noVid?12000:7000);
+  setTimeout(free,1800);
+ }catch(e){free();tell(say("Could not read this post. Try the ⋯ button.","পোস্টটি পড়া যায়নি। ⋯ বাটন দিয়ে চেষ্টা করুন।"),null,6000)}
+}
+if(window.dossierAuto){
+ chrome.storage.local.get(["button","lang"]).then(d=>{fabOn=d.button!==false;if(d.lang)bn=d.lang==="bn"});
+ chrome.storage.onChanged.addListener(c=>{if(c.button){fabOn=c.button.newValue!==false;if(!fabOn){hideFab();tidy()}}if(c.lang)bn=c.lang.newValue==="bn"});
+}else begin();
 })();

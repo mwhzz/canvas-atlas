@@ -1,8 +1,8 @@
 {
  "manifest_version": 3,
  "name": "Save to Dossier",
- "version": "1.1.0",
- "description": "Saves the one Facebook post you pick to Dossier. It reads nothing until you click.",
+ "version": "1.3.0",
+ "description": "Adds a Save button to Facebook posts. One click saves the post to Dossier. It reads nothing until you click.",
  "icons": {
   "16": "icon-16.png",
   "48": "icon-48.png",
@@ -42,7 +42,23 @@
     "bridge.js"
    ],
    "run_at": "document_start"
+  },
+  {
+   "matches": [
+    "https://www.facebook.com/*",
+    "https://web.facebook.com/*"
+   ],
+   "js": [
+    "auto.js",
+    "pick.js"
+   ],
+   "run_at": "document_idle"
   }
  ],
- "minimum_chrome_version": "127"
+ "minimum_chrome_version": "127",
+ "host_permissions": [
+  "https://www.facebook.com/*",
+  "https://web.facebook.com/*",
+  "https://*.fbcdn.net/*"
+ ]
 }
