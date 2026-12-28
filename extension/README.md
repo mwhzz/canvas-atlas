@@ -20,9 +20,11 @@ Move the mouse over a post on Facebook. A **Save** button appears near its top r
 
 If Dossier is closed, the post waits and goes in when you open it. The number on the extension's button shows how many are waiting. You can also press Alt+S or right-click a post. To hide the Save button, right-click the extension's button and untick it.
 
-Videos up to 400 MB are downloaded and play inside Dossier. You can save other posts while one is coming. Keep the page open until it is done. If a video cannot be read, one still picture is kept. Open the video on its own page and save again, or drop the video file into the saved post with **Add a file**.
+After saving, a small window lets you choose a topic, move the post to another case, or **Undo**. A post you already have shows **Saved ✓**. Saving it again adds only what is new.
 
-Saving a post again adds only its new comments. If a date cannot be read, rest the mouse on the time of the post, or type it.
+**Screenshots:** choose **Turn on screenshots** on the extension's options page. Chrome asks for access to all sites, because it has no smaller permission for this. It is used only for the Facebook post you save. A post longer than the screen is taken in up to four parts, so the page moves for a moment.
+
+**Videos:** the post is saved first and its video is added when it is ready. If the video file cannot be reached, the video is played once from the start and recorded, so a one minute video takes one minute. Keep it on the screen until then. Files up to 400 MB and recordings up to 15 minutes are kept.
 
 If something is not read, press **Something missing?**. It copies the shape of the post, without names or text, so the cause can be found.
 
@@ -31,7 +33,7 @@ After an update, press the reload arrow on the extensions page. Open Facebook an
 ## What it does and does not do
 
 - It runs on Facebook pages to show the Save button. Until you click, it only looks for where a post is, and keeps or sends nothing.
-- It reads only the post you pick. One click on Save also opens that post's "See more", so the text is complete. It does not scroll, load comments or collect in the background.
+- It reads only the post you pick. One click on Save also opens that post's "See more", so the text is complete. It does not load comments or collect in the background. For the date, link and video it also looks at what Facebook has already loaded into the page. If a video is not there, it asks Facebook for that video's own page once.
 - It refuses posts marked as not public, and asks you when it cannot tell.
 - Nothing is sent to a server. The post goes from the browser to your own copy of Dossier. Videos are downloaded from Facebook's video server when you save. Pictures come from the copy the browser already has where possible, otherwise they are loaded again from Facebook's picture server.
 

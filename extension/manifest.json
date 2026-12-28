@@ -1,7 +1,7 @@
 {
  "manifest_version": 3,
  "name": "Save to Dossier",
- "version": "1.4.0",
+ "version": "1.5.0",
  "description": "Adds a Save button to Facebook posts. One click saves the post to Dossier. It reads nothing until you click.",
  "icons": {
   "16": "icon-16.png",
@@ -61,5 +61,12 @@
   "https://web.facebook.com/*",
   "https://*.fbcdn.net/*",
   "https://mwhzz.github.io/canvas-atlas/*"
- ]
+ ],
+ "optional_host_permissions": [
+  "<all_urls>"
+ ],
+ "options_ui": {
+  "page": "setup.html",
+  "open_in_tab": true
+ }
 }

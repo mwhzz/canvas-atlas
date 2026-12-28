@@ -91,41 +91,66 @@ function readComments(raw){
  return out;
 }
 // A post sent by the browser extension in the extension folder. It waits there until it is taken here, and until any open window is closed.
+// Lets the extension show which posts are here already: the link, and the first letters of the text for when Facebook hides the link.
+const extMarks=()=>db.posts.filter(p=>p.platform==="facebook").slice(-5000).flatMap(p=>{const l=(p.text||"").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu,"").slice(0,40);return[p.link&&sameLink(cleanUrl(p.link)),l.length>14&&(profOf(p.profile)?.name||"").trim().toLowerCase()+"|"+l].filter(Boolean)});
 let appReady=false,taking=0,taken="";
-const callExt=first=>{if(appReady&&!dlg.open)postMessage({dossier:"ready",first:first===true,lang,topics:topics().slice(0,200)},"*")};
+const callExt=first=>{if(appReady&&!dlg.open)postMessage({dossier:"ready",first:first===true,lang,topics:uniq([...[...db.posts].sort((a,b)=>b.id-a.id).slice(0,60).map(p=>p.topic),...topics()]).filter(Boolean).slice(0,200),cases:cases.list.map(c=>({id:c.id,name:c.id===caseId?db.name:c.name})),case:caseId,saved:extMarks()},"*")};
 const extVideos=async(p,link)=>{const out=[];for(const b of(Array.isArray(p.videos)?p.videos:[]).slice(0,4))if(b instanceof Blob&&/^video\/[\w-]+$/.test(b.type)){const k=await keepFile(new File([b],`facebook-video-${out.length+1}.${b.type.slice(6)}`,{type:b.type}),link);if(k)out.push(k)}return out};
+const SHOT="facebook-screenshot.png",extShot=async(p,link)=>{if(!(p.shot instanceof Blob)||p.shot.type!=="image/png")return[];const k=await keepFile(new File([p.shot],SHOT,{type:"image/png"}),link);if(!k)return[];k.captured=+p.at||Date.now();return[k]};
 async function fromExtension(p){
+ // A video that arrives later belongs to the post it came from. If that post was taken back, the video goes too.
+ if(p.to||p.toQ){const o=postOf(+p.to||extPut.get(p.toQ));if(o)return addToOld(o,p);if(+p.to||extPut.has(p.toQ))return{state:"gone"}}
  const old=p.direct&&/^https:\/\//.test(p.link)?savedAs(cleanUrl(p.link)):p.direct&&String(p.text||"").length>20?db.posts.find(o=>o.platform==="facebook"&&o.text===String(p.text).trim()&&fold(profOf(o.profile)?.name||"")===fold(p.who||"")):null;if(old)return addToOld(old,p);
  const s=(v,n=20000)=>String(v||"").slice(0,n),files=[];
  for(const[i,d]of(Array.isArray(p.images)?p.images:[])
   .slice(0,10).entries())if(d instanceof Blob&&/^image\/(jpeg|png|webp|gif|avif)$/.test(d.type))files.push(new File([d],`facebook-${i+1}.${d.type.slice(6)}`,{type:d.type}));else if(/^data:image\/(jpeg|png|webp|gif|avif);base64,/.test(d))files.push(new File([await(await fetch(d)).blob()],`facebook-${i+1}.${d.slice(11,d.indexOf(";"))}`,{type:d.slice(5,d.indexOf(";"))}));
- const link=/^https:\/\//.test(p.link)?cleanUrl(s(p.link)):"",kept=await keepImages(files);for(const f of await extVideos(p,link))kept.files.push(f);kept.files.forEach(f=>f.from=link);
+ const link=/^https:\/\//.test(p.link)?cleanUrl(s(p.link)):"",kept=await keepImages(files);for(const f of[...await extVideos(p,link),...await extShot(p,link)])kept.files.push(f);kept.files.forEach(f=>f.from=link);
  const v={platform:"facebook",url:link,time:/^\d\d:\d\d$/.test(p.time)?p.time:"",topic:s(p.topic,120),text:s(p.text),guess:s(p.who,120),date:/^\d{4}-\d\d-\d\d$/.test(p.date)?p.date:"",...Object.fromEntries(["like","com","share","views"].map(k=>[k,s(p[k],20)])),comments:(Array.isArray(p.comments)?p.comments:[]).slice(0,300).map(c=>({name:s(c.name,120),text:s(c.text),like:num(c.like)})).filter(c=>c.text),...kept};if(p.direct)return saveDirect(v,p.kind==="person"?"person":"company");
  postForm(0,v);
  if(p.missed)toast("Some pictures could not be read. Drag them here from the post.");
 }
+// What can still be done from Facebook right after saving: set the topic, take the post back, or move it to another case.
+const extNew=new Map,extPut=new Map;
+function takeOut(id){
+ const w=extNew.get(id),p=postOf(id);if(!p)return;const gone=new Set(db.notes.filter(n=>n.pid===id).map(n=>n.id));db.posts=db.posts.filter(x=>x!==p);db.notes=db.notes.filter(n=>!gone.has(n.id));db.links=db.links.filter(l=>!gone.has(l[0])&&!gone.has(l[1]));
+ if(w&&!db.posts.some(x=>x.profile===w)&&!db.notes.some(n=>n.who===w))db.profiles=db.profiles.filter(x=>x.id!==w);idx=null;
+}
+async function fromFacebook(m){
+ const id=+m.post,p=postOf(id);if(dlg.open)return{busy:true};if(!p)return{};
+ if(m.op==="topic"){change(()=>{postOf(id).topic=String(m.value||"").slice(0,120)});return{ok:true}}
+ if(m.op==="undo"){change(()=>takeOut(id));toast("The post from Facebook was taken back",["Undo",undo]);return{ok:true}}
+ if(m.op==="move"){
+  const to=cases.list.find(c=>c.id===+m.value);if(!to||to.id===caseId)return{};await flush();await saving;
+  // The other case is written first. The post leaves this one only when it is safely there.
+  const raw=await kvGet(caseKey(to.id));if(!raw&&to.n)return{};const d=raw?normalize(JSON.parse(raw)):{...EMPTY(),name:to.name},src=profOf(p.profile);let w=d.profiles.find(x=>x.id===src.id)||d.profiles.find(x=>isPoster(x)&&fold(x.name)===fold(src.name));if(!w){w=structuredClone(src);if("who"in w)w.who=0;d.profiles.push(w)}
+  d.posts.push({...structuredClone(p),profile:w.id});await kvSet(caseKey(to.id),JSON.stringify(d));to.n=d.posts.length+d.profiles.length;channel?.postMessage({saved:caseKey(to.id)});change(()=>takeOut(id));keepCases();return{ok:true};
+ }
+ return{};
+}
 // Checked on Facebook already, so it is saved without asking again.
 function saveDirect(v,type){
  const l=parseLink(v.url),name=v.guess.trim()||"Someone";
+ const made=uid();
  change(()=>{
-  let w=byHandle(l)||byPoster(name);if(!w){w={id:uid(),name,type,field:"",country:"",bio:"",avatar:null,accounts:[]};db.profiles.push(w)}
+  let w=byHandle(l)||byPoster(name);if(!w){w={id:uid(),name,type,field:"",country:"",bio:"",avatar:null,accounts:[]};db.profiles.push(w);extNew.set(made,w.id)}
   const a=w.accounts.find(a=>a.platform==="facebook");if(!a)w.accounts.push({platform:"facebook",handle:l.handle,url:l.profileUrl,followers:0});else if(!a.handle&&l.handle)Object.assign(a,{handle:l.handle,url:l.profileUrl});
-  db.posts.push({id:uid(),saved:Date.now(),old:[],trust:"",source:"",why:"",profile:w.id,platform:"facebook",topic:v.topic||guessTopic(v.text,w),area:"",date:v.date,time:v.time,link:v.url,title:"",text:v.text,media:v.media,files:v.files,like:num(v.like),com:num(v.com),share:num(v.share),views:num(v.views),comments:v.comments.map(c=>({id:uid(),...c,name:c.name||"Someone"}))});idx=null;
+  db.posts.push({id:made,saved:Date.now(),old:[],trust:"",source:"",why:"",profile:w.id,platform:"facebook",topic:v.topic||guessTopic(v.text,w),area:"",date:v.date,time:v.time,link:v.url,title:"",text:v.text,media:v.media,files:v.files,like:num(v.like),com:num(v.com),share:num(v.share),views:num(v.views),comments:v.comments.map(c=>({id:uid(),...c,name:c.name||"Someone"}))});idx=null;
  });
- toast("Saved from Facebook",["Undo",undo]);return{state:"saved",post:db.posts.at(-1).id,board:db.name};
+ toast("Saved from Facebook",["Undo",undo]);return{state:"saved",post:made,board:db.name,topic:postOf(made).topic,case:caseId};
 }
 async function addToOld(o,p){
- const vids=(o.files||[]).some(f=>/^video\//.test(f.type))?[]:await extVideos(p,o.link||p.link);
+ const vids=(o.files||[]).some(f=>/^video\//.test(f.type))?[]:await extVideos(p,o.link||p.link);if(!(o.files||[]).some(f=>f.name===SHOT))vids.push(...await extShot(p,o.link||p.link));
  const k=c=>c.name+"\n"+c.text,have=new Set(o.comments.map(k)),l=(Array.isArray(p.comments)?p.comments:[]).slice(0,300).map(c=>({id:uid(),name:String(c.name||"Someone").slice(0,120),text:String(c.text||"").slice(0,20000),like:num(c.like)})).filter(c=>c.text&&!have.has(k(c)));
  const gap={};if(!o.date&&/^\d{4}-\d\d-\d\d$/.test(p.date))gap.date=p.date;if(!o.link&&/^https:\/\//.test(p.link))gap.link=cleanUrl(p.link);
- if(l.length||vids.length||Object.keys(gap).length)change(()=>{const q=postOf(o.id);q.comments.push(...l);if(vids.length)q.files=[...(q.files||[]),...vids];Object.assign(q,gap)});toast(l.length?`${plural(l.length,"comment")} added`:vids.length?"The video was added to the saved post":"You already saved this one.");return{state:"old",post:o.id,added:l.length,video:vids.length};
+ if(l.length||vids.length||Object.keys(gap).length)change(()=>{const q=postOf(o.id);q.comments.push(...l);if(vids.length)q.files=[...(q.files||[]),...vids];Object.assign(q,gap)});toast(l.length?`${plural(l.length,"comment")} added`:vids.some(f=>/^video\//.test(f.type))?"The video was added to the saved post":"You already saved this one.");return{state:"old",post:o.id,added:l.length,video:vids.some(f=>/^video\//.test(f.type)),topic:o.topic,case:caseId};
 }
 addEventListener("message",async e=>{
  if(e.source!==window||!appReady)return;const m=e.data;
  if(m?.dossier==="hi")return callExt(true);if(m?.dossier==="show"){if(!dlg.open&&postOf(+m.id))openPost(+m.id);return}
+ if(m?.dossier==="do"){const result=await fromFacebook(m).catch(()=>({}));postMessage({dossier:"did",n:m.n,result},"*");if(result.ok)setTimeout(()=>callExt(),300);return}
  if(m?.dossier!=="post"||!m.post||taking)return;if(m.post.id===taken)return postMessage({dossier:"got",id:taken},"*");
  if(dlg.open){postMessage({dossier:"busy",id:m.post.id},"*");return toast("Another post is waiting. It goes in when you finish this one.")}
- taking=1;taken=m.post.id;postMessage({dossier:"took",id:taken},"*");try{const r=await fromExtension(e.data.post);postMessage({dossier:"got",id:e.data.post.id,...r},"*")}catch(x){console.warn(x);taken="";postMessage({dossier:"bad",id:e.data.post.id},"*");toast("A post from Facebook could not be saved. It is still in the extension.")}finally{taking=0;setTimeout(()=>callExt(),300)}
+ taking=1;taken=m.post.id;postMessage({dossier:"took",id:taken},"*");try{const r=await fromExtension(e.data.post);if(r?.post)extPut.set(e.data.post.id,r.post);postMessage({dossier:"got",id:e.data.post.id,...r},"*")}catch(x){console.warn(x);taken="";postMessage({dossier:"bad",id:e.data.post.id},"*");toast("A post from Facebook could not be saved. It is still in the extension.")}finally{taking=0;setTimeout(()=>callExt(),300)}
 });
 dlg.addEventListener("close",()=>setTimeout(()=>callExt(),300));
 
