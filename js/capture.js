@@ -124,6 +124,7 @@ async function fromFacebook(m){
  const id=+m.post,p=postOf(id);if(dlg.open)return{busy:true};if(!p)return{};
  if(m.op==="topic"){change(()=>{postOf(id).topic=String(m.value||"").slice(0,120)});return{ok:true}}
  if(m.op==="undo"){change(()=>takeOut(id));toast(p.platform==="facebook"?"The post from Facebook was taken back":p.platform==="x"?"The post from X was taken back":"The post was taken back",["Undo",undo]);return{ok:true}}
+ if(m.op==="uncomment"){const k=String(m.value||"");if(k&&p.comments.some(c=>c.pk===k))change(()=>{const q=postOf(id);q.comments=q.comments.filter(c=>c.pk!==k)});return{ok:true}}
  if(m.op==="move"){
   const to=cases.list.find(c=>c.id===+m.value);if(!to||to.id===caseId)return{};await flush();await saving;
   // The other case is written first. The post leaves this one only when it is safely there.
