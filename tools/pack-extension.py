@@ -1,0 +1,49 @@
+# Packs the extension folder into docs/save-to-dossier.zip, for giving to other people. Run it again after changing the extension.
+import pathlib, zipfile
+root = pathlib.Path(__file__).resolve().parent.parent
+guide = """Save to Dossier
+================
+
+বাংলা
+-----
+ফেসবুকের পাবলিক পোস্ট এক ক্লিকে Dossier-এ সেভ করে। কম্পিউটারের Chrome বা Edge লাগবে।
+
+ইনস্টল:
+1. এই zip ফাইলে ডান ক্লিক করে Extract All চাপুন। ফোল্ডারটা এমন জায়গায় রাখুন যেখান থেকে মুছবেন না।
+2. Chrome-এ ঠিকানার ঘরে chrome://extensions লিখে Enter চাপুন। (Edge হলে edge://extensions)
+3. Developer mode চালু করুন।
+4. Load unpacked চাপুন, তারপর save-to-dossier ফোল্ডারটা বাছুন।
+5. Dossier খুলুন: https://mwhzz.github.io/canvas-atlas/
+
+ব্যবহার:
+ফেসবুকে একটি পাবলিক পোস্টের ওপর মাউস নিন, তারপর Save চাপুন।
+
+মনে রাখুন:
+- সেভ করা সবকিছু শুধু আপনার নিজের ব্রাউজারে থাকে। Dossier-এ মাঝে মাঝে Backup নিন।
+- ফেসবুক এই এক্সটেনশন অনুমোদন করেনি, আর তাদের নিয়মে অনুমতি ছাড়া অটোমেটিক তথ্য তোলা নিষেধ। শুধু দরকারি পাবলিক পোস্ট নিন।
+
+English
+-------
+Saves public Facebook posts to Dossier in one click. Needs Chrome or Edge on a computer.
+
+Install:
+1. Right-click this zip and choose Extract All. Keep the folder somewhere you will not delete it.
+2. Type chrome://extensions in the address bar and press Enter. (In Edge: edge://extensions)
+3. Turn on Developer mode.
+4. Choose Load unpacked and pick the save-to-dossier folder.
+5. Open Dossier: https://mwhzz.github.io/canvas-atlas/
+
+Use:
+On Facebook, move the mouse over a public post and press Save.
+
+Good to know:
+- Everything you save stays in your own browser. Make a Backup in Dossier now and then.
+- Facebook has not approved this extension, and its terms do not allow collecting data by automated means without permission. Keep to public posts you need.
+"""
+out = root / "docs" / "save-to-dossier.zip"
+with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+    z.writestr("save-to-dossier/READ ME FIRST.txt", "\ufeff" + guide.replace("\n", "\r\n"))
+    for f in sorted((root / "extension").iterdir()):
+        if f.is_file() and f.name != "README.md":
+            z.write(f, "save-to-dossier/" + f.name)
+print(out, out.stat().st_size // 1024, "KB")

@@ -4,9 +4,9 @@ Saves one Facebook post, with its pictures and the comments you have open, to Do
 
 ## Add it
 
-1. Download this repo (**Code**, then **Download ZIP**) and unpack it somewhere it can stay.
+1. Download **[save-to-dossier.zip](https://mwhzz.github.io/canvas-atlas/docs/save-to-dossier.zip)** and unpack it somewhere it can stay.
 2. Open `chrome://extensions` (or `edge://extensions`) and turn on **Developer mode**.
-3. Choose **Load unpacked** and pick this `extension` folder.
+3. Choose **Load unpacked** and pick the `save-to-dossier` folder.
 4. Pin **Save to Dossier** beside the address bar.
 
 If you open Dossier from `index.html` on your computer instead of the live site, also open **Details** for the extension and turn on **Allow access to file URLs**. Then open Dossier once, so the extension knows which copy to use.

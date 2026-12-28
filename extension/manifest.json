@@ -1,7 +1,7 @@
 {
  "manifest_version": 3,
  "name": "Save to Dossier",
- "version": "1.5.0",
+ "version": "1.5.1",
  "description": "Adds a Save button to Facebook posts. One click saves the post to Dossier. It reads nothing until you click.",
  "icons": {
   "16": "icon-16.png",
