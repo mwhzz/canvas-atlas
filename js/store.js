@@ -58,6 +58,8 @@ const fileRefs=r=>[...(r?.starts||[]).flatMap(s=>(s.costs||[]).flatMap(c=>c.file
 // Comments in the order people read them: each answer under the one it answers, with how deep it is.
 const noteTree=l=>{const by=new Map(l.filter(c=>c.pk).map(c=>[c.pk,c])),kids=new Map,tops=[],out=[],done=new Set;for(const c of l){const p=c.re&&by.get(c.re);p&&p!==c?kids.set(p,[...(kids.get(p)||[]),c]):tops.push(c)}
  const go=(c,d)=>{if(done.has(c))return;done.add(c);out.push([c,d]);(kids.get(c)||[]).forEach(k=>go(k,d+1))};tops.forEach(c=>go(c,0));l.forEach(c=>go(c,0));return out};
+// Whom a comment answers, when the comment it answers was not kept.
+const answers=(c,l)=>c.rn&&!l.some(x=>x!==c&&x.pk&&x.pk===c.re)?c.rn:"";
 const mediaRefs=d=>[...d.posts.flatMap(p=>[...p.media,...(p.files||[]),...(p.comments||[]).flatMap(c=>c.media||[])]),...d.profiles.flatMap(p=>p.avatar?[p.avatar]:[]),...d.notes.flatMap(n=>n.kind==="board"?n.items:[])];
 // An outline of a picture: its average colours in 8 by 8 squares. Copies that were resized or saved again keep nearly the
 // same one. The averages are worked out here, because one big resize skips pixels and gives another answer for each size.
@@ -106,7 +108,7 @@ function normalize(d){
    who=q.id;
   }
   return{id:+p.id||uid(),profile:who,platform,title:str(p.title),text:str(p.text),topic:str(p.topic),area,date:str(p.date),link:str(p.link),like:num(p.like),com:num(p.com),share:num(p.share),views:num(p.views),
-   ...facts(p),saved:+p.saved||0,sha:/^[0-9a-f]{64}$/.test(p.sha)?p.sha:"",old:arr(p.old).slice(-30).map(o=>({at:+o.at||0,text:str(o.text),title:str(o.title),link:str(o.link),date:str(o.date)})),files:arr(p.files).map(file).filter(Boolean),media:arr(p.media).map(ref).filter(Boolean),comments:arr(p.comments).map(c=>({id:+c.id||uid(),name:str(c.name),text:str(c.text),like:num(c.like),...(c.pk?{pk:str(c.pk)}:{}),...(c.re?{re:str(c.re)}:{}),...(arr(c.media).length?{media:arr(c.media).map(ref).filter(Boolean)}:{})}))}});
+   ...facts(p),saved:+p.saved||0,sha:/^[0-9a-f]{64}$/.test(p.sha)?p.sha:"",old:arr(p.old).slice(-30).map(o=>({at:+o.at||0,text:str(o.text),title:str(o.title),link:str(o.link),date:str(o.date)})),files:arr(p.files).map(file).filter(Boolean),media:arr(p.media).map(ref).filter(Boolean),comments:arr(p.comments).map(c=>({id:+c.id||uid(),name:str(c.name),text:str(c.text),like:num(c.like),...(c.pk?{pk:str(c.pk)}:{}),...(c.re?{re:str(c.re)}:{}),...(c.rn?{rn:str(c.rn)}:{}),...(arr(c.media).length?{media:arr(c.media).map(ref).filter(Boolean)}:{})}))}});
  const pids=new Set(posts.map(p=>p.id));
  const notes=d.notes.map(n=>{const o={id:+n.id||uid(),x:+n.x||0,y:+n.y||0};
   if(n.pid)o.pid=+n.pid;else if(n.who)o.who=+n.who;else if(n.topic)o.topic=str(n.topic);

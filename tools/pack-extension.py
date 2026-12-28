@@ -52,6 +52,11 @@ Good to know:
 - Everything you save stays in your own browser. Make a Backup in Dossier now and then.
 - Neither Facebook nor X has approved this extension, and their terms do not allow collecting data by automated means without permission. Keep to public posts you need.
 """
+# The app compares this mark with the one on the web, to tell when it is out of date.
+import json, re
+now = json.loads((root / "extension" / "manifest.json").read_text(encoding="utf-8"))["version"]
+page = root / "index.html"
+page.write_bytes(re.sub(rb'(<meta name="version" content=")[^"]*', lambda m: m[1] + now.encode(), page.read_bytes()))
 out = root / "docs" / "save-to-dossier.zip"
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     z.writestr("save-to-dossier/READ ME FIRST.txt", "\ufeff" + guide.replace("\n", "\r\n"))

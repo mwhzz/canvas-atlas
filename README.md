@@ -78,6 +78,6 @@ Topics with rewards, students, teachers and admins are now an app of their own: 
 
 ## License
 
-Map data: [Natural Earth](https://www.naturalearthdata.com), public domain, and © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, under the ODbL. Map files are packed by [Protomaps](https://protomaps.com).
+Map data: [Natural Earth](https://www.naturalearthdata.com), public domain, and © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, under the ODbL. District outlines: [geoBoundaries](https://www.geoboundaries.org), from the Bangladesh Bureau of Statistics and OCHA, under [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/). Map files are packed by [Protomaps](https://protomaps.com).
 
 See [LICENSE](LICENSE).

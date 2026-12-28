@@ -65,17 +65,17 @@ function listHTML(){
  return`<p class="count">${plural(l.length,"post")}${flt.a?` in ${esc(flt.a)}`:""}${flt.a?' <button class="soft" data-act="clearFilters">Show all</button>':""}</p>`+l.slice(0,80).map(p=>`<article class="pick-row"><button data-act="openPost" data-id="${p.id}">${avatar(profOf(p.profile))}${logo(p.platform)}<span><b>${esc(nameOf(p))}</b><small>${esc(p.title||p.text)||"No text"}</small></span></button><button class="${on.has(p.id)?"ghost":"soft"}" data-act="locate" data-id="${p.id}">${on.has(p.id)?"Find":"Add"}</button></article>`).join("")
  +(l.length>80?'<button class="soft next" data-act="goLibrary">See all in library</button>':"")+(l.length?"":`<div class="none">${db.posts.length?'No posts match. <button class="soft" data-act="clearFilters">Clear filters</button>':'Saved posts appear here. <button class="soft" data-act="newPost">New post</button>'}</div>`);
 }
+addEventListener("change",e=>{const id=+e.target.dataset?.area,v=e.target.value;if(!id||!v||!postOf(id))return;change(()=>{postOf(id).area=v});toast("The district was set",["Undo",undo])});
 function mapHTML(){
- const a=group(inRange(),"area").sort((x,y)=>y.n-x.n||y.s-x.s),by=Object.fromEntries(a.map(x=>[x.name,x])),top=new Set(a.slice(0,5).map(x=>x.name));
- const pos=([n,x,y])=>[(x-88)*95+18,(26.5-y)*100+12],draw=[...DISTRICTS].sort((x,y)=>(by[x[0]]?.n||0)-(by[y[0]]?.n||0));
- // Try right, left, above, below, and skip a label that would cover a dot or another label.
- const rad=d=>Math.min(20,7+by[d[0]].n*2),used=DISTRICTS.filter(d=>by[d[0]]).map(d=>{const[x,y]=pos(d),r=rad(d);return[x-r,y-r,x+r,y+r]});
- const labels=()=>DISTRICTS.filter(d=>top.has(d[0])).map(d=>{const[x,y]=pos(d),r=rad(d),w=d[0].length*7.500;
-  for(const[l,t]of[[x+r+5,y-8],[x-r-5-w,y-8],[x-w/2,y-r-19],[x-w/2,y+r+3]]){const q=[l,t,l+w,t+16];if(l<0||q[2]>450||used.some(u=>q[0]<u[2]&&q[2]>u[0]&&q[1]<u[3]&&q[3]>u[1]))continue;used.push(q);return`<text x="${l+w/2}" y="${t+12.500}" text-anchor="middle">${esc(d[0])}</text>`}return""}).join("");
- return`<h2 class="t">Bangladesh by district</h2><p class="count">Larger dots have more posts. Choose one to see them. Positions are approximate.</p>
- <svg id="map" viewBox="0 0 450 535" role="group" aria-label="Posts by district">${draw.map(d=>{const v=by[d[0]],[x,y]=pos(d),r=v?Math.min(20,7+v.n*2):3.500,t=`${d[0]}: ${plural(v?.n||0,"post")}${v?`, ${short(v.s)} ${MEAS()}`:""}`;
- return`<g data-act="viewArea" data-v="${esc(d[0])}" data-tip="${esc(t)}"${v?` tabindex="0" role="button" aria-label="${esc(t)}"`:""} class="${v?"has":""}"><circle class="hitc" cx="${x}" cy="${y}" r="${Math.max(r,11)}"/><circle cx="${x}" cy="${y}" r="${r}"/></g>`}).join("")}${labels()}</svg>
- ${a.slice(0,8).map(x=>`<button class="line place" data-act="viewArea" data-v="${esc(x.name)}"><span>${esc(x.name)}</span><small>${plural(x.n,"post")}</small><b>${short(x.s)}</b></button>`).join("")||'<div class="none">Posts from Bangladesh profiles can have a district. Add one to light up the map.</div>'}`;
+ const a=group(inRange(),"area").sort((x,y)=>y.n-x.n||y.s-x.s),by=Object.fromEntries(a.map(x=>[x.name,x])),most=Math.max(1,...a.map(x=>x.n)),names=Object.keys(BD).sort((x,y)=>(by[x]?.n||0)-(by[y]?.n||0));
+ // The five with the most posts have their name on the map, unless it would cover another name.
+ const used=[],labels=()=>a.slice(0,5).filter(x=>BD[x.name]).map(x=>{const n=x.name,[,cx,cy]=BD[x.name],w=n.length*7.500,l=Math.max(2,Math.min(448-w,cx-w/2)),q=[l,cy-9,l+w,cy+8];if(used.some(u=>q[0]<u[2]&&q[2]>u[0]&&q[1]<u[3]&&q[3]>u[1]))return"";used.push(q);return`<text x="${l+w/2}" y="${cy+5}" text-anchor="middle">${esc(n)}</text>`}).join("");
+ const bd=inRange().filter(p=>!p.area&&/^bangladesh$/i.test(profOf(p.profile)?.country||"")).sort((x,y)=>y.id-x.id);
+ return`<h2 class="t">Bangladesh by district</h2><p class="count">${a.length?"The stronger the colour, the more posts. Choose a district to see them.":"No post has a district yet."}</p>
+ <svg id="map" viewBox="0 0 450 ${BD_H}" role="group" aria-label="Posts by district">${names.map(n=>{const v=by[n],t=`${n}: ${plural(v?.n||0,"post")}${v?`, ${short(v.s)} ${MEAS()}`:""}`;
+ return`<path d="${BD[n][0]}" data-tip="${esc(t)}"${v?` data-act="viewArea" data-v="${esc(n)}" tabindex="0" role="button" aria-label="${esc(t)}" class="has" style="--k:${Math.round(35+65*v.n/most)}%"`:""}/>`}).join("")}${labels()}</svg>
+ ${a.slice(0,8).map(x=>`<button class="line place" data-act="viewArea" data-v="${esc(x.name)}"><span>${esc(x.name)}</span><small>${plural(x.n,"post")}</small><b>${short(x.s)}</b></button>`).join("")}
+ ${bd.length?`<h3 class="mapn">Posts without a district</h3>${bd.slice(0,3).map(p=>`<label class="line place setd"><span>${esc(p.title||p.text||nameOf(p))}</span><select data-area="${p.id}" aria-label="District">${opts(DISTRICTS.map(d=>d[0]).sort(),"","District")}</select></label>`).join("")}`:a.length?"":'<div class="none"><span>To use the map, set the country of a profile to Bangladesh. Its posts can then have a district.</span></div>'}<p class="mapc">Map: geoBoundaries, Bangladesh Bureau of Statistics, CC BY 3.0 IGO</p>`;
 }
 function drawPanel(){
  const top=$("body").scrollTop,same=drawPanel.last===tab;drawPanel.last=tab;

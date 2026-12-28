@@ -195,7 +195,7 @@ async function toApp(show){
 const placed=async(id,post)=>{const{put=[]}=await chrome.storage.session.get("put");if(post===undefined)return put.find(p=>p[0]===id)?.[1];await chrome.storage.session.set({put:[...put,[id,post]].slice(-60)})};
 async function after(m){
  // One comment is let go again. It may still be waiting here, in the post or in a parcel that follows it.
- if(m.op==="uncomment"){const has=c=>c.pk===m.value,was=await inTurn(async()=>{const l=await waiting(),its=l.filter(p=>!taking.has(p.id)&&(p.id===m.id||p.toQ===m.id)&&(p.comments||[]).some(has));if(!its.length)return false;await keep(l.map(p=>its.includes(p)?{...p,comments:p.comments.filter(c=>!has(c))}:p));return true});if(was)return{ok:true}}
+ if(m.op==="uncomment"){const v=m.value||{},has=c=>v.pk?c.pk===v.pk:c.name===v.name&&c.text===v.text,was=await inTurn(async()=>{const l=await waiting(),its=l.filter(p=>!taking.has(p.id)&&(p.id===m.id||p.toQ===m.id)&&(p.comments||[]).some(has));if(!its.length)return false;await keep(l.map(p=>its.includes(p)?{...p,comments:p.comments.filter(c=>!has(c))}:p));return true});if(was)return{ok:true}}
  const here=await inTurn(async()=>{const l=await waiting(),p=l.find(p=>p.id===m.id);if(!p||taking.has(m.id))return false;if(m.op==="undo"){const its=l.filter(x=>x===p||x.toQ===m.id);await keep(l.filter(x=>!its.includes(x)));await drop(its.flatMap(attached))}else if(m.op==="topic")await keep(l.map(x=>x===p?{...p,topic:m.value}:x));else return false;return true});if(here)return{ok:true};
  const post=m.post||await placed(m.id),{app}=await chrome.storage.session.get("app");if(!post||!app)return{};
  return await chrome.tabs.sendMessage(app.tab,{to:"dossier",call:{op:m.op,value:m.value,post}}).catch(()=>null)||{};
