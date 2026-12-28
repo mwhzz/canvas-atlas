@@ -41,7 +41,7 @@ function profileCard(w){
  <footer><span><b>${l.length}</b> post${l.length===1?"":"s"}</span>${engagement(w)?`<span class="f-num"><b>${short(engagement(w))}</b> ${MEAS()}</span>`:""}</footer></article>`;
 }
 // The first labels of a post, under its card.
-const tileLabels=p=>p.tags?.length?`<div class="tl">${p.tags.slice(0,3).map(t=>`<span${LABELS.includes(t)?"":' dir="auto"'}>${esc(t)}</span>`).join("")}${p.tags.length>3?`<span>+${p.tags.length-3}</span>`:""}</div>`:"";
+const tileLabels=p=>p.tags?.length?`<div class="tlabs">${p.tags.slice(0,3).map(t=>`<span${LABELS.includes(t)?"":' dir="auto"'}>${esc(t)}</span>`).join("")}${p.tags.length>3?`<span>+${p.tags.length-3}</span>`:""}</div>`:"";
 const tile=p=>`<article class="tile" ${chosen?`data-act="choose" role="checkbox" aria-checked="${chosen.has(p.id)}"`:'data-act="openPost" role="link"'} data-id="${p.id}" tabindex="0" aria-label="Post by ${esc(nameOf(p))}">${chosen?'<i class="ck"></i>':""}${social(p)}${tileLabels(p)}<footer>${p.topic?`<span style="--c:${wire(p.topic)}"><b class="dot"></b>${esc(p.topic)}</span>`:"<span></span>"}${trustTag(p)}<button class="${index().on.has(p.id)?"ghost":"soft"}" data-act="locate" data-id="${p.id}">${index().on.has(p.id)?"On canvas":"Put on canvas"}</button></footer></article>`;
 // Row order is kept: the first posts fill the top row.
 function masonry(l){
