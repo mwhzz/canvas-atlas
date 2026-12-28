@@ -26,7 +26,9 @@ After saving, a small window lets you choose a topic, move the post to another c
 
 **Screenshots:** choose **Turn on screenshots** on the extension's options page. Chrome asks for access to all sites, because it has no smaller permission for this. It is used only for the post you save. A post longer than the screen is taken in up to four parts, so the page moves for a moment.
 
-**YouTube:** keeps the title, channel, description, date, counts, picture and the comments that are on the screen. The video file itself is not saved.
+**YouTube:** keeps the title, channel, description, date, counts, picture and the comments that are on the screen. With the helper below, the video file too.
+
+**Video files from YouTube and other sites:** set up the helper once. Install [Python](https://www.python.org/downloads/), then double-click `helper/1 INSTALL.bat`. It puts [yt-dlp](https://github.com/yt-dlp/yt-dlp) in its own folder and tells Chrome, Edge and Brave where it is. It needs ffmpeg for full quality, and Deno or Node.js for YouTube; it says so if one is missing. After that, click the extension's icon on the page of a video, choose the size, sound only or subtitles, and press **Download**. Files go to the Dossier folder in Downloads, and into Dossier up to 400 MB. Run INSTALL again when a site stops working. To remove it, run `python setup.py remove` in the `helper` folder. It uses no sign-in, does not open protected videos and does not take whole playlists. YouTube's terms do not allow downloading without permission, so use it for videos that are yours or that you may use.
 
 **Documents:** on any page, click the extension's icon. It lists the PDF, Word, Excel, PowerPoint and similar files linked there, and Google Docs. Tick the ones you want, then save them in Dossier or download them. The page is looked at only when you open that window.
 

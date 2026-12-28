@@ -66,6 +66,36 @@ async function waysTo(tab,r,len){
  const old=a=>/h264|avc|baseline/i.test(a.tag)?1:0,best=k=>mine.filter(a=>a.kind===k).sort((a,b)=>k==="sound"?/xhe/i.test(a.tag)-/xhe/i.test(b.tag)||b.rate-a.rate:old(b)-old(a)||b.rate-a.rate)[0]?.url;
  const whole=best("whole"),v=best("picture"),a=best("sound"),list=best("list");if(whole)ways.push({url:whole});if(v)ways.push({v,a});if(list)ways.push({list});return ways;
 }
+// The helper on this computer gets videos from YouTube and many other sites. It runs for one download at a time and ends with it.
+const helped=(msg,on)=>new Promise((ok,no)=>{
+ let port;try{port=chrome.runtime.connectNative("com.dossier.helper")}catch(e){return no(new Error("helper"))}
+ let heard=false;on?.({stop:()=>{port.disconnect();no(new Error("stopped"))}});
+ port.onMessage.addListener(r=>{heard=true;if(r.error)return no(new Error(r.error));if(r.done||r.ok){ok(r);port.disconnect();return}on?.(r)});
+ port.onDisconnect.addListener(()=>{const e=chrome.runtime.lastError?.message||"";no(new Error(heard?"The helper stopped":"helper "+e))});port.postMessage(msg);
+});
+const WANTS=/^(2160|1440|1080|720|480|360|audio|subs)$/,TYPES={mp4:"video/mp4",webm:"video/webm",mkv:"video/x-matroska",mp3:"audio/mpeg",m4a:"audio/mp4",srt:"text/plain"};
+async function viaHelper(url,want,send,st){
+ const parts=[],o={info:{},files:[]};
+ await helped({op:"get",url,want:WANTS.test(want)?want:"720",send},r=>{if(r.stop)st.stop=r.stop;if(r.info)o.info=r.info;if(r.files)o.files=r.files;if("p"in r)Object.assign(st,{p:r.p,speed:r.speed,step:r.part});if(r.joining)st.joining=true;if(r.data){const t=atob(r.data),a=new Uint8Array(t.length);for(let i=0;i<t.length;i++)a[i]=t.charCodeAt(i);(parts[r.file]||=[]).push(a);st.got+=a.length}});
+ o.blobs=o.files.map((f,i)=>parts[i]&&new Blob(parts[i],{type:TYPES[f.name.split(".").pop().toLowerCase()]||"application/octet-stream"}));return o;
+}
+// Downloads started from the small window. They go on when it is closed.
+const grabs=new Map;
+async function grab(id,m){
+ const st=grabs.get(id);
+ try{
+  const o=await viaHelper(m.url,m.want,!!m.keep,st),i=o.info;st.file=o.files[0]?.name||"";st.name=i.title||st.name;st.p=100;
+  if(m.keep){
+   const put=async b=>{const k=crypto.randomUUID();await files("readwrite",s=>s.put(b,k));return k},videos=[],docs=[];
+   for(const[n,b]of o.blobs.entries())if(b)/^video\/(mp4|webm)$/.test(b.type)?videos.push({id:await put(b)}):docs.push({id:await put(b),name:o.files[n].name});
+   st.big=o.blobs.some(b=>!b);let images=[];try{const u=new URL(i.thumbnail),r=await fetch(u),b=await r.blob();if(r.ok&&/^image\/(jpeg|png|webp)$/.test(b.type)&&b.size<8e6)images=[{id:await put(b)}]}catch(e){}
+   const d=/^(\d{4})(\d\d)(\d\d)$/.exec(i.upload_date||""),t=i.timestamp?new Date(i.timestamp*1000):null,two=n=>String(n).padStart(2,"0"),n=v=>v==null?"":String(v);
+   const r=await save({direct:true,site:"auto",kind:"company",who:i.channel||i.uploader||new URL(m.url).hostname.replace(/^www\./,""),profile:i.uploader_url||i.channel_url||"",title:i.title||"",text:i.description||"",link:/^https:/.test(i.webpage_url)?i.webpage_url:m.url,date:t?`${t.getFullYear()}-${two(t.getMonth()+1)}-${two(t.getDate())}`:d?d.slice(1).join("-"):"",time:t?two(t.getHours())+":"+two(t.getMinutes()):"",like:n(i.like_count),com:n(i.comment_count),views:n(i.view_count),videos,docs,images,at:Date.now()});st.kept=r.state==="waiting"?"later":"yes";
+  }
+  st.state="done";
+ }catch(e){st.state=e.message==="stopped"?"stopped":"error";st.error=e.message}
+ delete st.stop;if(![...grabs.values()].some(g=>g.state==="run"))await showOn();
+}
 async function loadVideo(id,way){
  const st={got:0,total:0},ac=new AbortController;let calm;const wake=()=>{clearTimeout(calm);calm=setTimeout(()=>ac.abort(),3e4)};st.stop=()=>ac.abort();loads.set(id,st);setTimeout(()=>loads.delete(id),36e5);wake();
  const open=async url=>{const u=new URL(url);if(u.protocol!=="https:"||!OURS.test(u.hostname))throw new Error("address");["bytestart","byteend"].forEach(k=>u.searchParams.delete(k));const r=await fetch(u,{credentials:"omit",signal:ac.signal});if(!r.ok)throw new Error("no video "+r.status);wake();return r};
@@ -85,7 +115,8 @@ async function loadVideo(id,way){
   return Promise.all([l.u,s&&/URI="([^"]+)"/.exec(s)[1]].filter(Boolean).map(u=>parts(new URL(u,url).href)));
  };
  try{
-  let blob;if(way.url){const r=await pull(way.url);if(!/^video\//.test(r.type))throw new Error("no video");blob=new Blob(r.parts,{type:r.type})}
+  let blob;if(way.page){clearTimeout(calm);const{want}=await chrome.storage.local.get("want"),o=await viaHelper(way.page,/^\d+$/.test(want)?want:"720",true,st),at=o.blobs.findIndex(b=>b&&/^video\/(mp4|webm)$/.test(b.type));if(at<0)throw new Error(o.files.length?"large":"no video");blob=o.blobs[at]}
+  else if(way.url){const r=await pull(way.url);if(!/^video\//.test(r.type))throw new Error("no video");blob=new Blob(r.parts,{type:r.type})}
   else blob=mp4.merge(way.list?await list(way.list):await Promise.all((await Promise.all([way.v,way.a].filter(Boolean).map(u=>pull(u)))).map(x=>bytes(x.parts))));
   await files("readwrite",s=>s.put(blob,id));Object.assign(st,{done:true,type:blob.type});
  }catch(e){ac.abort();st.error=String(e?.message||e)}finally{clearTimeout(calm)}
@@ -208,6 +239,13 @@ chrome.runtime.onMessage.addListener((m,from,reply)=>{
    if(m.way==="down")return{ok:l.length-bad,bad};if(!got.length)return{ok:0,bad};
    const r=await save({direct:true,site:"report",kind:"company",who:m.host,title:m.title,link:m.page,text:"",date:"",docs:got,at:Date.now()});return{ok:got.length,bad,state:r.state};
   },
+  // Videos through the helper on this computer.
+  helper:async()=>{try{return await helped({op:"hello"})}catch(e){return{ok:false}}},
+  grab:async()=>{const u=new URL(m.url);if(!/^https?:$/.test(u.protocol))return{};const id=crypto.randomUUID();grabs.set(id,{id,at:Date.now(),name:String(m.name||u.hostname).slice(0,150),want:m.want,got:0,state:"run",p:0});await chrome.action.setBadgeText({text:"↓"});grab(id,m);return{id}},
+  grabs:async()=>({list:[...grabs.values()].map(({stop,...g})=>g).reverse().slice(0,6)}),
+  grabStop:async()=>{grabs.get(m.id)?.stop?.();return{}},
+  grabClear:async()=>{const g=grabs.get(m.id);if(g?.state!=="run")grabs.delete(m.id);return{}},
+  grabOpen:async()=>{try{await helped({op:"open",name:grabs.get(m.id)?.file||""})}catch(e){}return{}},
   setup:async()=>{await chrome.tabs.create({url:chrome.runtime.getURL("setup.html")});return{}},
   after:()=>after(m),
   // The copy of the app that was open last is the one that gets the posts.

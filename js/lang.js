@@ -12,9 +12,18 @@ function wordBook(){
  const en=new Intl.DisplayNames("en",{type:"region"}),bn=new Intl.DisplayNames("bn",{type:"region"});for(let a=65;a<91;a++)for(let b=65;b<91;b++){const c=String.fromCharCode(a,b),n=en.of(c);if(n&&n!==c&&!exact.has(n))exact.set(n,bn.of(c))}
  like.sort((a,b)=>b[0]-a[0]);return bnBook={exact,units,like,seen:new Map};
 }
+// What people wrote themselves (posts, names, comments, notes, topics) is evidence, so it is never put into Bangla.
+let mineSet=new Set,mineAt=0,mineN="";
+function mine(s){
+ if(s.length<5)return false;let d;try{d=db}catch(e){return false}if(!d?.posts)return false;
+ const n=[d.posts.length,d.profiles.length,d.notes.length,d.name].join(),t=Date.now();
+ if(n!==mineN||t-mineAt>3000){mineN=n;mineAt=t;mineSet=new Set;const add=x=>{x=String(x||"").trim().replace(/\s+/g," ");if(x.length>4)mineSet.add(x.slice(0,30))};
+  d.posts.forEach(p=>{add(p.text);add(p.title);add(p.topic);(p.comments||[]).forEach(c=>{add(c.name);add(c.text)})});d.profiles.forEach(w=>{add(w.name);add(w.bio)});d.notes.forEach(x=>{add(x.text);add(x.topic)});add(d.name)}
+ return mineSet.has(s.slice(0,30));
+}
 // The Bangla for one text, or null when there is none.
 function bangla(s,deep=0){
- const w=wordBook();if(w.exact.has(s))return w.exact.get(s);if(deep>3||!/[A-Za-z]/.test(s)||s.length>600)return null;
+ const w=wordBook();if(w.exact.has(s))return w.exact.get(s);if(mine(s))return null;if(deep>3||!/[A-Za-z]/.test(s)||s.length>600)return null;
  if(w.units.has(s))return w.units.get(s);const k=deep+s;if(w.seen.has(k))return w.seen.get(k);let out=null;const sub=x=>bangla(x,deep+1)??x;
  let m=/^([\d.,]+[KMB]?) (.+)$/.exec(s);if(m&&w.units.has(m[2]))out=m[1]+(/^টি|^বার|^জন/.test(w.units.get(m[2]))?"":" ")+w.units.get(m[2]);
  if(out===null&&(m=/^([A-F][1-6]) (.+)$/.exec(s))&&w.exact.has(m[2]))out=m[1]+" "+w.exact.get(m[2]);
@@ -22,12 +31,12 @@ function bangla(s,deep=0){
  if(out===null)for(const j of[" · ",". ",", "]){if(!s.includes(j))continue;const p=s.split(j),t=p.map(x=>bangla(x,deep+1));if(t.some(x=>x!==null)){out=t.map((x,i)=>x??p[i]).join(j);break}}
  if(w.seen.size>2e4)w.seen.clear();w.seen.set(k,out);return out;
 }
-const HANDS='.s-text,.soc h3,.soc .s-top b,[dir="auto"],textarea,script,style,code,pre,[translate="no"],.mono',ATTRS=["placeholder","title","aria-label","data-tip","data-hint","aria-valuetext"];
+const HANDS='.s-text,.s-cmt b,.s-cmt span,.cl div div,q,.soc h3,.soc .s-top b,[dir="auto"],textarea,script,style,code,pre,[translate="no"],.mono',ATTRS=["placeholder","title","aria-label","data-tip","data-hint","aria-valuetext"];
 let was=new WeakMap;
 function swapText(n){
  const s=n.data,o=was.get(n);if(o&&o.out===s||!/[A-Za-z]/.test(s))return;const p=n.parentElement;if(!p||p.closest(HANDS))return;
  const t=s.trim(),b=t&&bangla(t.replace(/\s+/g," "));if(!b||b===t)return;if(p.tagName==="OPTION"&&!p.hasAttribute("value"))p.setAttribute("value",t);
- const out=s.replace(t,()=>b);was.set(n,{src:s,out});n.data=out;
+ let out=s.replace(t,()=>b);if(/^(টি|বার|জন)/.test(b)&&/\d$/.test(n.previousSibling?.textContent||""))out=out.trimStart();was.set(n,{src:s,out});n.data=out;
 }
 function swapAttrs(e){for(const a of ATTRS){const s=e.getAttribute(a);if(!s||!/[A-Za-z]/.test(s))continue;const o=was.get(e)||{};if(o[a]?.out===s)continue;const b=bangla(s);if(b&&b!==s){o[a]={src:s,out:b};was.set(e,o);e.setAttribute(a,b)}}}
 function swapAll(n){

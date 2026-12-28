@@ -51,7 +51,7 @@ function drawCanvas(){
  $("empty").innerHTML=db.posts.length?`<h1>Bring posts here to compare them.</h1><p>Your library has ${plural(db.posts.length,"post")}. Search it, then put the ones that matter on the canvas.</p><div><button class="solid" data-act="goLibrary">Open library</button><button class="soft" data-act="newPost">New post</button></div>`
   :`<h1>See what people are talking about.</h1><p>Save a post, connect it to a topic, and compare. You can also paste a link anywhere here.</p><div><button class="solid" data-act="newPost">Save your first post</button><button class="soft" data-act="example">See examples</button></div>`;
 }
-function drawView(){
+function drawView(){stage.classList.toggle("far",view.z<.45);
  space.style.transform=`translate(${view.x}px,${view.y}px) scale(${view.z})`;
  const g=22*view.z*(view.z<.6?2:1);stage.style.backgroundSize=`${g}px ${g}px`;stage.style.backgroundPosition=`${view.x}px ${view.y}px`;
  if($("pc"))$("pc").textContent=Math.round(view.z*100)+"%";
@@ -65,7 +65,7 @@ function zoomTo(z,cx,cy){
 // Area of the stage that is not covered by the toolbar or the panel.
 function clear(){
  const s=stage.getBoundingClientRect(),m=innerWidth<760,p=!m&&!document.body.classList.contains("no-side")?$("side").offsetWidth+24:20;
- return{l:m?16:find.open?384:90,t:78,r:s.width-p,b:s.height-(m?84:40)};
+ return{l:m?16:find.open?442:90,t:78,r:s.width-p,b:s.height-(m?84:40)};
 }
 function fit(list){
  const l=Array.isArray(list)&&list.length?list:db.notes;if(!l.length)return;
@@ -73,6 +73,11 @@ function fit(list){
  const x=Math.min(...b.map(v=>v[0])),y=Math.min(...b.map(v=>v[1])),w=Math.max(...b.map(v=>v[2]))-x,h=Math.max(...b.map(v=>v[3]))-y;
  view.z=Math.max(.08,Math.min(1,(c.r-c.l)/w,(c.b-c.t)/h));
  view.x=c.l+(c.r-c.l-w*view.z)/2-x*view.z;view.y=c.t+(c.b-c.t-h*view.z)/2-y*view.z;glide();drawView();
+}
+// Where the canvas opens. On a phone all cards at once are too small to read, so it starts at the first ones.
+function home(list){
+ fit(list);const l=Array.isArray(list)&&list.length?list:db.notes;if(innerWidth>759||!l.length||view.z>=.6)return;
+ const c=clear(),n=[...l].sort((a,b)=>a.x-b.x||a.y-b.y)[0];view.z=.6;view.x=c.l-n.x*.6;view.y=(c.t+c.b)/2-(n.y+(elOf(n.id)?.offsetHeight||180)/2)*.6;drawView();
 }
 function focusNode(id){
  const n=nodeOf(id),c=clear();if(!n)return;view.z=Math.max(view.z,.9);
@@ -137,7 +142,7 @@ function addRoots(by,posts){
 }
 function arrange(by="topic"){
  if(!db.notes.length)return toast("Put something on the canvas first");
- remember();addRoots(by,db.notes.filter(n=>n.pid));idx=null;render();layout(by);save();render();fit();toast(by==="who"?"Arranged by profile":"Arranged by topic",["Undo",undo]);
+ remember();addRoots(by,db.notes.filter(n=>n.pid));idx=null;render();layout(by);save();render();home();toast(by==="who"?"Arranged by profile":"Arranged by topic",["Undo",undo]);
 }
 // Adds library items as a tidy group beside what is already there.
 function putOnCanvas(ids,by,extra=[]){
@@ -145,8 +150,8 @@ function putOnCanvas(ids,by,extra=[]){
  remember();
  const fresh=ids.filter(i=>!have.has(i)).map(pid=>({id:uid(),pid,x:0,y:0}));db.notes.push(...fresh);extra.filter(i=>!have.has(i)).forEach(who=>db.notes.push({id:uid(),who,x:0,y:0}));
  addRoots(by,fresh);const mine=db.notes.filter(n=>!before.has(n.id));
- if(!mine.length){past.pop();go("canvas");const l=db.notes.filter(n=>ids.includes(n.pid)||extra.includes(n.who));fit(l);return toast("Already on the canvas")}
- idx=null;go("canvas");render();layout(by,mine,old,top);save();render();fit(mine);toast(`${plural(mine.length,"card")} added`,["Undo",undo]);
+ if(!mine.length){past.pop();go("canvas");const l=db.notes.filter(n=>ids.includes(n.pid)||extra.includes(n.who));home(l);return toast("Already on the canvas")}
+ idx=null;go("canvas");render();layout(by,mine,old,top);save();render();home(mine);toast(`${plural(mine.length,"card")} added`,["Undo",undo]);
 }
 
 // Pointer input. One pointer pans or drags, two pinch.
@@ -181,6 +186,8 @@ function lift(e){
  if(pinch){if(pts.size<2)pinch=null;return}
  const d=drag;if(!d)return;
  if(d.type==="node"&&d.moved)endNode();
+ // A finger on a card that is too small to read brings it closer.
+ if(d.type==="node"&&!d.moved&&e.pointerType==="touch"&&view.z<.45)return focusNode(d.n.id);
  if(d.type==="wire"){drawLines();const t=document.elementFromPoint(e.clientX,e.clientY)?.closest(".node");if(d.moved&&e.type==="pointerup"){if(t)connect(d.id,+t.dataset.id);else if(document.elementFromPoint(e.clientX,e.clientY)?.closest("#stage"))addMenu(e.clientX,e.clientY,d.id)}}
  if(d.type==="pan"&&!d.moved&&d.bare){pick(null);from=null;
   if(d.link!=null)showMenu(e.clientX,e.clientY,[["Say how they are connected",()=>linkForm(+d.link)],["Remove connection",()=>change(()=>db.links.splice(+d.link,1)),"bad"]])}

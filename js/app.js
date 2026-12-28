@@ -44,7 +44,7 @@ const tipFor=e=>{const el=e.target.closest?.("[data-tip]"),t=$("tip");t.hidden=!
  t.style.left=Math.max(8,Math.min(r.left+r.width/2-t.offsetWidth/2,innerWidth-t.offsetWidth-8))+"px";t.style.top=Math.max(8,r.top-t.offsetHeight-8)+"px"};
 addEventListener("pointerover",tipFor);addEventListener("focusin",tipFor);
 
-function loadSample(){change(()=>{db={...EMPTY(),...sampleBoard()}});layout();save();render();fit()}
+function loadSample(){change(()=>{db={...EMPTY(),...sampleBoard()}});layout();save();render();home()}
 function newMenu(e){under(e,[...(page==="world"?[["Place on the map",()=>putting({})]]:[]),["Post",()=>postForm()],["Company or person",()=>profileForm()],...(has("types")?[["Phone, vehicle, event and more",()=>profileForm(0,{type:page==="case"?"event":"phone"})]]:[]),["List from Excel",bringForm],0,["Save faster",helpers],["Example projects",()=>ACT.example()]])}
 const isDark=()=>document.documentElement.dataset.theme==="dark";
 function paintTheme(t){
@@ -147,5 +147,5 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",e=>{let s;tr
 try{const v=JSON.parse(localStorage.getItem(PREF));if(v&&[v.x,v.y,v.z].every(Number.isFinite)){view=v;hadView=true}}catch(e){}
 if(innerWidth<760)document.body.classList.add("no-side");
 try{const v=localStorage.getItem("canvasAtlasPage");page=["canvas","world","case"].includes(v)?v:"library"}catch(e){}
-const ready=new Promise(r=>addEventListener("DOMContentLoaded",r)).then(load).then(async()=>{go(has(page)?page:pagesOn()[0][0]);render();drawView();if(!hadView)fit();document.body.classList.add("ready");startFold();await welcome();arrivals();appReady=true;callExt(true)});
+const ready=new Promise(r=>addEventListener("DOMContentLoaded",r)).then(load).then(async()=>{go(has(page)?page:pagesOn()[0][0]);render();drawView();if(!hadView)home();document.body.classList.add("ready");startFold();await welcome();arrivals();appReady=true;callExt(true)});
 document.fonts?.ready.then(()=>document.querySelectorAll("textarea.in").forEach(grow));

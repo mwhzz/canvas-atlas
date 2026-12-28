@@ -15,6 +15,10 @@ guide = """Save to Dossier
 4. Load unpacked চাপুন, তারপর save-to-dossier ফোল্ডারটা বাছুন।
 5. Dossier খুলুন: https://mwhzz.github.io/canvas-atlas/
 
+YouTube ও অন্য সাইটের ভিডিও ফাইল চাইলে (ঐচ্ছিক):
+helper ফোল্ডার খুলে "1 INSTALL" ফাইলে ডাবল ক্লিক করুন। আগে python.org থেকে Python ইনস্টল থাকতে হবে।
+অনুমতি আছে এমন ভিডিওই নামান। YouTube-এর শর্তে অনুমতি ছাড়া ভিডিও নামানো নিষেধ।
+
 ব্যবহার:
 ফেসবুক, X বা YouTube-এ একটি পাবলিক পোস্ট বা ভিডিওর ওপর মাউস নিন, তারপর Save চাপুন।
 ডকুমেন্ট নিতে যেকোনো পেজে এক্সটেনশনের আইকনে ক্লিক করুন।
@@ -35,6 +39,10 @@ Install:
 4. Choose Load unpacked and pick the save-to-dossier folder.
 5. Open Dossier: https://mwhzz.github.io/canvas-atlas/
 
+For video files from YouTube and other sites (optional):
+Open the helper folder and double-click "1 INSTALL". Python from python.org must be installed first.
+Download only videos you may use. YouTube's terms do not allow downloading without permission.
+
 Use:
 On Facebook, X or YouTube, move the mouse over a public post or video and press Save.
 For documents, click the extension's icon on any page.
@@ -50,4 +58,7 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     for f in sorted((root / "extension").iterdir()):
         if f.is_file() and f.name != "README.md":
             z.write(f, "save-to-dossier/" + f.name)
+with zipfile.ZipFile(out, "a", zipfile.ZIP_DEFLATED) as z:
+    for n in ("1 INSTALL.bat", "setup.py", "host.py"):
+        z.write(root / "extension" / "helper" / n, "save-to-dossier/helper/" + n)
 print(out, out.stat().st_size // 1024, "KB")

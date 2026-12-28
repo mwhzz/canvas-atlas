@@ -76,7 +76,7 @@ const DRAW={
   <div class="s-title"><h3>${esc(p.title||p.text||"Untitled video")}</h3>${dots(p)}</div>
   <div class="s-top">${avatar(w)}<div><b>${esc(w.name)}</b><small>${a.followers?short(a.followers)+" subscribers":"@"+esc(a.handle||slug(w.name))}</small></div><span class="s-sub">Subscribe</span></div>
   <div class="s-act"><span>${si("like")}${n0(p.like)||"Like"}<i></i>${si("down")}</span><span>${si("arrow")}Share</span><span>${si("mark")}Save</span></div>
-  <div class="s-desc"><b>${p.views?short(p.views)+" views":""}${p.views&&p.date?"&ensp;":""}${when(p.date,"ago")}</b>${p.text&&p.title?`<p class="s-text">${rich(p.text)}</p>`:""}</div>
+  <div class="s-desc"><b>${p.views?`<span>${short(p.views)} views</span>`:""}${p.views&&p.date?"&ensp;":""}<span>${when(p.date,"ago")}</span></b>${p.text&&p.title?`<p class="s-text">${rich(p.text)}</p>`:""}</div>
   ${num(p.com)?`<div class="s-desc"><b>Comments</b> ${short(num(p.com))}</div>`:""}`,
  x:(p,w,a)=>`<div class="s-x">${avatar(w)}<div><div class="s-name"><b>${esc(w.name)}</b><small>@${esc(a.handle||slug(w.name))}</small>${p.date?`<small class="d">· ${when(p.date)}</small>`:""}${dots(p)}</div>
   ${p.text?`<p class="s-text">${rich(p.text)}</p>`:""}${pics(p)}

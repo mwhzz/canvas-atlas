@@ -97,7 +97,7 @@ function readY(post){
  const tip=clean(post.querySelector("ytd-watch-info-text tp-yt-paper-tooltip")?.textContent||text(post.querySelector("ytd-watch-info-text"))).split(/•|\s{2,}/).map(clean),day=tip.map(dateOf).find(Boolean)||"";
  if(!covers.has(id)){const i=new Image;i.src=`https://i.ytimg.com/vi/${id}/hqdefault.jpg`;covers.set(id,i)}
  const like=[...post.querySelectorAll("like-button-view-model button[aria-label]")].map(b=>num(b.getAttribute("aria-label"))).find(Boolean)||"";
- return{more:more?.length?more:null,open:"public",person:false,vids:[],left:"",pics:[covers.get(id)],post:{site,title:short?t("yt-shorts-video-title-view-model,h2"):t("h1"),text:clean([...(box?.querySelectorAll("yt-attributed-string,#plain-snippet-text,yt-formatted-string")||[])].filter(seen).map(text).find(Boolean)).replace(/\s*(…|\.\.\.)?\s*(more|আরও)$/i,""),who:by?text(by).replace(/^@/,""):"",profile:by?by.href:"",link,date:day,time:"",like,com:num(t("ytd-comments-header-renderer #count")),share:"",views:num(tip.find(x=>/view|ভিউ/i.test(x))),
+ return{more:more?.length?more:null,open:"public",person:false,vids:[...document.querySelectorAll("#movie_player video,ytd-reel-video-renderer video")].filter(area).slice(0,1),left:"",pics:[covers.get(id)],post:{site,title:short?t("yt-shorts-video-title-view-model,h2"):t("h1"),text:clean([...(box?.querySelectorAll("yt-attributed-string,#plain-snippet-text,yt-formatted-string")||[])].filter(seen).map(text).find(Boolean)).replace(/\s*(…|\.\.\.)?\s*(more|আরও)$/i,""),who:by?text(by).replace(/^@/,""):"",profile:by?by.href:"",link,date:day,time:"",like,com:num(t("ytd-comments-header-renderer #count")),share:"",views:num(tip.find(x=>/view|ভিউ/i.test(x))),
   comments:[...post.querySelectorAll("ytd-comment-thread-renderer")].map(c=>({name:text(c.querySelector("#author-text")).replace(/^@/,""),text:text(c.querySelector("#content-text")),like:num(text(c.querySelector("#vote-count-middle")))})).filter(c=>c.text).slice(0,300)}};
 }
 function read(post){
@@ -146,6 +146,7 @@ function read(post){
 const asData=b=>new Promise((ok,no)=>{const r=new FileReader;r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(b)});
 // The address of the video on the screen, or nothing when it cannot be told for sure.
 async function findVideo(v,post,link){
+ if(Y)return{id:"",ways:[{page:postLink(location.href)}]};
  const mark=crypto.randomUUID();v.setAttribute("data-dossier-v",mark);post?.setAttribute("data-dossier-p","");
  try{return(await send({do:"findVideo",mark,x:X,len:v.duration||0,id:/\/(?:videos|reel)\/(?:[^/]+\/)?(\d{6,})|[?&]v=(\d{6,})/.exec(link||"")?.slice(1).find(Boolean)}))||{}}finally{v.removeAttribute("data-dossier-v");post?.removeAttribute("data-dossier-p")}
 }
@@ -202,25 +203,27 @@ async function bringVideos(list,post,a){
  try{
   for(const{v,find}of list){if(job.stop)break;const f=await find;let[x]=await getVideos(f.ways||[],set,job);
    // A video that was never played has no address yet. A moment of playing gives it one.
-   if(!x&&!job.stop&&v.isConnected){const p=v.paused,m=v.muted;if(p&&v.play){v.muted=true;v.play().catch(()=>{})}await new Promise(f=>setTimeout(f,2500));const g=await findVideo(v,v.closest(ART)||null,post.link);if(p&&v.pause)v.pause();v.muted=m;f.id||=g.id;const old=new Set((f.ways||[]).map(w=>JSON.stringify(w)));if(!job.stop)[x]=await getVideos((g.ways||[]).filter(w=>!old.has(JSON.stringify(w))),set,job)}
+   if(!x&&!job.stop&&v.isConnected&&!Y){const p=v.paused,m=v.muted;if(p&&v.play){v.muted=true;v.play().catch(()=>{})}await new Promise(f=>setTimeout(f,2500));const g=await findVideo(v,v.closest(ART)||null,post.link);if(p&&v.pause)v.pause();v.muted=m;f.id||=g.id;const old=new Set((f.ways||[]).map(w=>JSON.stringify(w)));if(!job.stop)[x]=await getVideos((g.ways||[]).filter(w=>!old.has(JSON.stringify(w))),set,job)}
    if(!x&&!job.stop&&f.id){const u=await askPage(f.id);if(u&&!job.stop)[x]=await getVideos([{url:u}],set,job)}
-   if(!x&&!job.stop){job.rec=true;x=await record(v,set,job);job.rec=false}if(x)got.push(x)}
+   // The helper, if it is there, can often get a public video by the address of its post.
+   if(!x&&!job.stop&&!Y&&post.link)[x]=await getVideos([{page:post.link}],set,job);
+   if(!x&&!job.stop&&!Y){job.rec=true;x=await record(v,set,job);job.rec=false}if(x)got.push(x)}
  }finally{films.delete(job)}
  if(films.size)progress();else{pill.hidden=true;tidy()}
- if(a.gone)return;if(!got.length)return job.stop?0:tell(NOVID(),null,12000);
+ if(a.gone)return;if(!got.length)return job.stop?0:Y&&/^helper/.test(job.why)?tell(say("Saved. To get the video file too, one more thing has to be set up once.","সেভ হয়েছে। ভিডিও ফাইলও পেতে একবার একটি জিনিস সেট করতে হবে।"),h("button",{type:"button",onclick:()=>send({do:"setup"})},say("Set up","সেট করুন")),12000):tell(NOVID(),null,12000);
  const r=await send({do:"save",post:{site,direct:true,who:post.who,text:post.text,link:post.link,to:a.post||0,toQ:a.id,videos:got,images:[],comments:[]}});
  if(r?.state==="gone")return;tell(!r?.ok?NOVID():r.state==="old"||r.state==="saved"?say("The video was added.","ভিডিওটি যোগ হয়েছে।"):say("The video is kept here. It goes into Dossier when you open it.","ভিডিওটি রাখা হয়েছে। Dossier খুললে সেখানে চলে যাবে।"),null,6000);
 }
 // Tries each way in turn until one works.
 async function getVideos(ways,onText,job={}){
  const out=[];for(const way of ways){if(out.length||job.stop)break;const j=await send({do:"loadVideo",way});if(!j?.id)continue;
-  for(;;){await new Promise(f=>setTimeout(f,400));if(job.stop){send({do:"stopVideo",id:j.id});break}const s=await send({do:"loading",id:j.id});if(!s||s.error)break;if(s.done){out.push({id:j.id});break}onText(say("Video ","ভিডিও ")+(s.total?Math.floor(s.got/s.total*100)+"%":(s.got/1048576).toFixed(1)+" MB"))}}
+  for(;;){await new Promise(f=>setTimeout(f,400));if(job.stop){send({do:"stopVideo",id:j.id});break}const s=await send({do:"loading",id:j.id});if(!s||s.error){job.why=s?.error||"";break}if(s.done){out.push({id:j.id});break}onText(say("Video ","ভিডিও ")+(s.p!=null?s.joining?say("almost done","প্রায় শেষ"):Math.floor(s.p)+"%":s.total?Math.floor(s.got/s.total*100)+"%":(s.got/1048576).toFixed(1)+" MB"))}}
  return out;
 }
 const load=src=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>ok(i);i.onerror=no;i.src=src});
 // The picture the browser has already shown. If it cannot be read, the part of the screen that shows it is used.
 async function picture(img){
- if(isFilm(img)){try{if(img.tagName!=="VIDEO")throw 0;for(let i=0;i<20&&img.readyState<2&&!img.poster;i++)await new Promise(f=>setTimeout(f,150));const c=document.createElement("canvas");c.width=img.videoWidth;c.height=img.videoHeight;if(c.width){c.getContext("2d").drawImage(img,0,0);return c.toDataURL("image/jpeg",.92)}}catch(e){}const p=X&&(img.poster||img.querySelector("img")?.src);if(p){const a=await send({do:"image",url:p});if(a?.url)return a.url}}
+ if(isFilm(img)){if(Y)return null;try{if(img.tagName!=="VIDEO")throw 0;for(let i=0;i<20&&img.readyState<2&&!img.poster;i++)await new Promise(f=>setTimeout(f,150));const c=document.createElement("canvas");c.width=img.videoWidth;c.height=img.videoHeight;if(c.width){c.getContext("2d").drawImage(img,0,0);return c.toDataURL("image/jpeg",.92)}}catch(e){}if(Y)return null;const p=X&&(img.poster||img.querySelector("img")?.src);if(p){const a=await send({do:"image",url:p});if(a?.url)return a.url}}
  else if(Y){for(const n of["maxresdefault","hqdefault"]){const a=await send({do:"image",url:img.src.replace("hqdefault",n)});if(a?.url)return a.url}return null}
  else if(X){const u=new URL(img.currentSrc||img.src);if(u.searchParams.has("name")){u.searchParams.set("name","large");const a=await send({do:"image",url:u.href});if(a?.url)return a.url}}
  else try{const r=await fetch(img.currentSrc||img.src,{cache:"force-cache",credentials:"omit"}),b=await r.blob();if(r.ok&&/^image\//.test(b.type)&&b.size<8e6)return asData(b)}catch(e){}

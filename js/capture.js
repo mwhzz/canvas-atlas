@@ -95,7 +95,7 @@ function readComments(raw){
 const extMarks=()=>db.posts.filter(p=>/^(facebook|x|youtube)$/.test(p.platform)).slice(-5000).flatMap(p=>{const l=(p.text||"").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu,"").slice(0,40);return[p.link&&sameLink(cleanUrl(p.link)),l.length>14&&(profOf(p.profile)?.name||"").trim().toLowerCase()+"|"+l].filter(Boolean)});
 let appReady=false,taking=0,taken="";
 const callExt=first=>{if(appReady&&!dlg.open)postMessage({dossier:"ready",first:first===true,lang,topics:uniq([...[...db.posts].sort((a,b)=>b.id-a.id).slice(0,60).map(p=>p.topic),...topics()]).filter(Boolean).slice(0,200),cases:cases.list.map(c=>({id:c.id,name:c.id===caseId?db.name:c.name})),case:caseId,saved:extMarks()},"*")};
-const siteOf=p=>["x","youtube","report"].includes(p.site)?p.site:"facebook";
+const siteOf=p=>p.site==="auto"?parseLink(p.link).platform:["x","youtube","report"].includes(p.site)?p.site:"facebook";
 const extVideos=async(p,link)=>{const out=[];for(const b of(Array.isArray(p.videos)?p.videos:[]).slice(0,4))if(b instanceof Blob&&/^video\/[\w-]+$/.test(b.type)){const k=await keepFile(new File([b],`${siteOf(p)}-video-${out.length+1}.${b.type.slice(6)}`,{type:b.type}),link);if(k)out.push(k)}return out};
 const SHOT=/-screenshot\.png$/,extShot=async(p,link)=>{if(!(p.shot instanceof Blob)||p.shot.type!=="image/png")return[];const k=await keepFile(new File([p.shot],siteOf(p)+"-screenshot.png",{type:"image/png"}),link);if(!k)return[];k.captured=+p.at||Date.now();return[k]};
 async function fromExtension(p){
@@ -137,7 +137,7 @@ function saveDirect(v,type){
   const a=w.accounts.find(a=>a.platform===v.platform);if(!a)w.accounts.push({platform:v.platform,handle:l.handle,url:l.profileUrl,followers:0});else if(!a.handle&&l.handle)Object.assign(a,{handle:l.handle,url:l.profileUrl});
   db.posts.push({id:made,saved:Date.now(),old:[],trust:"",source:"",why:"",profile:w.id,platform:v.platform,topic:v.topic||guessTopic([v.title,v.text].filter(Boolean).join("\n"),w),area:"",date:v.date,time:v.time,link:v.url,title:v.title||"",text:v.text,media:v.media,files:v.files,like:num(v.like),com:num(v.com),share:num(v.share),views:num(v.views),comments:v.comments.map(c=>({id:uid(),...c,name:c.name||"Someone"}))});idx=null;
  });
- toast({x:"Saved from X",youtube:"Saved from YouTube",report:"Documents saved"}[v.platform]||"Saved from Facebook",["Undo",undo]);return{state:"saved",post:made,board:db.name,topic:postOf(made).topic,case:caseId};
+ toast({x:"Saved from X",youtube:"Saved from YouTube",report:"Documents saved",facebook:"Saved from Facebook"}[v.platform]||"Video saved",["Undo",undo]);return{state:"saved",post:made,board:db.name,topic:postOf(made).topic,case:caseId};
 }
 async function addToOld(o,p){
  const vids=(o.files||[]).some(f=>/^video\//.test(f.type))?[]:await extVideos(p,o.link||p.link);if(!(o.files||[]).some(f=>SHOT.test(f.name)))vids.push(...await extShot(p,o.link||p.link));

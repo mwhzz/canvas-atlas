@@ -25,7 +25,7 @@ function findBox(open=!find.open){
 function flash(id){const e=elOf(id);if(!e)return;e.classList.remove("found");e.offsetWidth;e.classList.add("found");setTimeout(()=>e.classList.remove("found"),2200)}
 const goCard=id=>{if(innerWidth<760)findBox(false);focusNode(id);flash(id)};
 Object.assign(ACT,{
- find(){findBox()},findClose(){findBox(false)},findGo:e=>goCard(+e.dataset.id),bringBack(){fit()},
+ find(){findBox()},findClose(){findBox(false)},findGo:e=>goCard(+e.dataset.id),bringBack(){home()},
  findPut(e){const id=+e.dataset.id;let n;change(()=>{n=place({pid:id});joinRoots(n)});findRows();goCard(n.id)}
 });
 // When every card is off the screen, say so and offer the way back.

@@ -78,6 +78,6 @@ function sampleBoard(){
  // Cards on the canvas: two posts for each of the two topics, plus notes.
  const pick=[["Handloom revival","facebook"],["Handloom revival","instagram"],["Winter streetwear","youtube"],["Winter streetwear","x"]].map(([t,k])=>posts.find(p=>p.topic===t&&p.platform===k));
  const cards=pick.map((p,i)=>({id:9100+i,pid:p.id,x:0,y:0}));
- return{name:"Sample library",profiles,posts,notes:[...notes,...cards,{id:9201,text:"Idea: comments ask about price and delivery first. Put both in the first line of our next post.",x:0,y:0},{id:9202,kind:"links",items:["https://example.com/handloom-report","https://example.com/winter-buyers"],x:0,y:0}],
+ return{name:tx("Sample library","নমুনা লাইব্রেরি"),profiles,posts,notes:[...notes,...cards,{id:9201,text:"Idea: comments ask about price and delivery first. Put both in the first line of our next post.",x:0,y:0},{id:9202,kind:"links",items:["https://example.com/handloom-report","https://example.com/winter-buyers"],x:0,y:0}],
   links:[[9001,9100],[9001,9101],[9002,9102],[9002,9103],[9102,9201],[9103,9202]]};
 }

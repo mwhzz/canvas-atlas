@@ -1,0 +1,23 @@
+/* Loaded last: a close button on every dialog, and what a phone needs. */
+:root{--nav:0px}
+dialog .dx{position:absolute;right:12px;top:12px;z-index:2}dialog form:has(>.dx)>h2:first-child,dialog form:has(>.dx) .qf>h2{padding-inline-end:34px}
+@media(min-width:760px){#finder{left:80px}}
+@media(min-width:760px) and (max-width:1100px){#pages .on span{display:inline}}
+@media(max-width:759px){
+ :root{--nav:calc(58px + env(safe-area-inset-bottom))}
+ /* The pages, with their names, at the bottom where a thumb reaches */
+ [data-theme] #brand{backdrop-filter:none}[data-theme=dark] #brand{background:var(--card)}
+ #brand #pages{position:fixed;left:0;right:0;bottom:0;height:var(--nav);display:flex;gap:0;border-radius:0;padding:0 6px env(safe-area-inset-bottom);background:var(--card);box-shadow:0 -1px 0 var(--line)}
+ #brand #pages button{flex:1;height:58px;padding:0 2px;flex-direction:column;justify-content:center;gap:3px;border-radius:0;background:none;box-shadow:none;font-size:11.5px;line-height:1.35}
+ #pages span{display:block}#brand #pages .ic{width:21px;height:21px}#brand #pages .on .ic{color:var(--orange)}
+ [data-page] #brand .logo{display:flex}#brand #boardBtn{border-radius:9px}#brand #boardBtn span{max-width:calc(100vw - 260px)}
+ #stage,#library,#case,#world{bottom:var(--nav)}
+ #tools{bottom:calc(10px + var(--nav))}#zoom{bottom:calc(66px + var(--nav))}#toast{bottom:calc(122px + var(--nav))}#finder{bottom:calc(118px + var(--nav));max-height:calc(100dvh - 240px - var(--nav))}#lost{bottom:calc(122px + var(--nav))}
+ .sort-top .sort-do{bottom:var(--nav);padding-bottom:10px}
+ /* Room for a finger */
+ .seg button,.seg label span{height:38px}.sug button{height:36px}.cl .sq{width:38px;height:38px}
+ .seg.sure{grid-template-columns:repeat(2,minmax(0,1fr))}.other a{display:inline-block;padding:9px 0}
+ .post-dlg .pd-top [data-close]{position:absolute;right:10px;top:10px;z-index:3;width:40px;height:40px;background:var(--card);box-shadow:var(--shadow)}
+ .ptabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:16px -12px 8px;padding:6px 12px}.ptabs button{flex:none}
+}
+@media(pointer:coarse){.far .node button{pointer-events:none}}

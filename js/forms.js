@@ -2,7 +2,7 @@
 const dlg=$("dlg");
 const hush=()=>dlg.querySelectorAll("audio,video").forEach(m=>m.pause());
 function openDialog(html,submit,cls=""){
- hush(); dlg.className=cls;dlg.onfiles=dlg.onlink=null;dlg.innerHTML=`<form method="dialog" novalidate>${html}</form>`;hydrate(dlg);
+ hush(); dlg.className=cls;dlg.onfiles=dlg.onlink=null;dlg.innerHTML=`<form method="dialog" novalidate>${html}${/aria-label="Close"/.test(html)?"":`<button type="button" class="ghost sq dx" data-close aria-label="Close" title="Close">${icon("close")}</button>`}</form>`;hydrate(dlg);
  dlg.querySelector("form").onsubmit=e=>{e.preventDefault();const again=e.submitter?.dataset.again;if(submit(Object.fromEntries(new FormData(e.target)))!==false){dlg.close();if(again)postForm(0,{who:last.who,topic:last.topic,platform:last.platform,auto:true})}};
  if(!dlg.open)dlg.showModal();
 }

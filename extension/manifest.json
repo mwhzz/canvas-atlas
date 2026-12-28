@@ -1,8 +1,8 @@
 {
  "manifest_version": 3,
  "name": "Save to Dossier",
- "version": "1.7.0",
- "description": "Saves posts from Facebook, X and YouTube, and documents from any page, to Dossier in one click.",
+ "version": "1.8.0",
+ "description": "Saves posts from Facebook, X and YouTube, videos from many sites, and documents from any page, to Dossier.",
  "icons": {
   "16": "icon-16.png",
   "48": "icon-48.png",
@@ -34,7 +34,8 @@
   "unlimitedStorage",
   "contextMenus",
   "webRequest",
-  "downloads"
+  "downloads",
+  "nativeMessaging"
  ],
  "content_scripts": [
   {
@@ -82,5 +83,6 @@
  "options_ui": {
   "page": "setup.html",
   "open_in_tab": true
- }
+ },
+ "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAt7tGWy0K/jDiNXUa9ntG7pqwr8F9NQmUj3/SGr+PYsRE8ZpDEqBsjwyxeDi5kV+ffT4cEpcTa+4+eT/mugYGHvX/zHig3P6i3wwjdfTQBY9DP2PCGBxqD+uwwBqYiQu7Q9BFjolFyNMWd28iV7Obh94fS06T1YzVQkAhxt50ZdrrcffSjREmhiPs84DtWcAK16rh0dLtydaPYLC2R4jfqWpNNYhOhEjcs5PFYrha0Psf9oSEkBQn/zy9Rbx7dA5t2B71GJNBFyDBEetozlLTT0uaZGvTDOga7LIgNfo4n+G82YKH+F7/z6fRf0zAgbZ5gZO/uM+f5ppw0XvUVDy9aQIDAQAB"
 }
