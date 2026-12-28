@@ -21,8 +21,8 @@ async function dropCase(id){
  const c=cases.list.find(c=>c.id===id);
  sure(`Delete ${esc(c.name)}?`,`${c.n?`Its ${plural(c.n,"post and profile").replace("post and profiles","posts and profiles")} go too.`:"It is empty."} Download a backup first if you may need it.`,"Delete case",async()=>{
   await flush();await saving;if(id===caseId){const o=cases.list.find(x=>x.id!==id);await openCase(o.id);if(caseId===id)return;await flush();await saving}
-  const s=await kvGet(caseKey(id));cases.list=cases.list.filter(x=>x.id!==id);await kvSet(caseKey(id),null);await keepCases();
-  toast("Case deleted",["Undo",async()=>{await kvSet(caseKey(id),s);cases.list.push(c);keepCases();toast("Case is back")}]);
+  const s=await kvGet(caseKey(id));cases.list=cases.list.filter(x=>x.id!==id);await kvSet(caseKey(id),null);await keepCases();if(plainFold()){(fold1.gone??={})[caseKey(id)]=Date.now();foldDue.add(caseKey(id));foldSoon()}
+  toast("Case deleted",["Undo",async()=>{await kvSet(caseKey(id),s);cases.list.push(c);keepCases();if(fold1?.gone)delete fold1.gone[caseKey(id)];toast("Case is back")}]);
  });
 }
 function caseList(){

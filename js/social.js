@@ -7,6 +7,7 @@ const PLAT={
  x:{n:"X",alias:"twitter টুইটার এক্স",host:/(^|\.)(x\.com|twitter\.com)$/,url:h=>"https://x.com/"+h,svg:'<path fill="none" stroke="#fff" stroke-width="1.700" d="M5.500 5.500h3.200l9.800 13h-3.200zM18 5.500l-5.200 5.700M11 13l-5 5.500"/>'},
  tiktok:{n:"TikTok",alias:"tik tok টিকটক",host:/(^|\.)tiktok\.com$/,url:h=>"https://www.tiktok.com/@"+h,svg:'<path fill="none" stroke="#fff" stroke-width="2.500" d="M13 4.500v10.300a3.300 3.300 0 11-3.300-3.300M13 4.500c.3 2.700 2.100 4.300 4.800 4.500"/>'},
  linkedin:{n:"LinkedIn",alias:"লিংকডইন",host:/(^|\.)linkedin\.com$/,url:h=>"https://www.linkedin.com/company/"+h,svg:'<path fill="#fff" d="M6 10h2.500v8H6zM7.250 6a1.450 1.450 0 110 2.900 1.450 1.450 0 010-2.900zM10.500 10h2.400v1.100c.5-.8 1.400-1.300 2.500-1.300 2.100 0 3.100 1.300 3.100 3.600V18H16v-4.200c0-1.200-.4-1.900-1.400-1.900s-1.600.7-1.600 1.900V18h-2.500z"/>'},
+ github:{n:"GitHub",alias:"code repo project গিটহাব",host:/(^|\.)github\.com$/,url:h=>"https://github.com/"+h,svg:'<path fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9.500 8L5.500 12l4 4M14.500 8l4 4-4 4"/>'},
  web:{n:"Website",alias:"web blog news",host:/$^/,url:h=>"https://"+h,svg:'<g fill="none" stroke="#fff" stroke-width="1.600"><circle cx="12" cy="12" r="7"/><path d="M5 12h14M12 5c4 4 4 10 0 14M12 5c-4 4-4 10 0 14"/></g>'}
 };
 PLAT.report={n:"Report",alias:"report call interview document field রিপোর্ট",host:/$^/,url:()=>"",svg:'<g fill="none" stroke="#fff" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5h8a1.500 1.500 0 0 1 1.500 1.500v11A1.500 1.500 0 0 1 16 19H8a1.500 1.500 0 0 1-1.500-1.500v-11A1.500 1.500 0 0 1 8 5z"/><path d="M9.500 9.500h5M9.500 12.500h5M9.500 15.500h3"/></g>'};
@@ -26,9 +27,14 @@ function parseLink(u){
  }catch(e){return none}
 }
 const ytId=u=>/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/live\/|\/embed\/)([\w-]{11})/.exec(u||"")?.[1];
+async function readRepo(u){
+ const m=/^\/([\w.-]+)\/([\w.-]+)/.exec(new URL(u).pathname);if(!m)return null;
+ try{const r=await fetch(`https://api.github.com/repos/${m[1]}/${m[2]}`,{signal:AbortSignal.timeout(7000),referrerPolicy:"no-referrer"});if(!r.ok)return null;const d=await r.json();return{author:d.owner.login,handle:d.owner.login,title:d.full_name,text:repoText(d)}}catch(e){return null}
+}
+const repoText=d=>[d.description,[d.language,d.license?.spdx_id&&d.license.spdx_id!=="NOASSERTION"?d.license.spdx_id:"",d.pushed_at&&"updated "+d.pushed_at.slice(0,10)].filter(Boolean).join(", "),(d.topics||[]).slice(0,8).map(t=>"#"+t).join(" ")].filter(Boolean).join("\n\n");
 // YouTube, TikTok and X share public details about a link. Others need sign-in, so those are typed by hand.
 async function readLink(u){
- const k=parseLink(u).platform,api={youtube:"https://www.youtube.com/oembed?format=json&url=",tiktok:"https://www.tiktok.com/oembed?url=",x:"https://publish.x.com/oembed?omit_script=1&url="}[k];if(!api)return null;
+ const k=parseLink(u).platform,api={youtube:"https://www.youtube.com/oembed?format=json&url=",tiktok:"https://www.tiktok.com/oembed?url=",x:"https://publish.x.com/oembed?omit_script=1&url="}[k];if(k==="github")return readRepo(u);if(!api)return null;
  try{
   const r=await fetch(api+encodeURIComponent(u),{signal:AbortSignal.timeout(7000),referrerPolicy:"no-referrer"});if(!r.ok)return null;const d=await r.json();
   const text=k==="x"?new DOMParser().parseFromString(d.html||"","text/html").querySelector("p")?.textContent||"":String(d.title||"");
@@ -55,45 +61,54 @@ const S={ // Line icons used inside previews
  down:'<path d="M17 13V4h3v9zM17 13l-4 7.500c-1.600 0-2.500-1.200-2.200-2.700l.7-3.300H6a2 2 0 01-2-2.400l1.300-6.500A2 2 0 017.300 4H17"/>',globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/>'
 };
 const si=k=>g(S[k],'class="si"');
+const hasFilm=p=>(p.files||[]).some(f=>/^video\//.test(f.type||"")),playBtn=p=>hasFilm(p)?`<button type="button" class="s-play" data-act="openPost" data-id="${p.id}" aria-label="Play the video">${g('<path fill="#fff" d="M8 5.500v13l11-6.500z"/>')}</button>`:"";
+// A post that was shared inside another one is kept in the text after this line. On the card it gets a box of its own, as on the site.
+const QUOTED=/(?:^|\n+)(?:Shared from |শেয়ার করা হয়েছে: )([^\n]{1,120}?)(?::\n([\s\S]*)|:?\s*)$/;
+function postWords(p,full){
+ const m=QUOTED.exec(p.text||""),own=m?p.text.slice(0,m.index).trim():p.text||"",long=t=>t.length>(p.platform==="x"?230:190)||t.split("\n").length>5;
+ const more=t=>!full&&p.id&&long(t)?`<button type="button" class="s-more" data-act="openPost" data-id="${p.id}">Show more</button>`:"";
+ return{text:own?`<p class="s-text">${rich(own)}</p>${more(own)}`:"",quote:m?`<div class="s-quote"><b dir="auto">${esc(m[1])}</b>${m[2]?`<p class="s-text">${rich(m[2])}</p>${long(own)?"":more(m[2])}`:""}</div>`:""};
+}
 function pics(p,mode){
- if(!p.media.length)return"";const l=p.media.slice(0,4),r=l.length>1?1.25:Math.max(mode==="square"?.8:.75,Math.min(1.910,l[0].w/l[0].h));
- return`<div class="shots n${l.length}" style="aspect-ratio:${r}">${l.map((m,i)=>`<div>${img(m)}${i===3&&p.media.length>4?`<b>+${p.media.length-4}</b>`:""}</div>`).join("")}</div>`;
+ if(!p.media.length)return hasFilm(p)?`<div class="shots n1" style="aspect-ratio:1.780">${playBtn(p)}</div>`:"";const l=p.media.slice(0,4),r=l.length>1?1.25:Math.max(mode==="square"?.8:.75,Math.min(1.910,l[0].w/l[0].h));
+ return`<div class="shots n${l.length}" style="aspect-ratio:${r}">${l.map((m,i)=>`<div>${img(m)}${i===3&&p.media.length>4?`<b>+${p.media.length-4}</b>`:""}</div>`).join("")}${playBtn(p)}</div>`;
 }
 const thumb=p=>p.media[0]?img(p.media[0]):ytId(p.link)?`<img src="https://i.ytimg.com/vi/${ytId(p.link)}/hqdefault.jpg" alt="" draggable="false" loading="lazy" referrerpolicy="no-referrer">`:"";
 const n0=v=>num(v)?short(num(v)):"";
 const dots=p=>`<button class="pm" data-act="postMenu" data-id="${p.id}" aria-label="Post options" aria-haspopup="menu">${icon("more")}</button>`;
 
 const DRAW={
- facebook:(p,w)=>`<div class="s-top">${avatar(w)}<div><b>${esc(w.name)}</b><small>${when(p.date)}${p.date?" · ":""}${si("globe")}</small></div>${dots(p)}</div>
-  ${p.text?`<p class="s-text">${rich(p.text)}</p>`:""}${pics(p)}
+ facebook:(p,w,a,full)=>`<div class="s-top">${avatar(w)}<div><b>${esc(w.name)}</b><small>${when(p.date)}${p.date?" · ":""}${si("globe")}</small></div>${dots(p)}</div>
+  ${postWords(p,full).text}${pics(p)}${postWords(p,full).quote}
   <div class="s-count"><span><i class="r1">${g('<path fill="#fff" d="M7 11v8H4.500v-8zM8.500 19V11l3-6.500c1.500 0 2 1 1.800 2.300L12.800 10H17a1.800 1.800 0 011.800 2.200l-1.200 5.300A1.900 1.900 0 0115.700 19z"/>')}</i><i class="r2">${g('<path fill="#fff" d="M12 18.500S5 14.500 5 9.700A3.700 3.700 0 0112 7.700a3.700 3.700 0 017 2c0 4.800-7 8.800-7 8.800z"/>')}</i>${short(num(p.like))}</span><span>${short(num(p.com))} comments&ensp;${short(num(p.share))} shares</span></div>
   <div class="s-act"><span>${si("like")}Like</span><span>${si("talk")}Comment</span><span>${si("arrow")}Share</span></div>`,
  instagram:(p,w,a)=>`<div class="s-top"><span class="ring">${avatar(w)}</span><div><b>${esc(a.handle||slug(w.name))}</b>${p.area?`<small>${esc(p.area)}</small>`:""}</div>${dots(p)}</div>
   ${pics(p,"square")||`<div class="s-none">${logo("instagram")}<span>No image saved</span></div>`}
   <div class="s-act"><span>${si("heart")}${n0(p.like)}</span><span>${si("talk")}${n0(p.com)}</span><span>${si("plane")}${n0(p.share)}</span><span class="end">${si("mark")}</span></div>
   ${p.text?`<p class="s-text"><b>${esc(a.handle||slug(w.name))}</b> ${rich(p.text)}</p>`:""}<small class="s-date">${when(p.date,"long")}</small>`,
- youtube:(p,w,a)=>`<div class="s-video">${thumb(p)||`<div class="s-none">${logo("youtube")}<span>No thumbnail saved</span></div>`}</div>
+ youtube:(p,w,a)=>`<div class="s-video">${thumb(p)||`<div class="s-none">${logo("youtube")}<span>No thumbnail saved</span></div>`}${playBtn(p)}</div>
   <div class="s-title"><h3>${esc(p.title||p.text||"Untitled video")}</h3>${dots(p)}</div>
   <div class="s-top">${avatar(w)}<div><b>${esc(w.name)}</b><small>${a.followers?short(a.followers)+" subscribers":"@"+esc(a.handle||slug(w.name))}</small></div><span class="s-sub">Subscribe</span></div>
   <div class="s-act"><span>${si("like")}${n0(p.like)||"Like"}<i></i>${si("down")}</span><span>${si("arrow")}Share</span><span>${si("mark")}Save</span></div>
   <div class="s-desc"><b>${p.views?`<span>${short(p.views)} views</span>`:""}${p.views&&p.date?"&ensp;":""}<span>${when(p.date,"ago")}</span></b>${p.text&&p.title?`<p class="s-text">${rich(p.text)}</p>`:""}</div>
   ${num(p.com)?`<div class="s-desc"><b>Comments</b> ${short(num(p.com))}</div>`:""}`,
- x:(p,w,a)=>`<div class="s-x">${avatar(w)}<div><div class="s-name"><b>${esc(w.name)}</b><small>@${esc(a.handle||slug(w.name))}</small>${p.date?`<small class="d">· ${when(p.date)}</small>`:""}${dots(p)}</div>
-  ${p.text?`<p class="s-text">${rich(p.text)}</p>`:""}${pics(p)}
+ x:(p,w,a,full)=>`<div class="s-x">${avatar(w)}<div><div class="s-name"><b>${esc(w.name)}</b><small>@${esc(a.handle||slug(w.name))}</small>${p.date?`<small class="d">· ${when(p.date)}</small>`:""}${dots(p)}</div>
+  ${postWords(p,full).text}${pics(p)}${postWords(p,full).quote}
   <div class="s-act"><span>${si("reply")}${n0(p.com)}</span><span>${si("re")}${n0(p.share)}</span><span>${si("heart")}${n0(p.like)}</span><span>${si("bars")}${n0(p.views)}</span><span>${si("mark")}</span></div></div></div>`,
- tiktok:(p,w,a)=>`<div class="s-tt">${thumb(p)}${dots(p)}<div class="rail">${avatar(w)}<span>${g(S.heart,'class="fill"')}${short(num(p.like))}</span><span>${g(S.talk,'class="fill"')}${short(num(p.com))}</span><span>${g(S.mark,'class="fill"')}</span><span>${g(S.arrow,'class="fill"')}${short(num(p.share))}</span></div>
+ tiktok:(p,w,a)=>`<div class="s-tt">${thumb(p)}${playBtn(p)}${dots(p)}<div class="rail">${avatar(w)}<span>${g(S.heart,'class="fill"')}${short(num(p.like))}</span><span>${g(S.talk,'class="fill"')}${short(num(p.com))}</span><span>${g(S.mark,'class="fill"')}</span><span>${g(S.arrow,'class="fill"')}${short(num(p.share))}</span></div>
   <div class="cap"><b>${esc(a.handle||slug(w.name))}</b>${p.date?` · ${when(p.date)}`:""}<p class="s-text">${rich(p.text)}</p>${p.views?`<small>${short(p.views)} views</small>`:""}</div></div>`,
- linkedin:(p,w,a)=>`<div class="s-top">${avatar(w)}<div><b>${esc(w.name)}</b><small>${a.followers?short(a.followers)+" followers":esc(w.field)}</small><small>${when(p.date,"tiny")}${p.date?" · ":""}${si("globe")}</small></div>${dots(p)}</div>
-  ${p.text?`<p class="s-text">${rich(p.text)}</p>`:""}${pics(p)}
+ linkedin:(p,w,a,full)=>`<div class="s-top">${avatar(w)}<div><b>${esc(w.name)}</b><small>${a.followers?short(a.followers)+" followers":esc(w.field)}</small><small>${when(p.date,"tiny")}${p.date?" · ":""}${si("globe")}</small></div>${dots(p)}</div>
+  ${postWords(p,full).text}${pics(p)}${postWords(p,full).quote}
   <div class="s-count"><span><i class="r1">${g('<path fill="#fff" d="M7 11v8H4.500v-8zM8.500 19V11l3-6.500c1.500 0 2 1 1.800 2.300L12.800 10H17a1.800 1.800 0 011.800 2.200l-1.200 5.300A1.900 1.900 0 0115.700 19z"/>')}</i>${short(num(p.like))}</span><span>${short(num(p.com))} comments · ${short(num(p.share))} reposts</span></div>
   <div class="s-act"><span>${si("like")}Like</span><span>${si("talk")}Comment</span><span>${si("re")}Repost</span><span>${si("plane")}Send</span></div>`,
- web:(p,w)=>`<div class="s-top">${avatar(w)}<div><b>${esc(w.name)}</b><small>${p.link?esc(host(p.link).split("/")[0]):"Website"}${p.date?" · "+when(p.date):""}</small></div>${dots(p)}</div>${pics(p)}
-  ${p.title?`<h3>${esc(p.title)}</h3>`:""}${p.text?`<p class="s-text">${rich(p.text)}</p>`:""}
+ web:(p,w,a,full)=>`<div class="s-top">${avatar(w)}<div><b>${esc(w.name)}</b><small>${p.link?esc(host(p.link).split("/")[0]):"Website"}${p.date?" · "+when(p.date):""}</small></div>${dots(p)}</div>${pics(p)}
+  ${p.title?`<h3>${esc(p.title)}</h3>`:""}${postWords(p,full).text}${postWords(p,full).quote}
   ${likes(p)?`<div class="s-act"><span>${si("heart")}${n0(p.like)||0}</span><span>${si("talk")}${n0(p.com)||0}</span><span>${si("arrow")}${n0(p.share)||0}</span></div>`:""}`
 };
 // A report has no likes. It shows when, where and how good it is.
+DRAW.github=(p,w,a,full)=>`<div class="s-top">${avatar(w)}<div><b>${esc(w.name)}</b><small>GitHub${p.date?" · "+when(p.date):""}</small></div>${dots(p)}</div>${pics(p)}${p.title?`<h3>${esc(p.title)}</h3>`:""}${postWords(p,full).text}<div class="s-act"><span title="Stars">${g('<path d="M12 4l2.400 5 5.600.7-4.100 3.800 1.100 5.500-5-2.800-5 2.800 1.100-5.500L4 9.700 9.600 9z"/>','class="si"')}${n0(p.like)||0}</span><span title="Copies">${si("re")}${n0(p.share)||0}</span>${(p.files||[]).some(f=>/\.zip$/i.test(f.name))?`<span class="end">${icon("folder")}zip</span>`:""}</div>`;
 DRAW.report=(p,w)=>`<div class="s-top">${avatar(w)}<div><b>${esc(w.name)}</b><small>${p.date?has("staff")?dtg(p.date,p.time):when(p.date)+(p.time?" "+p.time:""):"Report"}</small></div>${dots(p)}</div>${p.title?`<h3>${esc(p.title)}</h3>`:""}${p.text?`<p class="s-text">${rich(p.text)}</p>`:""}${pics(p)}<div class="s-rep">${p.lat!=null?`<small>${posText(p)}</small>`:""}</div>`;
 function social(p,full,w=profOf(p.profile)||{name:"Unknown",accounts:[]}){
  const c=!full&&[...p.comments].sort((a,b)=>b.like-a.like)[0];
- return`<div class="soc soc-${p.platform}${full?" full":""}">${DRAW[p.platform](p,w,acct(p,w))}${c?`<div class="s-cmt">${avatar(c)}<div><b>${esc(c.name)}</b><span>${rich(c.text)}</span></div></div>`:""}</div>`;
+ return`<div class="soc soc-${p.platform}${full?" full":""}">${DRAW[p.platform](p,w,acct(p,w),full)}${c?`<div class="s-cmt">${avatar(c)}<div><b>${esc(c.name)}</b><span>${rich(c.text)}</span></div></div>`:""}</div>`;
 }

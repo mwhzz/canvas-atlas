@@ -12,7 +12,7 @@ dialog.set-dlg{width:min(740px,calc(100vw - 24px))}.set1{display:grid;grid-templ
 /* Hidden features */
 .f-ev{display:contents}[data-off~=evidence] :is(.f-ev,.tt),[data-off~=evidence] .facts,[data-off~=library] #boardBtn,[data-off~=numbers] #total,[data-off~=numbers] .f-num,[data-off~=canvas] :is([data-act=putAll],[data-act=putProfile],[data-act=locate],[data-act=useMatch]),[data-off~=world] :is([data-act=setPlace],[data-act=onMap]),[data-off~=cases] [data-act=allCases],[data-pages="1"] #pages{display:none!important}
 @media(max-width:759px){#hello{padding:22px 14px}.uses{grid-template-columns:1fr;gap:9px}.uses button{padding:17px}#hello p{margin-bottom:22px}#themeBtn{display:none}}
-#hello .other{margin:26px 0 0;font-size:14px}.other a,.srow small a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+#hello .other{margin:26px 0 0;font-size:14px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}.other a,.srow small a{color:inherit;text-decoration:underline;text-underline-offset:3px}
 @media(prefers-reduced-motion:reduce){#hello,.uses button{transition:none}}
 @media print{#hello{display:none}}
 #brand{min-height:44px}

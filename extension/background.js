@@ -239,6 +239,24 @@ chrome.runtime.onMessage.addListener((m,from,reply)=>{
    if(m.way==="down")return{ok:l.length-bad,bad};if(!got.length)return{ok:0,bad};
    const r=await save({direct:true,site:"report",kind:"company",who:m.host,title:m.title,link:m.page,text:"",date:"",docs:got,at:Date.now()});return{ok:got.length,bad,state:r.state};
   },
+  // One page, read when the person pressed Save in the small window. The picture is what was on the screen.
+  page:async()=>{
+   const o=m.page,put=async u=>{const b=await(await fetch(u)).blob();if(!/^image\//.test(b.type)||b.size>2e7)return null;const id=crypto.randomUUID();await files("readwrite",s=>s.put(b,id));return{id}};
+   const pic=o.pic?await put(o.pic).catch(()=>null):null,shot=m.shot?await put(m.shot).catch(()=>null):null,again=!pic&&m.shot?await put(m.shot).catch(()=>null):null;
+   return save({direct:true,site:"auto",kind:"company",who:o.site,title:o.title,text:o.text,link:o.link,date:o.date||"",images:[pic||again].filter(Boolean),...(shot?{shot}:{}),at:Date.now()});
+  },
+  // A GitHub project: its details from GitHub's public address for programs, its README, and all its files in one zip.
+  repo:async()=>{
+   if(![m.o,m.r].every(x=>/^[\w.-]+$/.test(x||"")))return{};const base=`https://github.com/${m.o}/${m.r}`,ref=/^[\w.-]+$/.test(m.ref||"")?"refs/heads/"+m.ref:"HEAD",zip=`${base}/archive/${ref}.zip`,name=safeName(`${m.r}${m.ref?"-"+m.ref:""}.zip`);
+   if(m.way==="down"){await chrome.downloads.download({url:zip,filename:"Dossier/"+safeName(`${m.o} ${m.r}${m.ref?" "+m.ref:""}.zip`),conflictAction:"uniquify"});return{ok:true}}
+   const api=async(p,accept)=>{try{const r=await fetch(`https://api.github.com/repos/${m.o}/${m.r}${p}`,{headers:{accept},credentials:"omit"});return r.ok?r:null}catch(e){return null}},info=await(await api("","application/vnd.github+json"))?.json()||null,docs=[],put=async(b,n)=>{const id=crypto.randomUUID();await files("readwrite",s=>s.put(b,id));docs.push({id,name:n})};
+   const rm=await api("/readme"+(m.ref?"?ref="+m.ref:""),"application/vnd.github.raw+json");if(rm)await put(new Blob([await rm.text()],{type:"text/markdown"}),"README.md");
+   // Without a zip the details are still worth keeping.
+   let big=false,got=false;try{const ac=new AbortController,r=await fetch(zip,{credentials:"include",signal:ac.signal});if(!r.ok||!/zip/.test(r.headers.get("content-type")||""))throw 0;const l=[],rd=r.body.getReader();let n=0;for(;;){const{done,value}=await rd.read();if(done)break;l.push(value);n+=value.length;if(n>MAX){big=true;ac.abort();throw 0}}await put(new Blob(l,{type:"application/zip"}),name);got=true}catch(e){}
+   const text=info?[info.description,[info.language,info.license?.spdx_id&&info.license.spdx_id!=="NOASSERTION"?info.license.spdx_id:"",info.pushed_at?"updated "+info.pushed_at.slice(0,10):""].filter(Boolean).join(", "),(info.topics||[]).slice(0,8).map(t=>"#"+t).join(" ")].filter(Boolean).join("\n\n"):String(m.about||"");
+   if(!info&&!docs.length)return{ok:false};
+   const r=await save({direct:true,site:"auto",kind:info?.owner?.type==="User"?"person":"company",who:info?.owner?.login||m.o,profile:"https://github.com/"+m.o,title:`${m.o}/${m.r}`,text,link:base,date:(info?.created_at||"").slice(0,10),like:info?String(info.stargazers_count):"",share:info?String(info.forks_count):"",docs,images:[],at:Date.now()});return{ok:true,zip:got,big,state:r.state};
+  },
   // Videos through the helper on this computer.
   helper:async()=>{try{return await helped({op:"hello"})}catch(e){return{ok:false}}},
   grab:async()=>{const u=new URL(m.url);if(!/^https?:$/.test(u.protocol))return{};const id=crypto.randomUUID();grabs.set(id,{id,at:Date.now(),name:String(m.name||u.hostname).slice(0,150),want:m.want,got:0,state:"run",p:0});await chrome.action.setBadgeText({text:"↓"});grab(id,m);return{id}},

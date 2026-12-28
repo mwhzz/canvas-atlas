@@ -56,7 +56,7 @@ Not sure where to start? Open **Example projects** from the Case page. There are
 
 After the first visit the live app also opens without internet.
 
-Your work is saved in your browser and nowhere else. Use **Backup** to keep a copy, or choose a folder in Settings and the app keeps a daily copy there (Chrome and Edge). You can lock it with a password, but a forgotten password cannot be recovered.
+Your work is saved in your browser and nowhere else. Use **Backup** to keep a copy, or choose **My folder** in Settings (Chrome and Edge). Everything is then kept in that folder, on a pen drive or any disk, as ordinary files: posts as text sorted by topic, pictures, videos, people and the canvas. The app itself goes along, so `Open Dossier.html` starts it from the pen drive without internet. The folder also opens in Obsidian. You can lock it with a password, but a forgotten password cannot be recovered.
 
 ## Save from Facebook
 

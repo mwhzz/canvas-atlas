@@ -40,9 +40,9 @@ function welcome(){
  if(db.posts.length||db.profiles.length||db.notes.length||cases.list.length>1)return;
  return new Promise(done=>{
   const el=document.createElement("section");el.id="hello";el.setAttribute("aria-label","Set up Dossier");
-  el.innerHTML=`<div><span class="logo">${$("brand").querySelector("svg").outerHTML}Dossier</span>${langPick()}<h1 tabindex="-1">What will you use it for?</h1><p>The app sets itself up around your answer. You can change it any time in Settings.</p><div class="uses">${Object.entries(USES).map(useCard).join("")}</div><p class="other">For a college or university, open <a href="${WISDOM}">Wisdom Atlas</a>.</p></div>`;
+  el.innerHTML=`<div><span class="logo">${$("brand").querySelector("svg").outerHTML}Dossier</span>${langPick()}<h1 tabindex="-1">What will you use it for?</h1><p>The app sets itself up around your answer. You can change it any time in Settings.</p><div class="uses">${Object.entries(USES).map(useCard).join("")}</div><div class="other">${canFold()?`<button type="button" class="soft" data-fold-open>${icon("folder")}Open my folder</button>`:""}<p>For a college or university, open <a href="${WISDOM}">Wisdom Atlas</a>.</p></div></div>`;
   const rest=[...document.body.children].filter(x=>!/^(SCRIPT|DIALOG)$/.test(x.tagName)&&!x.inert);rest.forEach(x=>x.inert=true);document.body.append(el);el.querySelector("h1").focus();
-  el.onclick=e=>{const b=e.target.closest("[data-use]");if(!b)return;chooseUse(b.dataset.use);rest.forEach(x=>x.inert=false);go(has("case")&&setup.use!=="all"?"case":pagesOn()[0][0]);render();el.classList.add("bye");setTimeout(()=>el.remove(),320);done()};
+  el.onclick=async e=>{const own=e.target.closest("[data-fold-open]");if(own&&!await pickFold())return;const b=own||e.target.closest("[data-use]");if(!b)return;chooseUse(own?"all":b.dataset.use);rest.forEach(x=>x.inert=false);go(has("case")&&setup.use!=="all"?"case":pagesOn()[0][0]);render();if(own&&db.notes.length)home();el.classList.add("bye");setTimeout(()=>el.remove(),320);done()};
  });
 }
 
@@ -57,7 +57,7 @@ function settings(part){
  <section data-sec="work"><h3>What do you use it for?</h3><div class="uses1">${Object.entries(USES).map(([k,u])=>`<button type="button" data-use="${k}">${icon(u.i)}<span>${u.n}</span></button>`).join("")}</div><p class="sinfo" data-usetext></p></section>
  <section data-sec="tools">${group("Pages",PAGE_LIST.map(p=>p[0]))}${group("Case tools",NEEDS_CASE)}${group("Extras",["evidence","types","numbers","cases","staff"])}<p class="sinfo" role="status"></p></section>
  <section data-sec="look">${row("Language","",langPick())}${row("Colours","",`<div class="seg" role="group" aria-label="Colours"><button type="button" data-tone="light">${icon("sun")}Light</button><button type="button" data-tone="dark">${icon("moon")}Dark</button></div>`)}</section>
- <section data-sec="safe">${row("Automatic backup",esc(foldText()),canFold()?`<span>${fold1?btn("nofold","Stop","ghost"):""}${btn("fold",fold1?"Change":"Choose folder")}</span>`:""," data-fold")}
+ <section data-sec="safe">${row("My folder",esc(foldText()),canFold()?`<span>${fold1?btn("nofold","Stop","ghost"):""}${btn("fold",fold1?"Change":"Choose folder")}</span>`:""," data-fold")}
  ${row("Backup file","One file with everything in it",`<span>${btn("open","Open")}${btn("backup","Download")}</span>`)}
  ${canFold()?row("Bring back","Cases saved in a backup folder",btn("from","Choose folder")):""}
  ${row("Password lock",vault?"On. The password is asked when the app opens.":"Off. Anyone who uses this computer can open the app.",btn("lock",vault?"Change":"Set a password"))}<div data-old hidden>${row("University work",`Saved here earlier. It opens in <a href="${WISDOM}" target="_blank" rel="noopener">Wisdom Atlas</a>.`,btn("move","Download"))}</div></section></div>

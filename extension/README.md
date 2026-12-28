@@ -30,6 +30,10 @@ After saving, a small window lets you choose a topic, move the post to another c
 
 **Video files from YouTube and other sites:** set up the helper once. Install [Python](https://www.python.org/downloads/), then double-click `helper/1 INSTALL.bat`. It puts [yt-dlp](https://github.com/yt-dlp/yt-dlp) in its own folder and tells Chrome, Edge and Brave where it is. It needs ffmpeg for full quality, and Deno or Node.js for YouTube; it says so if one is missing. After that, click the extension's icon on the page of a video, choose the size, sound only or subtitles, and press **Download**. Files go to the Dossier folder in Downloads, and into Dossier up to 400 MB. Run INSTALL again when a site stops working. To remove it, run `python setup.py remove` in the `helper` folder. It uses no sign-in, does not open protected videos and does not take whole playlists. YouTube's terms do not allow downloading without permission, so use it for videos that are yours or that you may use.
 
+**GitHub:** on a project's page, click the extension's icon. **Save in Dossier** keeps the name, description, language, licence, stars, README and a zip of all files. **Download zip** puts only the zip in Downloads. Chrome asks once for leave to read GitHub.
+
+**Any other page:** click the extension's icon and **Save in Dossier**. It keeps the title, main text (or the part you marked), date, author, picture and a screenshot of what is on the screen.
+
 **Documents:** on any page, click the extension's icon. It lists the PDF, Word, Excel, PowerPoint and similar files linked there, and Google Docs. Tick the ones you want, then save them in Dossier or download them. The page is looked at only when you open that window.
 
 **Videos:** the post is saved first and its video is added when it is ready. Many videos come as separate picture and sound files; these are joined into one MP4 without losing quality. If the video files cannot be reached, the video is played once from the start and recorded, so a one minute video takes one minute. Keep it on the screen until then. Files up to 400 MB and recordings up to 15 minutes are kept.

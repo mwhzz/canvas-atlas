@@ -51,13 +51,14 @@ async function moveOldWork(){
 // The folder. Each case gets one file a day and the newest seven are kept. Pictures and files are written once.
 let fold1=null,foldState="off",foldBusy=false;const foldDue=new Set;
 const canFold=()=>"showDirectoryPicker"in window;
-const putFold=()=>idb("kv","readwrite",o=>fold1?o.put(fold1,"folder"):o.delete("folder"));
+// Some browsers cannot remember a folder. It then works until the page is closed.
+const putFold=()=>idb("kv","readwrite",o=>fold1?o.put(fold1,"folder"):o.delete("folder")).catch(e=>console.warn("The folder is not remembered",e));
 const mark=s=>{let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return(h>>>0).toString(36)+s.length};
 const foldMode=async()=>{const w=vault?.write&&await lockInfo();return w?await b64(w.salt):"open"};
 async function put(dir,name,blob){const f=await dir.getFileHandle(name,{create:true}),w=await f.createWritable();try{await w.write(blob);await w.close()}catch(e){await w.abort?.().catch(()=>{});throw e}}
 async function syncFolder(all){
- if(!fold1||foldState==="ask"||foldBusy)return;foldBusy=true;
- try{await(navigator.locks?.request("canvasAtlasFolder",{ifAvailable:true},l=>l?writeFolder(all):0)??writeFolder(all));foldState="on"}
+ if(!fold1||foldState==="ask"||foldBusy)return;foldBusy=true;const run=all=>plainFold()?syncOpen():writeFolder(all);
+ try{await(navigator.locks?.request("canvasAtlasFolder",{ifAvailable:true},l=>l?run(all):0)??run(all));foldState="on"}
  catch(e){foldState=e?.name==="NotAllowedError"?"ask":"bad";console.warn("Folder backup",e)}
  foldBusy=false;paintFold();if(foldDue.size&&foldState==="on")foldSoon();
 }
@@ -76,19 +77,15 @@ async function writeFolder(all){
  finally{if(fold1)await putFold()}
  fold1.at=Date.now();lastBackup(fold1.at);await putFold();
 }
-function foldSoon(){clearTimeout(foldSoon.t);foldSoon.t=setTimeout(()=>syncFolder(),8e3)}
+function foldSoon(){clearTimeout(foldSoon.t);foldSoon.t=setTimeout(()=>syncFolder(),plainFold()?3e3:8e3)}
 function noteFold(k){if(fold1){foldDue.add(k);foldSoon()}else nudge()}
-async function pickFold(){
- let dir;try{dir=await showDirectoryPicker({id:"canvasAtlas",mode:"readwrite"})}catch(e){if(e.name!=="AbortError")toast("This browser did not allow a folder");return}
- fold1={dir,name:dir.name,done:{},files:[],at:0,mode:""};foldState="on";await putFold();toast("Saving everything to the folder…");await flush();await saving;await syncFolder(true);toast(foldState==="on"?`Backed up to ${dir.name}. It stays up to date by itself.`:"The folder could not be written");
-}
-async function resumeFold(){if(await fold1.dir.requestPermission({mode:"readwrite"})!=="granted")return;foldState="on";await syncFolder(true);toast(foldState==="on"?"Backup is up to date":"The folder could not be written")}
-async function stopFold(){fold1=null;foldState="off";foldDue.clear();await putFold();paintFold();toast("Automatic backup is off. The files in the folder stay there.")}
-const foldText=()=>!canFold()?"This browser cannot write to a folder. Chrome and Edge can. Download a backup instead.":!fold1?"Choose a folder, best on another disk or a synced drive.":foldState==="ask"?`Paused. ${fold1.name} needs your permission again.`:foldState==="bad"?`${fold1.name} could not be written. Is the disk connected?`:`${fold1.name}, ${fold1.at?"last saved "+stamp(fold1.at):"starting"}`;
-function paintFold(){const b=$("foldBtn"),stuck=fold1&&(foldState==="ask"||foldState==="bad");b.hidden=!stuck;b.textContent=foldState==="ask"?"Resume backup":"Backup failed";const t=dlg.querySelector("[data-fold]");if(t)t.textContent=foldText()}
+async function resumeFold(){if(await fold1.dir.requestPermission({mode:"readwrite"})!=="granted")return;foldState="on";await syncFolder(true);toast(foldState==="on"?plainFold()?"Your folder is open":"Backup is up to date":"The folder could not be written")}
+async function stopFold(){fold1=null;foldState="off";foldDue.clear();await putFold();paintFold();toast("The folder is no longer used. The files in the folder stay there.")}
+const foldText=()=>foldNote?`Writing ${foldNote[1]} of ${foldNote[2]}`:!canFold()?"This browser cannot write to a folder. Chrome and Edge can. Download a backup instead.":!fold1?"Keep everything as ordinary files on a pen drive or any disk.":foldState==="ask"?`Paused. ${fold1.name} needs your permission again.`:foldState==="bad"?`${fold1.name} could not be written. Is the disk connected?`:`${fold1.name}, ${fold1.at?"last saved "+stamp(fold1.at):"starting"}`;
+function paintFold(){const b=$("foldBtn"),stuck=fold1&&(foldState==="ask"||foldState==="bad");b.hidden=!stuck;b.textContent=foldState==="ask"?fold1.v===2?"Open my folder":"Resume backup":fold1.v===2?"Folder not found":"Backup failed";const t=dlg.querySelector("[data-fold]");if(t)t.textContent=foldText()}
 async function startFold(){
  try{fold1=await idb("kv","readonly",o=>o.get("folder"))||null}catch(e){}if(!fold1)return;
- try{foldState=await fold1.dir.queryPermission({mode:"readwrite"})==="granted"?"on":"ask"}catch(e){foldState="bad"}paintFold();if(foldState==="on")setTimeout(()=>syncFolder(true),4e3);
+ try{foldState=await fold1.dir.queryPermission({mode:"readwrite"})==="granted"?"on":"ask"}catch(e){foldState="bad"}paintFold();if(foldState==="on")setTimeout(()=>syncFolder(true),plainFold()?200:4e3);
 }
 // Brings cases back from a folder. They open as new cases, so nothing here is replaced.
 async function fromFolder(){

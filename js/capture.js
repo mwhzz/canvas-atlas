@@ -137,14 +137,14 @@ function saveDirect(v,type){
   const a=w.accounts.find(a=>a.platform===v.platform);if(!a)w.accounts.push({platform:v.platform,handle:l.handle,url:l.profileUrl,followers:0});else if(!a.handle&&l.handle)Object.assign(a,{handle:l.handle,url:l.profileUrl});
   db.posts.push({id:made,saved:Date.now(),old:[],trust:"",source:"",why:"",profile:w.id,platform:v.platform,topic:v.topic||guessTopic([v.title,v.text].filter(Boolean).join("\n"),w),area:"",date:v.date,time:v.time,link:v.url,title:v.title||"",text:v.text,media:v.media,files:v.files,like:num(v.like),com:num(v.com),share:num(v.share),views:num(v.views),comments:v.comments.map(c=>({id:uid(),...c,name:c.name||"Someone"}))});idx=null;
  });
- toast({x:"Saved from X",youtube:"Saved from YouTube",report:"Documents saved",facebook:"Saved from Facebook"}[v.platform]||"Video saved",["Undo",undo]);return{state:"saved",post:made,board:db.name,topic:postOf(made).topic,case:caseId};
+ toast({x:"Saved from X",youtube:"Saved from YouTube",github:"Saved from GitHub",web:v.files.some(f=>/^video\//.test(f.type))?"Video saved":"Page saved",report:"Documents saved",facebook:"Saved from Facebook"}[v.platform]||"Video saved",["Undo",undo]);return{state:"saved",post:made,board:db.name,topic:postOf(made).topic,case:caseId};
 }
 async function addToOld(o,p){
  const vids=(o.files||[]).some(f=>/^video\//.test(f.type))?[]:await extVideos(p,o.link||p.link);if(!(o.files||[]).some(f=>SHOT.test(f.name)))vids.push(...await extShot(p,o.link||p.link));
  const k=c=>c.name+"\n"+c.text,have=new Set(o.comments.map(k)),l=(Array.isArray(p.comments)?p.comments:[]).slice(0,300).map(c=>({id:uid(),name:String(c.name||"Someone").slice(0,120),text:String(c.text||"").slice(0,20000),like:num(c.like)})).filter(c=>c.text&&!have.has(k(c)));
  const gap={};if(!o.date&&/^\d{4}-\d\d-\d\d$/.test(p.date))gap.date=p.date;if(!o.link&&/^https:\/\//.test(p.link))gap.link=cleanUrl(p.link);
  const docs=[];for(const d of(Array.isArray(p.docs)?p.docs:[]).slice(0,60))if(d instanceof Blob&&!(o.files||[]).some(f=>f.name===d.name&&f.size===d.size)){const k=await keepFile(d,o.link);if(k)docs.push(k)}vids.push(...docs);
- if(l.length||vids.length||Object.keys(gap).length)change(()=>{const q=postOf(o.id);q.comments.push(...l);if(vids.length)q.files=[...(q.files||[]),...vids];Object.assign(q,gap)});toast(l.length?`${plural(l.length,"comment")} added`:vids.some(f=>/^video\//.test(f.type))?"The video was added to the saved post":"You already saved this one.");return{state:"old",post:o.id,added:l.length,video:vids.some(f=>/^video\//.test(f.type)),topic:o.topic,case:caseId};
+ if(l.length||vids.length||Object.keys(gap).length)change(()=>{const q=postOf(o.id);q.comments.push(...l);if(vids.length)q.files=[...(q.files||[]),...vids];Object.assign(q,gap)});toast(l.length?`${plural(l.length,"comment")} added`:vids.some(f=>/^video\//.test(f.type))?"The video was added to the saved post":vids.length?"The files were added to the saved post":"You already saved this one.");return{state:"old",post:o.id,added:l.length,video:vids.some(f=>/^video\//.test(f.type)),topic:o.topic,case:caseId};
 }
 addEventListener("message",async e=>{
  if(e.source!==window||!appReady)return;const m=e.data;
