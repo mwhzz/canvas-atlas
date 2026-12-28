@@ -99,7 +99,7 @@
   list.forEach((g,i)=>{const e=drawn.get(g.id).row;if(box.children[i]!==e)box.insertBefore(e,box.children[i]||null)});
   clearTimeout(jobs.t);if(list.some(g=>g.state==="run"))jobs.t=setTimeout(jobs,700);
  }
- jobs();
+ jobs();document.documentElement.dataset.ready="1";
  if(docs.length){
   const list=q("#list"),said=(en,b)=>{t("#said",en,b);q("#said").hidden=false},picked=()=>[...list.querySelectorAll("input:checked")].map(i=>docs[+i.value]);
   list.append(...docs.map((d,i)=>{const l=document.createElement("label"),c=document.createElement("input"),s=document.createElement("span"),k=document.createElement("i");c.type="checkbox";c.value=i;c.checked=docs.length===1;s.textContent=d.label;s.title=d.name;s.dir="auto";k.textContent=d.kind;l.append(c,s,k);return l}));
