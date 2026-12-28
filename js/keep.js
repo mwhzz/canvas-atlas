@@ -63,8 +63,9 @@ const foldMode=async()=>{const w=vault?.write&&await lockInfo();return w?await b
 async function put(dir,name,blob){const f=await dir.getFileHandle(name,{create:true}),w=await f.createWritable();try{await w.write(blob);await w.close()}catch(e){await w.abort?.().catch(()=>{});throw e}}
 async function syncFolder(all){
  if(!fold1||foldState==="ask"||foldBusy)return;foldBusy=true;const run=all=>boxOn()?syncBox():plainFold()?syncOpen():writeFolder(all);
- try{await(navigator.locks?.request("canvasAtlasFolder",{ifAvailable:true},l=>l?run(all):0)??run(all));foldState="on"}
- catch(e){if(fold1)fold1.err=e;foldState=e?.name==="NotAllowedError"?"ask":boxOn()&&e?.message==="pass"?"pass":boxOn()&&e?.message==="again"?"on":"bad";if(e?.message==="again")foldDue.add(caseKey());console.warn("Folder backup",e)}
+ try{await(navigator.locks?.request("canvasAtlasFolder",{ifAvailable:true},l=>l?run(all):0)??run(all));foldState="on";if(fold1)fold1.tries=0}
+ catch(e){if(fold1)fold1.err=e;// The file was replaced at the very moment it was read. That passes, so it is tried again a few times.
+  const again=boxOn()&&(e?.message==="again"||/^(NotReadableError|NotFoundError)$/.test(e?.name))&&(fold1.tries=(fold1.tries||0)+1)<6;foldState=e?.name==="NotAllowedError"?"ask":boxOn()&&e?.message==="pass"?"pass":again?"on":"bad";if(again)foldDue.add(caseKey());else console.warn("Folder backup",e)}
  foldBusy=false;paintFold();if(foldDue.size&&foldState==="on")foldSoon();
 }
 async function writeFolder(all){
@@ -82,7 +83,7 @@ async function writeFolder(all){
  finally{if(fold1)await putFold()}
  fold1.at=Date.now();lastBackup(fold1.at);await putFold();
 }
-function foldSoon(){clearTimeout(foldSoon.t);foldSoon.t=setTimeout(()=>syncFolder(),boxOn()?Math.max(2500,Math.min(6e4,(fold1.cost||0)*4)):plainFold()?3e3:8e3);if(boxOn())paintFold()}
+function foldSoon(){clearTimeout(foldSoon.t);foldSoon.t=setTimeout(()=>syncFolder(),boxOn()?fold1.tries?700:Math.max(2500,Math.min(6e4,(fold1.cost||0)*4)):plainFold()?3e3:8e3);if(boxOn())paintFold()}
 function noteFold(k){if(fold1){foldDue.add(k);foldSoon()}else nudge()}
 async function resumeFold(){
  if(boxOn()&&foldState==="pass")try{const h=await boxHead(await fold1.dir.getFile());joinPass="";const key=await askKey({n:h.n,salt:h.salt,wiv:h.iv,key:h.key},fold1.name);joinPass="";working("Encrypting…");try{await rekey(key,await boxWrap(h))}finally{worked()}}catch(e){return e?toast("The file could not be opened"):0}

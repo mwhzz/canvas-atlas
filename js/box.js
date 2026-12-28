@@ -65,7 +65,7 @@ async function syncBox(){
   const box=normalize(JSON.parse(await(await boxPart(old.f,old.h,ix,vault.key,"c:"+k)).text())),mine=await kvGet(k);let data=JSON.stringify(box),m=mark(data);
   // Only a file that went on from the version here may replace it. Otherwise two people worked apart: the two are joined, and what differs is listed.
   const next=S[k]&&mine&&mark(mine)===S[k].mark&&e.past?.includes(S[k].rev);let past=[...(e.past||[])];
-  if(mine&&mine!==data&&!next&&!bare(JSON.parse(mine))){const a=normalize(JSON.parse(mine));await joinOne(a,box,{dev:"",who:tx("The file","ফাইল"),get:id=>boxMedia(id)});data=JSON.stringify(normalize(a));m="";joined=true;if(S[k])past=[...new Set([S[k].rev,...past,...(S[k].past||[])])].slice(0,300)}
+  if(mine&&mine!==data&&!next&&!bare(JSON.parse(mine))){const a=normalize(JSON.parse(mine));await joinOne(a,box,{dev:"",who:tx("The file","ফাইল"),get:id=>boxPart(old.f,old.h,ix,vault.key,"m:"+id)});data=JSON.stringify(normalize(a));m="";joined=true;if(S[k])past=[...new Set([S[k].rev,...past,...(S[k].past||[])])].slice(0,300)}
   if(k===caseKey()&&dirty){wait.add(k);continue}await kvSet(k,data);S[k]={rev:e.rev,mark:m,past};delete fold1.gone[k];took++;
   const id=k==="board"?0:+k.slice(5),c=cases.list.find(c=>c.id===id);if(c)Object.assign(c,{name:box.name,n:e.n});else cases.list.push({id,name:box.name,n:e.n});listed=true;
   if(k===caseKey()){db=JSON.parse(data);idx=null;past=[];future=[];sel=null;render();if(db.notes.length)home()}
@@ -102,7 +102,7 @@ async function boxFill(){
 }
 // Waits until the file has everything. false: it could not be written.
 async function boxSettle(){
- if(!boxOn())return true;await flush();await saving;for(let i=0;i<4;i++){while(foldBusy)await new Promise(r=>setTimeout(r,60));if(foldState!=="on"&&i)break;if(i&&!foldDue.size&&!dirty)return true;await syncFolder()}while(foldBusy)await new Promise(r=>setTimeout(r,60));return foldState==="on"&&!foldDue.size&&!dirty;
+ if(!boxOn())return true;await flush();await saving;for(let i=0;i<4;i++){while(foldBusy)await new Promise(r=>setTimeout(r,60));if(foldState!=="on"&&i)break;if(i&&!foldDue.size&&!dirty)return true;if(fold1.tries)await new Promise(r=>setTimeout(r,400));await syncFolder()}while(foldBusy)await new Promise(r=>setTimeout(r,60));return foldState==="on"&&!foldDue.size&&!dirty;
 }
 addEventListener("beforeunload",e=>{if(boxOn()&&!boxOn.go&&foldState==="on"&&(dirty||foldDue.size||foldNote))e.preventDefault()});
 const boxReload=()=>{boxOn.go=true;location.reload()};

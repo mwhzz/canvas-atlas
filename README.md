@@ -66,7 +66,7 @@ Not sure where to start? Open **Example projects** from the Case page. There are
 
 **Several people, one project:** each person works alone, without internet, and downloads a Backup. On one computer choose **Open or join backups** in the menu of the case, pick all the files at once and press **Put together**. The same post becomes one with the comments, pictures and files of everyone; each new post shows whose it is. Where two people wrote different things, both are kept and you choose. The same file can be added again later: only what is new comes in, and one Undo takes it all back.
 
-**One zip for a computer without internet:** `python tools/pack-offline.py` makes `dist/Dossier-offline.zip` with the app, the browser extension and a guide in Bangla and English. Work saved on the website and in the folder are kept apart; a Backup carries it over.
+**One zip for a computer without internet:** `python tools/pack-offline.py` makes `dist/Dossier-offline.zip` (about 180 MB, Windows 10 and 11, 64 bit). It holds the app, a map of the whole world, the browser extension, and the video engine with its own Python, yt-dlp, FFmpeg and Deno, so nothing is downloaded where it is opened. `DOCUMENTATION.html` in it (Bangla) explains every step and lists each part with its version, license, source and SHA-256. The parts are pinned in `tools/offline/parts.json`; they are fetched from their makers once and kept in `dist/parts`. Work saved on the website and in the folder are kept apart; a Backup carries it over.
 
 **Tests:** `node tests/run.cjs` (needs Playwright). They cover use without internet, backup and restore, damaged and hostile files, 10,000 posts, the folder, and saving from imitation pages of each site.
 

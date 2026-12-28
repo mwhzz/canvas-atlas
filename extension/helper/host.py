@@ -55,10 +55,23 @@ def of_mdm(tool, exe):
     return max(found, key=os.path.getmtime) if found else None
 
 
+# The offline zip puts FFmpeg and Deno beside this file.
+def beside(tool, exe):
+    p = os.path.join(HERE, tool, exe)
+    return p if os.path.isfile(p) else None
+
+
+def scripts():
+    if shutil.which("deno"):
+        return []
+    own = beside("deno", "deno.exe")
+    return ["--js-runtimes", "deno:" + own] if own else ["--js-runtimes", "node"] if shutil.which("node") else None
+
+
 def engine():
     own = of_mdm("yt-dlp", "yt-dlp.exe")
     cmd = [own] if own else [sys.executable, "-m", "yt_dlp"]
-    return cmd, shutil.which("ffmpeg") or of_mdm("ffmpeg", "ffmpeg.exe")
+    return cmd, shutil.which("ffmpeg") or of_mdm("ffmpeg", "ffmpeg.exe") or beside("ffmpeg", "ffmpeg.exe")
 
 
 def options(want):
@@ -86,8 +99,7 @@ def get(m):
            "-o", "%(title).120B [%(id)s].%(ext)s", "-P", tmp, *options(want)]
     if ffmpeg:
         cmd += ["--ffmpeg-location", os.path.dirname(ffmpeg)]
-    if not shutil.which("deno") and shutil.which("node"):
-        cmd += ["--js-runtimes", "node"]
+    cmd += scripts() or []
     try:
         p = subprocess.Popen(cmd + ["--", url], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), env={**os.environ, "PYTHONIOENCODING": "utf-8"})
@@ -165,7 +177,7 @@ def main():
         return
     try:
         if m.get("op") == "hello":
-            send({"ok": True, "version": 1, "ffmpeg": bool(engine()[1]), "js": bool(shutil.which("deno") or shutil.which("node"))})
+            send({"ok": True, "version": 1, "ffmpeg": bool(engine()[1]), "js": scripts() is not None})
         elif m.get("op") == "open":
             f = os.path.join(FOLDER, os.path.basename(str(m.get("name", ""))))
             if os.name == "nt":

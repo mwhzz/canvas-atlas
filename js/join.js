@@ -16,7 +16,7 @@ async function alike(a,b){
 // Gives every picture and file of a backup a place here. A number that already belongs to another picture is never written over.
 async function mediaDesk(get,ids={},dev=""){
  const have=new Set(await idb("media","readonly",o=>o.getAllKeys())),done=new Map,desk={lost:0,async bring(id){
-  if(done.has(id))return done.get(id);const b=await get(id).catch(e=>{if(e?.name==="OperationError")throw e;return null}),k="m|"+dev+"|"+id,here=await mediaGet(id).catch(()=>null),own=!!here||have.has(id)||urls.has(id);let to=0;
+  if(done.has(id))return done.get(id);const b=await get(id).catch(e=>{if(/^(OperationError|NotReadableError)$/.test(e?.name))throw e;return null}),k="m|"+dev+"|"+id,here=await mediaGet(id).catch(()=>null),own=!!here||have.has(id)||urls.has(id);let to=0;
   if(b){for(const i of[id,dev&&ids[k]]){if(!i)continue;const x=i===id?here:await mediaGet(i).catch(()=>null);if(x&&await alike(x,b)){to=i;break}}}else desk.lost++;
   if(!to){to=id;if(own||id>Date.now()+DAY){do to=uid();while(have.has(to)||urls.has(to));if(dev)ids[k]=to}if(b){await mediaSet(to,b);have.add(to)}}
   done.set(id,to);return to}};return desk;

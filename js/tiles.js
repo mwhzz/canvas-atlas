@@ -142,6 +142,8 @@ async function findPacks(){
  try{for(const k of await mapDB("readonly",o=>o.getAllKeys())){const b=await mapDB("readonly",o=>o.get(k));await openPack(fromBlob(b),{name:k,own:k,size:b.size}).then(addPack,()=>{})}}catch(e){}
  // Without a list, as on the public copy, the small overview map is still used.
  if(/^https?:$/.test(location.protocol))try{const r=await fetch("maps/index.json",{cache:"no-cache"}).catch(()=>null);for(const m of r?.ok?await r.json():[{name:"Main roads and towns",file:"overview.pmtiles"}])if(/^[\w.-]+\.pmtiles$/.test(m.file))await openPack(fromUrl("maps/"+m.file),{name:m.name,size:m.size}).then(addPack,()=>{})}catch(e){}
+ // Opened from a folder, a page may not read files beside it, but it may run them. The offline zip has the small map in that form.
+ else await new Promise(done=>{const s=document.createElement("script");s.src="maps/overview.js";s.onerror=done;s.onload=async()=>{try{const b=dataBlob("data:application/octet-stream;base64,"+OVERVIEW_MAP);window.OVERVIEW_MAP=null;await openPack(fromBlob(b),{name:"Main roads and towns",size:b.size}).then(addPack)}catch(e){console.warn("Overview map",e)}s.remove();done()};document.head.append(s)});
  if(packs.length)tilesChanged();if(page==="world"&&wd)wside();
 }
 const mapSize=n=>n>=1e9?(n/1e9).toFixed(1)+" GB":Math.max(1,Math.round(n/1e6))+" MB";

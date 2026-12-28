@@ -1,64 +1,65 @@
-# Makes dist/Dossier-offline.zip: the whole app, the browser extension and a short guide. Nothing in it needs the internet.
-# Use: python tools/pack-offline.py
-import pathlib, subprocess, sys, zipfile
+# Makes dist/Dossier-offline.zip, the one file to hand to people: the app, the browser extension, and Python, yt-dlp, FFmpeg and Deno
+# for videos. Nothing has to be downloaded on the computer it is opened on. Use: python tools/pack-offline.py
+import base64, hashlib, html, json, pathlib, subprocess, sys, zipfile
 
 root = pathlib.Path(__file__).resolve().parent.parent
+offline = root / "tools" / "offline"
+sys.path.insert(0, str(offline))
+sys.dont_write_bytecode = True
+parts = __import__("get-parts")
 subprocess.run([sys.executable, str(root / "tools" / "pack-extension.py")], check=True)
-guide = """DOSSIER - অফলাইন
+engine = parts.build()
+guide = """DOSSIER
 
-শুরু করতে:
-1. এই zip ফাইলটি Extract করুন। zip-এর ভেতর থেকে চালাবেন না।
-2. "Dossier" ফোল্ডারটি এমন জায়গায় রাখুন যেখান থেকে সরবে না, যেমন Documents বা পেন ড্রাইভ।
-3. ভেতরের index.html ফাইলে ডাবল ক্লিক করুন। Chrome বা Edge দিয়ে খুলুন।
+বাংলা
+1. এই zip-এ ডান ক্লিক করে "Extract All" চাপুন। zip-এর ভিতর থেকে চালাবেন না।
+2. "1 START DOSSIER" ফাইলে ডাবল ক্লিক করুন। ব্যস, চলবে। ইন্টারনেট লাগে না।
+3. ফেসবুক, X, YouTube থেকে সেভ করতে চাইলে "DOCUMENTATION.html" খুলে ৪ আর ৫ নম্বর অংশ দেখুন।
+সব নিয়ম DOCUMENTATION.html-এ আছে।
 
-ইন্টারনেট লাগে না। আপনার সব কিছু এই কম্পিউটারের ব্রাউজারে থাকে, কোথাও পাঠানো হয় না।
+ENGLISH
+1. Right-click this zip and choose "Extract All". Do not run it from inside the zip.
+2. Double-click "1 START DOSSIER". That is all. No internet is needed. It uses Chrome, or Edge, which comes with Windows.
+3. To save from Facebook, X and YouTube (this needs the internet, because the posts are there):
+   a. Open chrome://extensions (in Edge: edge://extensions), turn on Developer mode, press "Load unpacked" and choose the Extension folder.
+   b. In the Details of Save to Dossier turn on "Allow access to file URLs". Reload Dossier.
+   c. For videos from YouTube and other sites, double-click "2 INSTALL VIDEO ENGINE" once, then restart the browser. Python and all
+      else it needs are inside; nothing is downloaded.
 
-ওয়েবসাইটে আগে থেকে কাজ থাকলে:
-ওয়েবসাইটে Backup চাপুন। এখানে Settings > Open a backup দিয়ে ফাইলটি খুলুন। একটি একটি করে প্রতিটি কেসের জন্য করুন।
-
-ফেসবুক, X, YouTube থেকে সেভ করতে (ঐচ্ছিক, এতে ইন্টারনেট লাগে):
-1. chrome://extensions খুলুন, Developer mode চালু করুন।
-2. "Load unpacked" চেপে "Extension" ফোল্ডারটি দিন।
-3. Save to Dossier-এর Details-এ গিয়ে "Allow access to file URLs" চালু করুন। এটা না করলে সেভ করা পোস্ট এখানে আসবে না।
-4. Dossier একবার রিলোড করুন।
-
-ব্যাকআপ:
-সপ্তাহে একবার Backup চাপুন এবং ফাইলটি অন্য কোথাও রাখুন। অথবা Settings-এ "My folder" চালু করুন, সব কিছু নিজে নিজে সেখানে লেখা হবে।
-ব্রাউজারের "Clear browsing data" দিয়ে Cookies and site data মুছলে Dossier-এর কাজও মুছে যায়।
-
-------------------------------------------------------------
-
-DOSSIER - OFFLINE
-
-Start:
-1. Extract this zip. Do not run it from inside the zip.
-2. Put the "Dossier" folder where it can stay, such as Documents or a pen drive.
-3. Double-click index.html in it. Use Chrome or Edge.
-
-No internet is needed. Everything stays in the browser on this computer and is sent nowhere.
-
-If you already have work on the website:
-Press Backup there. Here, open Settings > Open a backup and choose the file. Do this once for each case.
-
-To save from Facebook, X and YouTube (optional, this needs the internet):
-1. Open chrome://extensions and turn on Developer mode.
-2. Press "Load unpacked" and choose the "Extension" folder.
-3. In the Details of Save to Dossier, turn on "Allow access to file URLs". Without it, saved posts do not arrive here.
-4. Reload Dossier once.
-
-Backup:
-Press Backup once a week and keep the file somewhere else. Or turn on "My folder" in Settings, and everything is written there by itself.
-Clearing "Cookies and site data" in the browser also deletes the work in Dossier.
+Your work is kept in the browser, not in this folder. To take it along, use Backup or a locked .dossier file.
 """
 out = root / "dist" / "Dossier-offline.zip"
 out.parent.mkdir(exist_ok=True)
 listed = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "index.html", "manifest.json", "LICENSE", "css", "js", "fonts", "docs"], cwd=root, capture_output=True, check=True).stdout.decode().split("\0")
+files = {}
+for f in filter(None, listed):
+    if f != "docs/save-to-dossier.zip":
+        files["Dossier/" + f] = (root / f).read_bytes()
+# A page opened from a folder cannot read a map file, but it can run one.
+small = root / "maps" / "overview.pmtiles"
+files["Dossier/maps/overview.js"] = b'window.OVERVIEW_MAP="' + base64.b64encode(small.read_bytes()) + b'";'
+with zipfile.ZipFile(root / "docs" / "save-to-dossier.zip") as e:
+    for n in e.namelist():
+        if not n.endswith("READ ME FIRST.txt"):
+            files["Extension/" + n.split("/", 1)[1]] = e.read(n)
+for f in sorted(engine.rglob("*")):
+    if f.is_file() and "__pycache__" not in f.parts:
+        n = f.relative_to(engine).as_posix()
+        files["Licenses/" + n[9:] if n.startswith("licenses/") else "Engine/" + n] = f.read_bytes()
+for f in offline.glob("*.bat"):
+    files[f.name] = f.read_bytes()
+files["READ ME FIRST.txt"] = ("\ufeff" + guide.replace("\n", "\r\n")).encode("utf-8")
+size = lambda k: round(sum(len(b) for n, b in files.items() if n.startswith(k)) / 1048576)
+e = lambda s: html.escape(str(s))
+rows = "".join(f"<tr><td><a href='{e(p['site'])}'>{e(p['name'])}</a><br>{e(p['version'])}</td><td>{e(p['what'])}</td><td>{e(p['license'])}</td><td><code>{e(p['url'])}</code><br><code>{p['sha256']}</code>{'<br>Source: <code>' + e(p['source']) + '</code>' if 'source' in p else ''}</td></tr>" for p in parts.LIST)
+version = json.loads((root / "extension" / "manifest.json").read_text(encoding="utf-8"))["version"]
+page = (offline / "DOCUMENTATION.html").read_text(encoding="utf-8")
+for k, v in {"VERSION": version, "SIZE": size(""), "ENGINE": size("Engine/"), "PARTS": f"<table><tr><th>Name</th><th>Use</th><th>License</th><th>From, SHA-256</th></tr>{rows}</table>"}.items():
+    page = page.replace("{{" + k + "}}", str(v))
+files["DOCUMENTATION.html"] = page.encode("utf-8")
+files["CHECKSUMS.txt"] = "".join(f"{hashlib.sha256(b).hexdigest()}  {n}\n" for n, b in sorted(files.items())).encode()
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-    z.writestr("READ ME FIRST.txt", "\ufeff" + guide.replace("\n", "\r\n"))
-    for f in filter(None, listed):
-        if f != "docs/save-to-dossier.zip":
-            z.write(root / f, "Dossier/" + f)
-    with zipfile.ZipFile(root / "docs" / "save-to-dossier.zip") as e:
-        for n in e.namelist():
-            z.writestr("Extension/" + n.split("/", 1)[1], e.read(n))
+    for n, b in sorted(files.items()):
+        z.writestr(n, b)
 print(out, out.stat().st_size // 1048576, "MB")
+print("SHA-256", hashlib.sha256(out.read_bytes()).hexdigest())
