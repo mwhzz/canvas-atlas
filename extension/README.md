@@ -20,13 +20,13 @@ Move the mouse over a post on Facebook. A **Save** button appears near its top r
 
 If Dossier is closed, the post waits and goes in when you open it. The number on the extension's button shows how many are waiting. You can also press Alt+S or right-click a post. To hide the Save button, right-click the extension's button and untick it.
 
-Videos up to 400 MB are downloaded and play inside Dossier. Wait for the percentage on the button to finish before leaving the page. If a video cannot be read, one still picture is kept. Open the video on its own page and save again, or drop the video file into the saved post with **Add a file**.
+Videos up to 400 MB are downloaded and play inside Dossier. You can save other posts while one is coming. Keep the page open until it is done. If a video cannot be read, one still picture is kept. Open the video on its own page and save again, or drop the video file into the saved post with **Add a file**.
 
 Saving a post again adds only its new comments. If a date cannot be read, rest the mouse on the time of the post, or type it.
 
 If something is not read, press **Something missing?**. It copies the shape of the post, without names or text, so the cause can be found.
 
-After an update, press the reload arrow on the extensions page, then reload Facebook and Dossier.
+After an update, press the reload arrow on the extensions page. Open Facebook and Dossier pages pick it up by themselves; if the button does not appear, reload the page.
 
 ## What it does and does not do
 

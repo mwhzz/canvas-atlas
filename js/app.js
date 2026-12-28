@@ -146,5 +146,5 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener("change",e=>{let s;tr
 try{const v=JSON.parse(localStorage.getItem(PREF));if(v&&[v.x,v.y,v.z].every(Number.isFinite)){view=v;hadView=true}}catch(e){}
 if(innerWidth<760)document.body.classList.add("no-side");
 try{const v=localStorage.getItem("canvasAtlasPage");page=["canvas","world","case"].includes(v)?v:"library"}catch(e){}
-const ready=new Promise(r=>addEventListener("DOMContentLoaded",r)).then(load).then(async()=>{go(has(page)?page:pagesOn()[0][0]);render();drawView();if(!hadView)fit();document.body.classList.add("ready");startFold();await welcome();arrivals();appReady=true;callExt()});
+const ready=new Promise(r=>addEventListener("DOMContentLoaded",r)).then(load).then(async()=>{go(has(page)?page:pagesOn()[0][0]);render();drawView();if(!hadView)fit();document.body.classList.add("ready");startFold();await welcome();arrivals();appReady=true;callExt(true)});
 document.fonts?.ready.then(()=>document.querySelectorAll("textarea.in").forEach(grow));
