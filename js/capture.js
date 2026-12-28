@@ -112,7 +112,7 @@ async function fromExtension(p){
 }
 // What can still be done from Facebook right after saving: set the topic, take the post back, or move it to another case.
 // Comments from the extension, with the pictures people put in them. pk is the mark of a comment where it came from, so the same one is not added twice.
-const extNote=c=>({name:String(c?.name||"").slice(0,120)||"Someone",text:String(c?.text||"").slice(0,20000),like:num(c?.like),...(c?.pk?{pk:String(c.pk).slice(0,120)}:{})}),PIC_ONLY=/^\((picture|ছবি)\)$/;
+const extNote=c=>({name:String(c?.name||"").slice(0,120)||"Someone",text:String(c?.text||"").slice(0,20000),like:num(c?.like),...(c?.pk?{pk:String(c.pk).slice(0,120)}:{}),...(c?.re?{re:String(c.re).slice(0,120)}:{})}),PIC_ONLY=/^\((picture|ছবি)\)$/;
 const extPics=async c=>{const l=(Array.isArray(c?.pics)?c.pics:[]).slice(0,4).filter(b=>b instanceof Blob&&/^image\/(jpeg|png|webp|gif|avif)$/.test(b.type)),media=l.length?await shrinkAll(l.map(b=>new File([b],"comment picture",{type:b.type})),1600):[];return media.length?{media}:{}};
 async function extNotes(p){const out=[];for(const c of(Array.isArray(p.comments)?p.comments:[]).slice(0,300)){const n={...extNote(c),...await extPics(c)};if(n.text||n.media)out.push(n)}return out}
 const extNew=new Map,extPut=new Map;
@@ -145,11 +145,11 @@ function saveDirect(v,type){
 }
 async function addToOld(o,p){
  const vids=(o.files||[]).some(f=>/^video\//.test(f.type))?[]:await extVideos(p,o.link||p.link);if(!(o.files||[]).some(f=>SHOT.test(f.name)))vids.push(...await extShot(p,o.link||p.link));
- const film=(o.files||[]).some(f=>/^video\//.test(f.type)),l=[],fix=[],byPk=new Map,byText=new Map;for(const c of o.comments){if(c.pk)byPk.set(c.pk,c);byText.set(c.name+"\n"+c.text,c)}
+ const say=c=>c.name+"\n"+(c.text.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu,"")||c.text),kind=c=>/\.\w{3,4}$/.test(c.pk),film=(o.files||[]).some(f=>/^video\//.test(f.type)),l=[],fix=[],byPk=new Map,byText=new Map;for(const c of o.comments){if(c.pk)byPk.set(c.pk,c);byText.set(say(c),c)}
  for(const x of(Array.isArray(p.comments)?p.comments:[]).slice(0,300)){
-  const c=extNote(x),t=byText.get(c.name+"\n"+c.text),old=c.pk&&byPk.get(c.pk)||(t&&!(t.pk&&c.pk)?t:null);if(!old){const n={id:uid(),...c,...await extPics(x)};if(n.text||n.media){l.push(n);if(n.pk)byPk.set(n.pk,n);byText.set(n.name+"\n"+n.text,n)}continue}
+  const c=extNote(x),t=byText.get(say(c)),old=c.pk&&byPk.get(c.pk)||(t&&(!(t.pk&&c.pk)||c.text&&kind(t)!==kind(c))?t:null);if(!old){const n={id:uid(),...c,...await extPics(x)};if(n.text||n.media){l.push(n);if(n.pk)byPk.set(n.pk,n);byText.set(say(n),n)}continue}
   // Known already. A picture or the rest of a long text that was missing before is put in.
-  const m=old.media?{}:await extPics(x),set={...m,...(c.text.length>old.text.length||m.media&&PIC_ONLY.test(old.text)?{text:c.text}:{})};if(Object.keys(set).length)fix.push([old,{...set,...(c.pk?{pk:c.pk}:{})}]);
+  const m=old.media?{}:await extPics(x),set={...m,...(c.re&&c.re!==old.re?{re:c.re}:{}),...(c.pk&&(!old.pk||kind(old)&&!kind(c))?{pk:c.pk}:{}),...(c.text.length>old.text.length||m.media&&PIC_ONLY.test(old.text)?{text:c.text}:{})};if(Object.keys(set).length){fix.push([old,set])};
  }
  // A long comment that was cut short before and is here in full now takes the place of the short one.
  const longer=[];for(let i=l.length;i--;){const c=o.comments.find(x=>x.name===l[i].name&&x.text.length>100&&l[i].text.startsWith(x.text.replace(/…$/,"")));if(c)longer.push([c.id,l.splice(i,1)[0].text])}for(const[old,set]of fix)longer.push([old.id,set.text,set])

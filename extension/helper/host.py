@@ -37,6 +37,30 @@ def downloads():
 FOLDER = os.path.join(downloads(), "Dossier")
 
 
+# Mister Download Manager keeps its own yt-dlp and ffmpeg, checked and up to date. If it is on this computer, those are used.
+def of_mdm(tool, exe):
+    top = os.path.join(os.environ.get("APPDATA", ""), "misterdownloadmanager", "tools", tool)
+    try:
+        with open(os.path.join(top, "current.json"), encoding="utf-8") as f:
+            now = json.load(f)["exe"]
+        if os.path.isfile(now):
+            return now
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    try:
+        found = [os.path.join(top, d, exe) for d in os.listdir(top)]
+    except OSError:
+        return None
+    found = [f for f in found if os.path.isfile(f)]
+    return max(found, key=os.path.getmtime) if found else None
+
+
+def engine():
+    own = of_mdm("yt-dlp", "yt-dlp.exe")
+    cmd = [own] if own else [sys.executable, "-m", "yt_dlp"]
+    return cmd, shutil.which("ffmpeg") or of_mdm("ffmpeg", "ffmpeg.exe")
+
+
 def options(want):
     if want == "audio":
         return ["-f", "ba/b", "-x", "--audio-format", "mp3", "--audio-quality", "2"]
@@ -54,11 +78,14 @@ def get(m):
     want = m.get("want")
     os.makedirs(FOLDER, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix="dossier-")
-    cmd = [sys.executable, "-m", "yt_dlp", "--ignore-config", "--no-playlist", "--encoding", "utf-8", "--newline", "--progress", "--no-warnings", "--no-mtime",
+    base, ffmpeg = engine()
+    cmd = [*base, "--ignore-config", "--no-playlist", "--encoding", "utf-8", "--newline", "--progress", "--no-warnings", "--no-mtime",
            "--windows-filenames", "--concurrent-fragments", "4", "--retries", "5", "--socket-timeout", "25",
            "--print", ("video" if want == "subs" else "before_dl") + ":DINFO %(.{" + FIELDS + "})j",
            "--progress-template", "download:DPROG %(progress._percent_str)s|%(progress._speed_str)s",
            "-o", "%(title).120B [%(id)s].%(ext)s", "-P", tmp, *options(want)]
+    if ffmpeg:
+        cmd += ["--ffmpeg-location", os.path.dirname(ffmpeg)]
     if not shutil.which("deno") and shutil.which("node"):
         cmd += ["--js-runtimes", "node"]
     try:
@@ -134,7 +161,7 @@ def main():
         return
     try:
         if m.get("op") == "hello":
-            send({"ok": True, "version": 1, "ffmpeg": bool(shutil.which("ffmpeg")), "js": bool(shutil.which("deno") or shutil.which("node"))})
+            send({"ok": True, "version": 1, "ffmpeg": bool(engine()[1]), "js": bool(shutil.which("deno") or shutil.which("node"))})
         elif m.get("op") == "open":
             f = os.path.join(FOLDER, os.path.basename(str(m.get("name", ""))))
             if os.name == "nt":

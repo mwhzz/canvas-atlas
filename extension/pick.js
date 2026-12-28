@@ -64,7 +64,7 @@ async function withPics(l){
  const todo=picsToo?l.filter(c=>c.pics?.length).slice(0,60):[],have=new Map;
  const one=async u=>{let d="";if(X)try{const v=new URL(u);if(v.searchParams.has("name")){v.searchParams.set("name","large");d=(await send({do:"image",url:v.href}))?.url}}catch(e){}else if(!Y)try{const r=await fetch(u,{cache:"force-cache",credentials:"omit",signal:AbortSignal.timeout(8000)}),b=await r.blob();if(r.ok&&/^image\//.test(b.type)&&b.size<8e6)d=await asData(b)}catch(e){}d||=(await send({do:"image",url:u}))?.url;return d?(await putImages([d]))[0]:null};
  let at=0;await Promise.all([1,2,3,4].map(async()=>{while(at<todo.length){const c=todo[at++],got=[];for(const u of c.pics){const p=await one(u).catch(()=>null);if(p)got.push(p)}have.set(c,got)}}));
- return l.map(c=>({name:c.name,like:c.like,id:c.id,pk:c.pk||"",pics:have.get(c)||[],text:c.text||(have.get(c)?.length?"":NOPIC())}));
+ return l.map(c=>({name:c.name,like:c.like,id:c.id,pk:c.pk||"",re:c.re||"",pics:have.get(c)||[],text:c.text||(have.get(c)?.length?"":NOPIC())}));
 }
 // One comment that is open on the screen.
 function note(a){
@@ -72,7 +72,9 @@ function note(a){
  const box=[...a.querySelectorAll('div[dir="auto"]')].filter(e=>own(e)&&!e.closest('[role="button"],[role="textbox"],form')&&!e.parentElement.closest('div[dir="auto"]')&&text(e)!==name);
  const like=[...a.querySelectorAll("[aria-label]")].filter(own).map(e=>/([\d০-৯][\d০-৯.,]*\s*[KM]?)\s*(reactions?|টি প্রতিক্রিয়া|জন)/i.exec(e.getAttribute("aria-label"))?.[1]).find(Boolean)||"";
  const pics=picsIn([...a.querySelectorAll("img")].filter(i=>own(i)&&!box.some(b=>b.contains(i))));
- return{pics,pk:pkOf(pics[0]),name:name.slice(0,120),text:box.map(words).filter(Boolean).join("\n").replace(/\s*(see more|আরও দেখুন)$/i,""),like};
+ // Facebook writes the number of a comment, and of the one it answers, in the link on its time.
+ const u=[...a.querySelectorAll('a[href*="comment_id="]')].filter(own).map(e=>{try{return new URL(e.href).searchParams}catch(x){}}).find(p=>p?.get("comment_id")),top=u?.get("comment_id")||"",sub=u?.get("reply_comment_id")||"";
+ return{pics,pk:sub||top||pkOf(pics[0]),re:sub?top:"",name:name.slice(0,120),text:box.map(words).filter(Boolean).join("\n").replace(/\s*(see more|আরও দেখুন)$/i,""),like};
 }
 // Only dates that are written out for the reader are used. An unclear one is left empty rather than guessed.
 function dateOf(s){
@@ -114,6 +116,12 @@ function readX(post){
   post:{site,text:said,who:called(name),link,date:d&&!isNaN(d)?`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`:"",time:d&&!isNaN(d)?p(d.getHours())+":"+p(d.getMinutes()):"",like:n('[data-testid="like"],[data-testid="unlike"]'),com:n('[data-testid="reply"]'),share:n('[data-testid="retweet"],[data-testid="unretweet"]'),views:n('a[href$="/analytics"]')||n('[role="group"][aria-label]',new RegExp(N+"(?:views?|টি ভিউ|ভিউ)","i")),comments:comments.slice(0,300)}};
 }
 const covers=new Map;
+// Comments on YouTube with the replies that are open. pk is YouTube's own number of a comment, re that of the one it answers.
+function notesY(){
+ const v=postLink(location.href).slice(-11),pkY=e=>/[?&]lc=([^&]+)/.exec([...e?.querySelectorAll("a[href*='lc=']")||[]].find(a=>a.href.includes(v))?.href||"")?.[1]||"",own=t=>t?.querySelector("ytd-comment-view-model");
+ return[...document.querySelectorAll("ytd-comment-view-model")].filter(seen).map(c=>{const up=c.closest("ytd-comment-thread-renderer")?.parentElement?.closest("ytd-comment-thread-renderer"),box=c.closest("ytd-comment-thread-renderer"),top=own(box)===c?own(up):own(box),pk=pkY(c);
+  return{id:pk,pk,re:top?pkY(top):"",name:text(c.querySelector("#author-text")).replace(/^@/,""),text:words(c.querySelector("#content-text")),like:/[\d০-৯][\d০-৯.,]*\s*[KMB]?/i.exec(text(c.querySelector("#vote-count-middle")))?.[0]||""}}).filter(c=>c.pk&&c.text);
+}
 function readY(post){
  const t=s=>[...post.querySelectorAll(s)].filter(seen).map(text).find(Boolean)||"",num=s=>/[\d০-৯][\d০-৯.,]*\s*[KMB]?/i.exec(s||"")?.[0].trim()||"",link=postLink(location.href),id=link.slice(-11),short=/shorts/.test(link);
  const box=post.querySelector("#description-inline-expander"),by=[...post.querySelectorAll("ytd-video-owner-renderer a[href^='/'],yt-reel-channel-bar-view-model a[href^='/']")].find(a=>text(a)),more=box&&[...box.querySelectorAll("#expand")].filter(seen);
@@ -122,7 +130,7 @@ function readY(post){
  if(!covers.has(id)){const i=new Image;i.src=`https://i.ytimg.com/vi/${id}/hqdefault.jpg`;covers.set(id,i)}
  const like=[...post.querySelectorAll("like-button-view-model button[aria-label]")].map(b=>num(b.getAttribute("aria-label"))).find(Boolean)||"";
  return{more:more?.length?more:null,open:"public",person:false,vids:[...document.querySelectorAll("#movie_player video,ytd-reel-video-renderer video")].filter(area).slice(0,1),left:"",pics:[covers.get(id)],post:{site,title:short?t("yt-shorts-video-title-view-model,h2"):t("h1"),text:clean([...(box?.querySelectorAll("yt-attributed-string,#plain-snippet-text,yt-formatted-string")||[])].filter(seen).map(text).find(Boolean)).replace(/\s*(…|\.\.\.)?\s*(more|আরও)$/i,""),who:by?text(by).replace(/^@/,""):"",profile:by?by.href:"",link,date:day,time:"",like,com:num(t("ytd-comments-header-renderer #count")),share:"",views:num(tip.find(x=>/view|ভিউ/i.test(x))),
-  comments:[...post.querySelectorAll("ytd-comment-thread-renderer")].map(c=>({name:text(c.querySelector("#author-text")).replace(/^@/,""),text:text(c.querySelector("#content-text")),like:num(text(c.querySelector("#vote-count-middle")))})).filter(c=>c.text).slice(0,300)}};
+  comments:notesY().slice(0,300)}};
 }
 function read(post){
  if(X)return readX(post);if(Y)return readY(post);
@@ -294,7 +302,7 @@ const tidy=()=>{if(!picking&&!S&&pill.hidden&&!card&&!fabOn&&!C&&noteBar.hidden)
 // The other comments of a post on X. X shows them a few at a time while the person scrolls; each one that comes on the screen is added to the saved post. Nothing is scrolled or opened here.
 let C=null,barEnd=0;const noteBar=h("div",{className:"pill notes",role:"status",hidden:true});root.append(noteBar);
 const bar=(s,btn,ms,k)=>{clearTimeout(barEnd);show();put(noteBar,s,btn,k);noteBar.hidden=false;if(ms)barEnd=setTimeout(()=>{noteBar.hidden=true;tidy()},ms)};
-const anyNotes=p=>X&&p?.link&&!!p.com&&!/^[0০]$/.test(p.com),onPage=id=>/^\/\w+\/status\/(\d+)\/?$/.exec(location.pathname)?.[1]===id;
+const anyNotes=p=>(Y||X&&!!p?.com)&&!!p?.link&&!/^[0০]$/.test(p.com),onPage=u=>Y?postLink(location.href)===u:/^\/\w+\/status\/(\d+)\/?$/.exec(location.pathname)?.[1]===idOf(u);
 function collect(a,post,cut){
  endNotes(true);const id=idOf(post.link),c=C={a,post,id,cut:cut||new Set,side:new Map,got:new Map((post.comments||[]).filter(x=>x.id).map(x=>[x.id,sizeOf(x)])),wait:new Map,at:Date.now(),last:0,sending:null,bad:0};
  c.tick=setInterval(()=>noteTick(c),500);addEventListener("scroll",noteScroll,{capture:true,passive:true});noteTick(c);
@@ -302,15 +310,17 @@ function collect(a,post,cut){
 let scrolled=0;const noteScroll=()=>{if(C&&!scrolled)scrolled=setTimeout(()=>{scrolled=0;if(C)noteTick(C)},120)};
 function noteTick(c){
  if(C!==c)return;if(!live()||c.a.gone)return endNotes(true);
- if(!onPage(c.id)){noteBar.hidden=true;c.drawn="";c.off=[...document.querySelectorAll('article[data-testid="tweet"]')];c.from=0;if(Date.now()-c.at>6e5)endNotes(true);return}
+ if(!onPage(c.post.link)){if(Y)return endNotes(true);noteBar.hidden=true;c.drawn="";c.off=[...document.querySelectorAll('article[data-testid="tweet"]')];c.from=0;if(Date.now()-c.at>6e5)endNotes(true);return}
  // Just after coming from another page, the posts of that page can still be there. They are not replies.
  if(c.off){c.from||=Date.now();if(Date.now()-c.from<800||c.off.some(e=>e.isConnected))return;c.off=null}
- const r=replies(c);let more=false;
+ const r=Y?{l:notesY()}:replies(c);let more=false;
  // A reply that was opened with "Show more" is sent again, whole.
  for(const x of r.l){const had=c.got.get(x.id);if(c.cut.has(key(x))||had>=sizeOf(x))continue;c.got.set(x.id,sizeOf(x));c.wait.set(x.id,x);more=true}
  if(more)c.at=Date.now();if(r.end)c.end2=true;
  if(c.wait.size&&!c.sending&&Date.now()-c.last>2500)sendNotes(c);
- const n=c.got.size,s=c.end2?say(`${n} comments. This is the end of the list.`,`${n}টি কমেন্ট। তালিকা এখানেই শেষ।`):say(`${n} of about ${c.post.com} comments. Scroll down and the rest are added.`,`${c.post.com}টির মতো কমেন্টের ${n}টি জমেছে। নিচে স্ক্রল করুন, বাকিগুলোও যোগ হবে।`);
+ // On YouTube the counter shows only beside the comments, not over the film.
+ if(Y){const on=[...document.querySelectorAll("ytd-comment-view-model,ytd-comments")].some(e=>area(e)>9000);if(on)c.at=Date.now();else{noteBar.hidden=true;c.drawn="";if(Date.now()-c.at>6e5)endNotes(true);return}}
+ const n=c.got.size,s=Y?say(`${n} comments are with the post. Scroll down or open replies, and those are added too.`,`পোস্টের সঙ্গে ${n}টি কমেন্ট আছে। নিচে স্ক্রল করুন বা রিপ্লাই খুলুন, সেগুলোও যোগ হবে।`):c.end2?say(`${n} comments. This is the end of the list.`,`${n}টি কমেন্ট। তালিকা এখানেই শেষ।`):say(`${n} of about ${c.post.com} comments. Scroll down and the rest are added.`,`${c.post.com}টির মতো কমেন্টের ${n}টি জমেছে। নিচে স্ক্রল করুন, বাকিগুলোও যোগ হবে।`);
  if(c.drawn!==s){c.drawn=s;bar(s,h("button",{type:"button",onclick:()=>endNotes()},say("Finish","শেষ")),0,"notes")}
  if(Date.now()-c.at>(c.end2?2e4:6e5))endNotes();
 }
@@ -423,13 +433,13 @@ function told(a,lack,noVid,unsure){
  const undo=a.state==="old"?null:h("button",{type:"button",className:"soft",onclick:async()=>{undo.disabled=true;if(await after("undo")){a.gone=true;if(C?.a===a)endNotes(true);if(a.job)a.job.stop=true;for(const e of a.els||[])saved.delete(e);closeCard();fabKnown=!!fabPost&&known(fabPost);label();tell(say("Taken back. The post is not saved.","বাতিল হয়েছে। পোস্টটি সেভ নেই।"),null,4000)}else undo.disabled=false}},say("Undo","বাতিল"));
  const move=done&&cases.length>1?h("select",{"aria-label":say("Case","কেস"),onchange:async()=>{const o=move.selectedOptions[0];if(films.has(a.job)){move.value=String(a.case);err.textContent=say("Wait until the video is here, then move it.","ভিডিও আসা পর্যন্ত অপেক্ষা করুন, তারপর সরান।");return}move.disabled=true;if(C?.a===a)await endNotes(true);if(await after("move",+move.value)){title.textContent=say(`Moved to “${o.text}”.`,`“${o.text}”-এ সরানো হয়েছে।`);body.remove();move.remove();undo?.remove();go.remove();page?.remove()}else{move.value=String(a.case);move.disabled=false}}},cases.map(x=>h("option",{value:String(x.id),selected:x.id===a.case},x.name||say("My research board","আমার বোর্ড")))):null;
  const body=h("div",{style:"display:grid;gap:8px"},h("p",{className:"mute"},say("Topic","টপিক")),chips,input,h("datalist",{id:"tp2"},topics.map(t=>h("option",{value:t}))));
- const page=anyNotes(a.data)&&!onPage(idOf(a.data.link))?h("button",{type:"button",className:"soft",onclick:()=>{
+ const page=X&&anyNotes(a.data)&&!onPage(a.data.link)?h("button",{type:"button",className:"soft",onclick:()=>{
   if(films.has(a.job)){err.textContent=say("Wait until the video is here.","ভিডিও আসা পর্যন্ত অপেক্ষা করুন।");return wait()}
   const id=idOf(a.data.link),l=[...document.querySelectorAll(`a[href*="/status/${id}"]`)].find(x=>idOf(x.href)===id&&x.querySelector("time"));if(!l){err.textContent=say("Open the post and press Save there.","পোস্টটি খুলে সেখানে সেভ চাপুন।");return wait()}
   closeCard();collect(a,a.data,a.cut);l.click()}},say(`Add its comments (${a.data.com})`,`কমেন্টগুলোও নিন (${a.data.com})`)):null;
  c.append(...[h("header",{},title,h("button",{className:"x",type:"button","aria-label":say("Close","বন্ধ করুন"),onclick:closeCard},"×")),more&&h("p",{className:"mute"},more),body,move,err,h("div",{className:"row"},...[undo,page||go].filter(Boolean)),
   !shots&&h("button",{type:"button",className:"tiny",onclick:()=>send({do:"setup"})},say("Keep a screenshot of each post too","প্রতিটি পোস্টের স্ক্রিনশটও রাখুন"))].filter(Boolean));
- root.append(c);wait();if(anyNotes(a.data)&&onPage(idOf(a.data.link)))collect(a,a.data,a.cut);
+ root.append(c);wait();if(anyNotes(a.data)&&onPage(a.data.link))collect(a,a.data,a.cut);
 }
 const NOVID=()=>say("The video itself could not be read, so one still was kept. Download it another way and drop the file into the post in Dossier.","আসল ভিডিওটি পড়া যায়নি, একটি স্থির ছবি রাখা হয়েছে। অন্যভাবে নামিয়ে ফাইলটি Dossier-এর পোস্টে যোগ করুন।");
 async function save(direct){
@@ -516,7 +526,9 @@ async function quick(post){
   let r=read(post);
   if(r.open==="private"){end();return tell(say("This post is not public, so it was not saved.","এই পোস্টটি পাবলিক নয়, তাই সেভ হয়নি।"),null,5000)}
   // The link and the full date appear only while the mouse is near them, so what was read first is kept.
-  if(r.more){const n=r.post.text.length,first=r.post;r.more.forEach(b=>b.tagName!=="A"&&b.click());for(let i=0;i<15;i++){await new Promise(f=>setTimeout(f,100));r=read(post);if(!r.more)break}if(r.post.text.length<n)r.post.text=first.text;for(const k of["who","link","date","time"])r.post[k]||=first[k]}
+  if(r.more){const n=r.post.text.length,first=r.post,y=scrollY;r.more.forEach(b=>b.tagName!=="A"&&b.click());for(let i=0;i<15;i++){await new Promise(f=>setTimeout(f,100));r=read(post);if(!r.more)break}if(r.post.text.length<n)r.post.text=first.text;for(const k of["who","link","date","time"])r.post[k]||=first[k]
+   // YouTube's description is closed again, so the reader stays where they were.
+   if(Y){const less=[...post.querySelectorAll("#description-inline-expander #collapse")].find(seen);if(less){less.click();r.more=null;for(let i=0;i<4;i++){scrollTo(0,y);await new Promise(f=>setTimeout(f,60))}}}}
   const m=await findMeta(post);if(m.date){r.post.date=m.date;r.post.time=m.time}if(m.link&&!/\/posts\/|permalink|story/.test(r.post.link))r.post.link=m.link;
   const list=[...r.pics,...r.vids].slice(0,10);if(!r.post.who||!r.post.text&&!list.length)return panel();
   const [shot]=await putImages([await shotPost(post)].filter(Boolean));

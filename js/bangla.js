@@ -208,6 +208,7 @@ Some pictures could not be read. Drag them here from the post.=কিছু ছ�
 Another post is waiting. It goes in when you finish this one.=আরেকটি পোস্ট অপেক্ষায় আছে। এটি শেষ করলে সেটি ঢুকবে।
 A post could not be saved. It is still in the extension.=একটি পোস্ট সেভ করা যায়নি। এটি এক্সটেনশনে রাখা আছে।
 This site did not hand over the picture. Right-click it, choose Copy image, then press Ctrl+V here.=সাইটটি ছবি দেয়নি। ছবিতে ডান ক্লিক করে Copy image বাছুন, তারপর এখানে Ctrl+V চাপুন।
+The video file itself is not kept here yet, only its details.=ভিডিও ফাইলটি এখনো এখানে নেই, শুধু বিস্তারিত আছে।
 {} comments added={}টি কমেন্ট যোগ হয়েছে
 What was missing in the comments was added=কমেন্টে যা বাদ ছিল তা যোগ হয়েছে
 Open the picture=ছবিটি খুলুন
