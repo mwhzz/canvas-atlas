@@ -76,7 +76,7 @@ const helped=(msg,on)=>new Promise((ok,no)=>{
 const WANTS=/^(2160|1440|1080|720|480|360|audio|subs)$/,TYPES={mp4:"video/mp4",webm:"video/webm",mkv:"video/x-matroska",mp3:"audio/mpeg",m4a:"audio/mp4",srt:"text/plain"};
 async function viaHelper(url,want,send,st){
  const parts=[],o={info:{},files:[]};
- await helped({op:"get",url,want:WANTS.test(want)?want:"720",send},r=>{if(r.stop)st.stop=r.stop;if(r.info)o.info=r.info;if(r.files)o.files=r.files;if("p"in r)Object.assign(st,{p:r.p,speed:r.speed,step:r.part});if(r.joining)st.joining=true;if(r.data){const t=atob(r.data),a=new Uint8Array(t.length);for(let i=0;i<t.length;i++)a[i]=t.charCodeAt(i);(parts[r.file]||=[]).push(a);st.got+=a.length}});
+ await helped({op:"get",url,want:WANTS.test(want)?want:"1080",send},r=>{if(r.stop)st.stop=r.stop;if(r.info)o.info=r.info;if(r.files)o.files=r.files;if("p"in r)Object.assign(st,{p:r.p,speed:r.speed,step:r.part});if(r.joining)st.joining=true;if(r.data){const t=atob(r.data),a=new Uint8Array(t.length);for(let i=0;i<t.length;i++)a[i]=t.charCodeAt(i);(parts[r.file]||=[]).push(a);st.got+=a.length}});
  o.blobs=o.files.map((f,i)=>parts[i]&&new Blob(parts[i],{type:TYPES[f.name.split(".").pop().toLowerCase()]||"application/octet-stream"}));return o;
 }
 // Downloads started from the small window. They go on when it is closed.
@@ -120,7 +120,7 @@ async function loadVideo(id,way){
   return Promise.all([l.u,s&&/URI="([^"]+)"/.exec(s)[1]].filter(Boolean).map(u=>parts(new URL(u,url).href)));
  };
  try{
-  let blob;if(way.page){clearTimeout(calm);const{want}=await chrome.storage.local.get("want"),o=await viaHelper(way.page,/^\d+$/.test(want)?want:"720",true,st),at=o.blobs.findIndex(b=>b&&/^video\/(mp4|webm)$/.test(b.type));if(at<0)throw new Error(o.files.length?"large":"no video");blob=o.blobs[at]}
+  let blob;if(way.page){clearTimeout(calm);const{want}=await chrome.storage.local.get("want"),o=await viaHelper(way.page,/^\d+$/.test(want)?want:way.len>1500?"720":"1080",true,st),at=o.blobs.findIndex(b=>b&&/^video\/(mp4|webm)$/.test(b.type));if(at<0)throw new Error(o.files.length?"large":"no video");blob=o.blobs[at]}
   else if(way.url){const r=await pull(way.url);if(!/^video\//.test(r.type))throw new Error("no video");blob=new Blob(r.parts,{type:r.type})}
   else blob=mp4.merge(way.list?await list(way.list):await Promise.all((await Promise.all([way.v,way.a].filter(Boolean).map(u=>pull(u)))).map(x=>bytes(x.parts))));
   await files("readwrite",s=>s.put(blob,id));Object.assign(st,{done:true,type:blob.type});
@@ -281,6 +281,7 @@ function jobsFor(m,from){
   grabOpen:async()=>{try{await helped({op:"open",name:grabs.get(m.id)?.file||""})}catch(e){}return{}},
   setup:async()=>{await chrome.tabs.create({url:chrome.runtime.getURL("setup.html")});return{}},
   after:()=>after(m),
+  kept:async()=>{const{app}=await chrome.storage.session.get("app");return app&&await chrome.tabs.sendMessage(app.tab,{to:"dossier",call:{op:"kept",value:m.post}}).catch(()=>null)||{}},
   // The copy of the app that was open last is the one that gets the posts.
   hello:async()=>{if(m.first)await inTurn(async()=>{const l=await waiting();if(l.some(p=>p.tries))await keep(l.map(p=>({...p,tries:0})))});await chrome.storage.session.set({app:{tab:from.tab.id}});await chrome.storage.local.set({home:from.url.split(/[?#]/)[0],lang:m.lang==="bn"?"bn":"en",topics:(m.topics||[]).map(String),cases:(m.cases||[]).map(c=>({id:+c.id,name:String(c.name||"")}))});const{marks={}}=await chrome.storage.local.get("marks"),ids=new Set((m.cases||[]).map(c=>String(c.id)));for(const k of Object.keys(marks))if(!ids.has(k))delete marks[k];marks[+m.case||0]=(m.saved||[]).map(String);await chrome.storage.local.set({marks});return{ok:true}},
   next:async()=>({post:(await waiting()).find(p=>(p.tries||0)<3)||null}),

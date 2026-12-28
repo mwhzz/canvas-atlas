@@ -59,7 +59,7 @@ function postForm(id,preset={}){
    w=(bulk.length&&byHandle(b.info))||byName(name);if(!w){w={id:uid(),name,type:d.type||"company",field:d.field||"",country:d.country||"",bio:"",avatar:null,accounts:[]};db.profiles.push(w)}
    const h=b.info.handle||m.handle||"",url=b.info.profileUrl||(h?PLAT[k].url(h):""),a=w.accounts.find(a=>a.platform===k);
    if(!a)w.accounts.push({platform:k,handle:h,url,followers:0});else if(!a.handle&&h)Object.assign(a,{handle:h,url});
-   const v={profile:w.id,platform:k,topic:d.topic,area:w.country==="Bangladesh"?area:"",date:d.date,link:b.link,...(bulk.length?{title:m.title||"",text:k==="youtube"?"":m.text||"",media:[],like:0,com:0,share:0,views:0,files:[]}:{title:d.title,text:d.text,media,files,trust:d.trust,source:d.source,why:d.why,time:d.time,like:num(d.like),com:num(d.com),share:num(d.share),views:num(d.views)})};
+   const v={profile:w.id,platform:k,topic:d.topic,area,date:d.date,link:b.link,...(bulk.length?{title:m.title||"",text:k==="youtube"?"":m.text||"",media:[],like:0,com:0,share:0,views:0,files:[]}:{title:d.title,text:d.text,media,files,trust:d.trust,source:d.source,why:d.why,time:d.time,like:num(d.like),com:num(d.com),share:num(d.share),views:num(d.views)})};
    if(id){const o=postOf(id);if(["text","title","link","date"].some(k=>o[k]!==v[k]))o.old=[...(o.old||[]),{at:Date.now(),text:o.text,title:o.title,link:o.link,date:o.date}].slice(-30);Object.assign(o,v);return}
    const pid=uid();db.posts.push({id:pid,comments:bulk.length?[]:cmts.map(c=>({id:uid(),name:c.name||"Someone",text:c.text,like:num(c.like),...(c.pk?{pk:c.pk}:{}),...(c.re?{re:c.re}:{}),...(c.rn?{rn:c.rn}:{}),...(c.media?{media:c.media}:{})})),saved:Date.now(),old:[],trust:"",source:"",why:"",time:"",...v});made.push(pid);idx=null;
    if(page==="canvas"&&!bulk.length)joinRoots(place({pid}));
@@ -79,7 +79,7 @@ function postForm(id,preset={}){
  const mouse=matchMedia("(pointer:fine)").matches,write=()=>{const t=el("text");if(mouse&&!q(".smart").hidden){t.focus();t.setSelectionRange(t.value.length,t.value.length)}};
  const sync=()=>{
   const name=el("who").value.trim(),w=byName(name),many=bulk.length>0,need=many&&bulk.some(b=>!b.dup&&!b.who);
-  q(".newp").hidden=many?!bulk.some(b=>!b.dup&&!(b.who&&(byHandle(b.info)||byName(b.who)))&&!(!b.who&&w)):!!w||!name;q(".newf").hidden=many||q(".newp").hidden;q(".yt").hidden=plat!=="youtube";q(".bd").hidden=(w?w.country:el("country").value)!=="Bangladesh";
+  q(".newp").hidden=many?!bulk.some(b=>!b.dup&&!(b.who&&(byHandle(b.info)||byName(b.who)))&&!(!b.who&&w)):!!w||!name;q(".newf").hidden=many||q(".newp").hidden;q(".yt").hidden=plat!=="youtube";
   el("who").closest(".fld").hidden=many&&!need;q(".more-d").hidden=many;q(".live").hidden=many;q(".smart").hidden=many;q(".bulk").hidden=!many;
   q("footer .solid").textContent=id?"Save changes":many?`Save ${plural(bulk.filter(b=>!b.dup).length,"post")}`:"Save";
   const near=(n,l)=>{const i=el(n),v=fold(typed(i));return v&&!i.dataset.auto&&i===document.activeElement?l.filter(x=>fold(x).includes(v)&&fold(x)!==fold(i.value)).slice(0,3):[]};

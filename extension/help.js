@@ -45,7 +45,7 @@
  // A page without a video does not need the video card.
  if(plain)web=!!(await inPage(()=>!!document.querySelector("video,iframe[src*=youtube],iframe[src*=vimeo],iframe[src*=player],iframe[src*=video],meta[property^='og:video']"))).v&&!repo;
  if(web){
-  const{want="720"}=await chrome.storage.local.get("want"),W=[["1080","1080p"],["720","720p"],["480","480p"],["audio",bn?"শুধু অডিও":"Audio only"],["subs",bn?"সাবটাইটেল":"Subtitles"]];let pick=want,ready=null;
+  const{want="1080"}=await chrome.storage.local.get("want"),W=[["1080","1080p"],["720","720p"],["480","480p"],["audio",bn?"শুধু অডিও":"Audio only"],["subs",bn?"সাবটাইটেল":"Subtitles"]];let pick=want,ready=null;
   t("#vh","Video on this page","এই পেজের ভিডিও");t(".also span","Keep it in Dossier too","Dossier-এও রাখুন");t("#get","Download","ডাউনলোড");
   const chips=()=>q("#want").replaceChildren(...W.map(([k,n])=>{const b=document.createElement("button");b.type="button";b.textContent=n;b.setAttribute("role","radio");b.setAttribute("aria-checked",String(k===pick));b.onclick=()=>{pick=k;chrome.storage.local.set({want:k});chips()};return b}));chips();
   chrome.runtime.sendMessage({do:"helper"}).then(r=>{ready=!!r?.ok;if(!ready)t("#get","Set up video download","ভিডিও ডাউনলোড সেট করুন")}).catch(()=>{});

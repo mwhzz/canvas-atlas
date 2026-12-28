@@ -109,8 +109,9 @@ function nudge(){
 if("serviceWorker"in navigator&&/^https?:/.test(location.protocol))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 // A page that stays open for days would go on with old code. When a newer version is out, it says so.
 const verOf=h=>/<meta name="version" content="([\d.]+)"/.exec(h)?.[1]||"";let verAt=0;
+const renew=async()=>{await flush();await saving;location.reload()};
 async function newer(){
  if(document.hidden||!/^https?:/.test(location.protocol)||Date.now()-verAt<3e5)return;verAt=Date.now();
- try{const v=verOf(await(await fetch(location.pathname,{cache:"no-store"})).text()),own=document.querySelector('meta[name="version"]')?.content;if(!v||!own||v===own)return;toast("Dossier has a new version.",["Update",async()=>{await flush();await saving;location.reload()}])}catch(e){}
+ try{const v=verOf(await(await fetch(location.pathname,{cache:"no-store"})).text()),own=document.querySelector('meta[name="version"]')?.content;if(!v||!own||v===own)return;$("newVer").hidden=false;toast("Dossier has a new version.",["Update",renew])}catch(e){}
 }
 addEventListener("visibilitychange",newer);setInterval(newer,6e5);setTimeout(newer,8e3);

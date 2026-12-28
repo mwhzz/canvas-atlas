@@ -98,10 +98,13 @@ const callExt=first=>{if(appReady&&!dlg.open)postMessage({dossier:"ready",first:
 const siteOf=p=>p.site==="auto"?parseLink(p.link).platform:["x","youtube","report"].includes(p.site)?p.site:"facebook";
 const extVideos=async(p,link)=>{const out=[];for(const b of(Array.isArray(p.videos)?p.videos:[]).slice(0,4))if(b instanceof Blob&&/^video\/[\w-]+$/.test(b.type)){const k=await keepFile(new File([b],`${siteOf(p)}-video-${out.length+1}.${b.type.slice(6)}`,{type:b.type}),link);if(k)out.push(k)}return out};
 const SHOT=/-screenshot\.png$/,extShot=async(p,link)=>{if(!(p.shot instanceof Blob)||p.shot.type!=="image/png")return[];const k=await keepFile(new File([p.shot],siteOf(p)+"-screenshot.png",{type:"image/png"}),link);if(!k)return[];k.captured=+p.at||Date.now();return[k]};
+const extOld=p=>p.direct&&/^https:\/\//.test(p.link)?savedAs(cleanUrl(p.link)):p.direct&&String(p.text||"").length>20?db.posts.find(o=>o.platform===siteOf(p)&&o.text===String(p.text).trim()&&fold(profOf(o.profile)?.name||"")===fold(p.who||"")):null;
 async function fromExtension(p){
  // A video that arrives later belongs to the post it came from. If that post was taken back, the video goes too.
  if(p.to||p.toQ){const o=postOf(+p.to||extPut.get(p.toQ));if(o)return addToOld(o,p);if(+p.to||extPut.has(p.toQ))return{state:"gone"}}
- const old=p.direct&&/^https:\/\//.test(p.link)?savedAs(cleanUrl(p.link)):p.direct&&String(p.text||"").length>20?db.posts.find(o=>o.platform===siteOf(p)&&o.text===String(p.text).trim()&&fold(profOf(o.profile)?.name||"")===fold(p.who||"")):null;if(old)return addToOld(old,p);
+ const old=extOld(p);if(old)return addToOld(old,p);
+ // Comments alone never make a post. Theirs is in another case or was deleted.
+ if(p.more)return{state:"gone"};
  const s=(v,n=20000)=>String(v||"").slice(0,n),files=[];
  for(const[i,d]of(Array.isArray(p.images)?p.images:[])
   .slice(0,10).entries())if(d instanceof Blob&&/^image\/(jpeg|png|webp|gif|avif)$/.test(d.type))files.push(new File([d],`${siteOf(p)}-${i+1}.${d.type.slice(6)}`,{type:d.type}));else if(/^data:image\/(jpeg|png|webp|gif|avif);base64,/.test(d))files.push(new File([await(await fetch(d)).blob()],`${siteOf(p)}-${i+1}.${d.slice(11,d.indexOf(";"))}`,{type:d.slice(5,d.indexOf(";"))}));
@@ -121,6 +124,7 @@ function takeOut(id){
  if(w&&!db.posts.some(x=>x.profile===w)&&!db.notes.some(n=>n.who===w))db.profiles=db.profiles.filter(x=>x.id!==w);idx=null;
 }
 async function fromFacebook(m){
+ if(m.op==="kept"){const o=extOld({...m.value,direct:true});return o?{ok:true,post:o.id,ids:o.comments.map(c=>c.pk||c.name+"\n"+c.text)}:{}}
  const id=+m.post,p=postOf(id);if(dlg.open)return{busy:true};if(!p)return{};
  if(m.op==="topic"){change(()=>{postOf(id).topic=String(m.value||"").slice(0,120)});return{ok:true}}
  if(m.op==="undo"){change(()=>takeOut(id));toast(p.platform==="facebook"?"The post from Facebook was taken back":p.platform==="x"?"The post from X was taken back":"The post was taken back",["Undo",undo]);return{ok:true}}
@@ -163,7 +167,7 @@ async function addToOld(o,p){
 addEventListener("message",async e=>{
  if(e.source!==window||!appReady)return;const m=e.data;
  if(m?.dossier==="hi")return callExt(true);if(m?.dossier==="show"){if(!dlg.open&&postOf(+m.id))openPost(+m.id);return}
- if(m?.dossier==="do"){const result=await fromFacebook(m).catch(()=>({}));postMessage({dossier:"did",n:m.n,result},"*");if(result.ok)setTimeout(()=>callExt(),300);return}
+ if(m?.dossier==="do"){const result=await fromFacebook(m).catch(()=>({}));postMessage({dossier:"did",n:m.n,result},"*");if(result.ok&&m.op!=="kept")setTimeout(()=>callExt(),300);return}
  if(m?.dossier!=="post"||!m.post||taking)return;if(m.post.id===taken)return postMessage({dossier:"got",id:taken},"*");
  if(dlg.open){postMessage({dossier:"busy",id:m.post.id},"*");return toast("Another post is waiting. It goes in when you finish this one.")}
  taking=1;taken=m.post.id;postMessage({dossier:"took",id:taken},"*");try{const r=await fromExtension(e.data.post);if(r?.post)extPut.set(e.data.post.id,r.post);postMessage({dossier:"got",id:e.data.post.id,...r},"*")}catch(x){console.warn(x);taken="";postMessage({dossier:"bad",id:e.data.post.id},"*");toast("A post could not be saved. It is still in the extension.")}finally{taking=0;setTimeout(()=>callExt(),300)}

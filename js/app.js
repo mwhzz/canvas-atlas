@@ -94,7 +94,7 @@ const ACT={
   ["Connect to another card",()=>{tool="connect";from=id;drawBars();toast("Now choose the card to connect to")}],0,["Remove from canvas",()=>removeNode(id),"bad"]])},
  postIn:(e,id)=>postForm(0,{topic:nodeOf(id).topic}),
  viewTopic:(e,id)=>openLibrary({topic:[nodeOf(id).topic]}),
- viewArea:e=>showPosts({a:e.dataset.v}),
+ renew:()=>renew(),viewArea:e=>showPosts({a:e.dataset.v}),
  dropItem:(e,id)=>change(()=>nodeOf(id).items.splice(+e.dataset.i,1)),
  addImage(e,id){pickImages(f=>addImages(f,id))},
  editPost:e=>postForm(+e.dataset.id),deletePost:e=>deletePost(+e.dataset.id),
