@@ -46,7 +46,10 @@ const acct=(p,w=profOf(p.profile))=>w?.accounts.find(a=>a.platform===p.platform)
 const slug=s=>s.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu,"")||"profile";
 const TONES=["#0f5c4d","#b4451a","#3d4fa8","#8a2f62","#5b6b1f","#1f6f94","#6a4aa0"];
 const avatar=(w,c="")=>`<span class="av ${c}" style="--a:${w?.type==="unit"&&w.color?w.color:TONES[[...(w?.name||"?")].reduce((a,x)=>(a*31+x.codePointAt(0))%9973,7)%TONES.length]}">${w?.avatar?img(w.avatar):w?.type&&!isPoster(w)?icon(TYPE_ICON[w.type]):esc([...(w?.name||"?").trim()][0]?.toUpperCase()||"?")}</span>`;
-const rich=t=>esc(t).replace(/(^|\s)([#@][\p{L}\p{M}\p{N}_.]+)/gu,'$1<span class="hash">$2</span>');
+const rich=t=>esc(t).replace(/(^|[\s(])((?:https?:\/\/|www\.)(?:(?!&(?:quot|lt|gt|#0?3[49]);)[^\s<])+)|(^|\s)([#@][\p{L}\p{M}\p{N}_.]+)/giu,(_,a,u,b,h)=>{
+ if(!u)return`${b}<span class="hash">${h}</span>`;let end="";for(let x;(x=/[.,;:!?।)]$/u.exec(u)?.[0])&&!(x===")"&&u.split("(").length>=u.split(")").length);u=u.slice(0,-1))end=x+end;return`${a}<a class="tl" href="${/^www/i.test(u)?"https://"+u:u}" target="_blank" rel="noopener noreferrer">${u}</a>${end}`});
+// A link in a card opens that page and not the card.
+addEventListener("click",e=>{if(e.target.closest?.("a.tl"))e.stopPropagation()},true);
 function when(s,how){
  const n=dayNo(s);if(n===null)return"";const d=new Date(n*DAY),f=o=>d.toLocaleDateString(LOC(),{timeZone:"UTC",...o}),old=d.getUTCFullYear()!==new Date().getFullYear(),y=old?{year:"numeric"}:{};
  if(how==="ago"||how==="tiny"){const a=Math.max(0,today()-n),[v,w]=a<1?[0,""]:a<7?[a,"day"]:a<30?[Math.floor(a/7),"week"]:a<365?[Math.floor(a/30),"month"]:[Math.floor(a/365),"year"];

@@ -13,7 +13,7 @@ const give=async()=>{
 addEventListener("message",async e=>{
  if(e.source!==window||!live()||!isApp())return;
  if(e.data?.dossier==="ready"){await ask({do:"hello",first:e.data.first,lang:e.data.lang,topics:e.data.topics,cases:e.data.cases,case:e.data.case,saved:e.data.saved});give()}
- if(e.data?.dossier==="got")ask({do:"done",id:e.data.id,state:e.data.state,added:e.data.added,video:e.data.video,film:e.data.film,post:e.data.post,board:e.data.board,topic:e.data.topic,case:e.data.case});
+ if(e.data?.dossier==="got")ask({do:"done",id:e.data.id,state:e.data.state,added:e.data.added,video:e.data.video,other:e.data.other,film:e.data.film,post:e.data.post,board:e.data.board,topic:e.data.topic,case:e.data.case});
  if(["busy","bad","took"].includes(e.data?.dossier))ask({do:e.data.dossier,id:e.data.id});
 });
 const call=c=>new Promise(ok=>{const n=crypto.randomUUID(),end=v=>{removeEventListener("message",on);clearTimeout(t);ok(v)},on=e=>{if(e.source===window&&e.data?.dossier==="did"&&e.data.n===n)end(e.data.result)},t=setTimeout(()=>end({}),6000);addEventListener("message",on);window.postMessage({dossier:"do",n,...c},"*")});

@@ -11,7 +11,10 @@ const ART='[role="article"]',UNIT='[aria-posinset],[data-pagelet^="FeedUnit"],[d
 const MSG=X?'[data-testid="tweetText"]':'[data-ad-rendering-role="story_message"],[data-ad-comet-preview="message"],[data-ad-preview="message"]';
 const NAME=Y?'ytd-channel-name,#channel-name,yt-reel-channel-bar-view-model':X?'[data-testid="User-Name"]':'[data-ad-rendering-role="profile_name"]',VIEWER=X||Y?/^$/:/^\/(photo|reel|watch)|\/(videos|photos)\//,BIG='img[data-visualcompletion="media-vc-image"]';
 const MORE=/^(see more|আরও দেখুন|আরো দেখুন)$/i,clean=s=>(s||"").replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g,"").trim();
-const isNote=a=>/comment|reply|কমেন্ট|মন্তব্য|উত্তর/i.test(a.getAttribute("aria-label")||"");
+// The heading of the window a post opens in.
+const TITLE=/^(.{1,120}?)(?:['’]s? post|[- ]?(?:এর|র) পোস্ট)$/i;
+// A comment says so in its label. Where that is missing, the number of the comment in the link on its time tells.
+const isNote=a=>/comment|reply|কমেন্ট|মন্তব্য|উত্তর|জবাব|রিপ্লাই/i.test(a.getAttribute("aria-label")||"")||!X&&!Y&&a.matches(ART)&&!a.matches(UNIT)&&[...a.querySelectorAll('a[href*="comment_id="]')].some(l=>l.closest(ART)===a)&&![...a.querySelectorAll(MSG+","+NAME)].some(m=>m.closest(ART)===a);
 const seen=e=>{const r=e.getBoundingClientRect();return r.width>1&&r.height>1};
 const text=e=>clean(e?.innerText);
 const area=v=>{const r=v.getBoundingClientRect();return Math.max(0,Math.min(innerWidth,r.right)-Math.max(0,r.left))*Math.max(0,Math.min(innerHeight,r.bottom)-Math.max(0,r.top))},inView=l=>l.filter(area).sort((a,b)=>area(b)-area(a))[0];
@@ -26,17 +29,39 @@ function words(e){
  go(e);return clean(out.replace(/[ \t]+\n/g,"\n").replace(/\n{3,}/g,"\n\n"));
 }
 
+// Where one post ends and the next begins. Facebook often leaves its marks out, and then only what a post has once can tell: one author (two when it is a shared post), one Like and one Share.
+const AREA='[role="main"],[role="feed"],[role="navigation"],[role="banner"],[role="complementary"],[role="dialog"]',ONCE=[/^leave a comment/i,/^(like|remove [a-z]+|লাইক|লাইক করুন|পছন্দ করুন)$/i,/^(share|send this to|শেয়ার)/i];
+const mine=e=>{const a=e.closest(ART);return!a||!isNote(a)},top1=(e,s)=>[...e.querySelectorAll(s)].filter(x=>mine(x)&&!x.parentElement.closest(s)),HEAD="h2,h3,h4",heads=e=>[...e.querySelectorAll(HEAD)].filter(x=>mine(x)&&!x.querySelector(NAME)&&!x.closest(NAME)&&x.querySelector('a,strong,[role="link"]')&&clean(x.textContent));
+const ends=e=>{const l=[...e.querySelectorAll('[role="button"][aria-label]')].filter(mine).map(b=>b.getAttribute("aria-label").trim());const w=[...e.querySelectorAll('[role="button"]:not([aria-label])')].filter(mine).map(b=>b.textContent.trim());return Math.max(l.some(t=>/^(একটি )?(কমেন্ট|মন্তব্য) (করুন|লিখুন|দিন|যোগ করুন)$/.test(t))?1:0,...ONCE.map(r=>l.filter(t=>r.test(t)).length),...[/^(comment|কমেন্ট|মন্তব্য)$/i,/^(share|শেয়ার)$/i].map(r=>w.filter(t=>r.test(t)).length),...["like","comment","share"].map(k=>top1(e,`[data-ad-rendering-role="${k}_button"]`).length))};
+const many=e=>ends(e)>1||top1(e,NAME).length>2||top1(e,MSG).length>2||top1(e,UNIT).length>1;
+// The first words of a post without marks. Facebook puts one post after another in the same window, so the window itself cannot tell them apart.
+const opening=p=>p===document.body?null:[...p.querySelectorAll('div[dir="auto"]')].find(e=>mine(e)&&!e.closest('h1,h2,h3,h4,a,[role="button"],[role="textbox"],form')&&clean(e.textContent).length>15);
+// From a spot on the page outward: the first part with an author and a Like is the whole post. It grows only by its own comments, never by another picture, author or text.
+function around(el){
+ const has=e=>top1(e,NAME).length||heads(e).length,sum=e=>[top1(e,NAME).length,heads(e).length,top1(e,MSG).length,[...e.querySelectorAll("img,video")].filter(i=>mine(i)&&i.getBoundingClientRect().width>=140).length].join();let part=null;
+ for(let e=el;e&&e!==document.body&&!e.matches(AREA)&&!e.querySelector(AREA)&&!many(e);e=e.parentElement){
+  if(has(e)&&ends(e)){const s=sum(e);let g=e;for(let u=e.parentElement;u&&u!==document.body&&!u.matches(AREA)&&!u.querySelector(AREA)&&!many(u)&&sum(u)===s;u=u.parentElement)g=u;return[isNote(g)?null:g,null]}
+  if(top1(e,NAME).length===1&&!isNote(e))part=e}
+ return[null,part];
+}
+// A photo or a film that is open by itself: the part that holds it with its author. The page it was opened from is still there behind it.
+function viewed(){
+ const v=inView([...document.querySelectorAll(BIG)])||inView([...document.querySelectorAll("video")]);
+ for(let e=v;e&&e!==document.body&&!many(e);e=e.parentElement)if((top1(e,NAME).length||heads(e).length)&&ends(e))return e;return null;
+}
 // Comments are articles inside the article of the post, so the outermost one is the post.
 function postAt(el){
  if(X)return el?.closest?.('article[data-testid="tweet"]')||null;
  if(Y)return!postLink(location.href)?null:/^\/shorts/.test(location.pathname)?inView([...document.querySelectorAll("ytd-reel-video-renderer")])||null:el?.closest?.("ytd-watch-flexy #primary")||(el?.closest?.("ytd-watch-flexy #player-full-bleed-container")?document.querySelector("ytd-watch-flexy #primary"):null);
- let best=el?.closest(UNIT);if(best)return best;
- for(let e=el?.closest(ART);e;e=e.parentElement?.closest(ART))best=e;
- if(best&&!isNote(best))return best;
- const box=el?.closest('[role="dialog"]')||(postLink(location.href)?el?.closest('[role="main"]'):null);if(box?.querySelector(MSG))return box;
- // Some pages do not mark their posts. There, a post is the largest part of the page with one author in it.
- for(let e=el;e&&e!==document.body;e=e.parentElement){const n=e.querySelectorAll(NAME).length;if(n>1)break;if(n===1)best=e}
- if(best&&!isNote(best))return best;
+ if(!el?.closest)return null;const view=VIEWER.test(location.pathname)&&!/^\/reel/.test(location.pathname)&&viewed();if(view&&view.contains(el))return view;
+ let best=el.closest(UNIT);if(best&&!many(best))return best;best=null;
+ for(let e=el.closest(ART);e;e=e.parentElement?.closest(ART))if(!isNote(e)&&!many(e))best=e;
+ if(best)return best;
+ const[whole,part]=around(el);if(whole)return whole;
+ // A post that is open in a window: the feed is still behind it, so the search never goes past that window.
+ const box=el.closest('[role="dialog"]');if(box)return part&&many(box)?part:box.querySelector(MSG)||ends(box)?box:part;
+ const main=postLink(location.href)?el.closest('[role="main"]'):null;if(main?.querySelector(MSG)&&!many(main))return main;
+ if(part)return part;
  if(!VIEWER.test(location.pathname)||!el)return null;
  // A reel: the smallest part of the page that holds the video in view and the name of who made it.
  if(/^\/reel/.test(location.pathname)){const v=inView([...document.querySelectorAll("video")]);for(let e=v;e&&e!==document.body;e=e.parentElement)if([...e.querySelectorAll("h2,h3")].some(h=>seen(h)&&text(h)))return e}
@@ -62,7 +87,7 @@ const picsIn=l=>[...new Map(l.filter(i=>{const r=i.getBoundingClientRect(),u=i.c
 const KEEP=Y?"yt":X?"keepX":"keepFb";let yt={video:true,text:true,notes:"pick"};const setYt=o=>{Object.assign(yt,o);try{chrome.storage.local.set({[KEEP]:{...yt}})}catch(e){}ytChanged()};
 // The chosen comments of each post. A post is known by its link, or on Facebook, where the link often comes late, by its first words.
 const picks=new Map,picksOf=k=>picks.get(k)||picks.set(k,new Map).get(k),nid=n=>n.pk||n.name+"\n"+n.text;
-const nums=new WeakMap;let numNext=0;const keyOf=p=>{if(Y)return postLink(location.href);if(X)return postLink([...p.querySelectorAll("a[href*='/status/'] time")].find(t=>!t.closest('div[role="link"]'))?.closest("a")?.href||location.href);const t=sign(p);if(p.querySelector(MSG)&&t.length>15)return t;if(!nums.has(p))nums.set(p,++numNext);return t+"|"+nums.get(p)};
+const nums=new WeakMap;let numNext=0;const keyOf=p=>{if(Y)return postLink(location.href);if(X)return postLink([...p.querySelectorAll("a[href*='/status/'] time")].find(t=>!t.closest('div[role="link"]'))?.closest("a")?.href||location.href);const t=sign(p);if((p.querySelector(MSG)||opening(p))&&t.length>15)return t;if(!nums.has(p))nums.set(p,++numNext);return t+"|"+nums.get(p)};
 const theNotes=(k,all)=>yt.notes==="none"?[]:yt.notes==="pick"?[...picksOf(k).values()].filter(n=>!n.old):all();
 const byWords=n=>n.name+"\n"+n.text,keptIn=(l,n)=>l.get(n.id)||l.get(byWords(n));
 let picsToo=true;const NOPIC=()=>say("(picture)","(ছবি)");
@@ -146,21 +171,28 @@ function readY(post){
 function read(post){
  if(X)return readX(post);if(Y)return readY(post);
  const inner=[...post.querySelectorAll(ART)].filter(a=>a!==post&&(isNote(a)||a.parentElement.closest(ART)));
- const own=e=>!inner.some(a=>a.contains(e)),all=s=>[...post.querySelectorAll(s)].filter(own);
+ const crowd=many(post),front=e=>{const r=e.getBoundingClientRect(),t=document.elementsFromPoint(r.left+r.width/2,r.top+Math.min(r.height/2,40)).find(x=>x!==host);return!!t&&(e.contains(t)||t.contains(e)&&t!==document.body&&t!==document.documentElement)};
+ // When only the whole page is left to read, nothing is taken from posts that lie behind what is open.
+ const own=e=>!inner.some(a=>a.contains(e))&&(!crowd||front(e)),all=s=>[...post.querySelectorAll(s)].filter(own);
  const trim=t=>t.replace(/(…|\.\.\.)?\s*(see more|আরও দেখুন|আরো দেখুন)$/i,"").replace(/\s*(see less|কম দেখুন)$/i,"").trim();
  let msgs=all(MSG).filter(e=>!e.parentElement.closest(MSG)&&text(e));const marked=msgs.length>0;
  if(!marked)for(const s of['div[dir="auto"]',...(/^\/reel/.test(location.pathname)?['span[dir="auto"]']:[])]){msgs=all(s).filter(e=>seen(e)&&!e.closest('h1,h2,h3,h4,a,[role="button"],[role="textbox"],form')&&!/^(public|পাবলিক|original audio|অরিজিনাল অডিও)$/i.test(text(e))).sort((a,b)=>text(b).length-text(a).length).slice(0,1);if(msgs.length)break}
+ // Without marks the longest paragraph was found. The others stand beside it, up to the first part that holds something else.
+ if(!marked&&msgs[0]&&post!==document.body)for(let u=msgs[0].parentElement;u&&u!==post&&post.contains(u)&&!u.querySelector('h1,h2,h3,h4,a strong,strong a,video,form,[role="textbox"],[role="article"]')&&![...u.querySelectorAll('[role="button"]')].some(b=>!MORE.test(text(b)))&&![...u.querySelectorAll("img")].some(i=>i.getBoundingClientRect().width>=60)&&![...u.querySelectorAll("a[href]")].some(a=>postLink(a.href)&&shown(a).some(dateOf));u=u.parentElement)msgs=[u];
  const msg=msgs[0],inMsg=e=>msgs.some(m=>m.contains(e)),more=msgs.flatMap(m=>[...m.querySelectorAll('[role="button"]')]).filter(b=>MORE.test(text(b)));
  // A shared post has a second author. Their words are kept apart from those of the person who shared it.
- const names=all(NAME).filter(e=>!e.parentElement.closest(NAME)),from=names[1],after=e=>from&&from.compareDocumentPosition(e)&4;
+ const names=all(NAME).filter(e=>!e.parentElement.closest(NAME)),from=names[1],after=e=>from&&from.compareDocumentPosition(e)&4,past=e=>names[2]&&names[2].compareDocumentPosition(e)&4;
  let said=marked&&from?msgs.filter(m=>!after(m)).map(m=>trim(words(m))).join("\n"):marked?msgs.map(m=>trim(words(m))).sort((a,b)=>b.length-a.length)[0]:trim(words(msg));
- if(from){const t=msgs.filter(after).map(m=>trim(words(m))).join("\n");said=[said,say("Shared from ","শেয়ার করা হয়েছে: ")+text(from).split("\n")[0]+(t?":\n"+t:"")].filter(Boolean).join("\n\n")}
+ if(from){const t=msgs.filter(m=>after(m)&&!past(m)).map(m=>trim(words(m))).join("\n");said=[said,say("Shared from ","শেয়ার করা হয়েছে: ")+text(from.querySelector("strong")||from.querySelector("a")||from).split("\n")[0]+(t?":\n"+t:"")].filter(Boolean).join("\n\n")}
  const card=all('a[href*="l.php"]').filter(a=>!inMsg(a)).map(outside).find(Boolean);if(card&&!said.includes(card))said=[said,card].filter(Boolean).join("\n");
- const name=all('[data-ad-rendering-role="profile_name"]')[0]||all("h2,h3,h4").find(h=>h.querySelector('a,strong,[role="button"],[role="link"]')&&text(h));
- const who=text(name?.querySelector("strong")||name?.querySelector("a")||name?.querySelector('[role="button"],[role="link"]')||name).split("\n")[0].slice(0,120);
- const person=/\/profile\.php|\/people\/|\/user\//.test((name?.querySelector("a")||name?.closest("a"))?.href||"");
- // A post's own link comes before the links of its photos.
- const as=all("a[href]").filter(a=>!inMsg(a)),links=as.map(a=>postLink(a.href)).filter(Boolean),rank=u=>/\/posts\/|permalink|story/.test(u)?0:/videos|reel|watch/.test(u)?1:2;
+ const name=all('[data-ad-rendering-role="profile_name"]')[0]||all("h2,h3,h4").find(h=>h.querySelector('a,strong,[role="button"],[role="link"]')&&text(h)&&!TITLE.test(text(h)))||all("a strong,strong a").find(e=>text(e)&&!inMsg(e))?.closest("a,strong");
+ // In a group the group stands first, and under it the one who wrote it.
+ const at0=(name?.querySelector("a")||name?.closest("a"))?.getAttribute("href")||"",writer=/\/groups\/[^/?]+\/?(\?|$)/.test(at0)?all('a[href*="/groups/"][href*="/user/"]').find(a=>!inMsg(a)&&!after(a)&&text(a)&&!dateOf(text(a))):null;
+ const titled=()=>{for(const h of post.closest('[role="dialog"]')?.querySelectorAll("h1,h2,h3,span")||[]){const m=TITLE.exec(text(h));if(m)return clean(m[1])}return""};
+ const who=(text(writer)||text(name?.querySelector("strong")||name?.querySelector("a")||name?.querySelector('[role="button"],[role="link"]')||name).split("\n")[0]||titled()).slice(0,120);
+ const person=!!writer||/\/profile\.php|\/people\/|\/user\//.test((name?.querySelector("a")||name?.closest("a"))?.href||"");
+ // A post's own link comes before the links of its photos. The link and the day of a post that is shared in it are not its own.
+ const as=all("a[href]").filter(a=>!inMsg(a)&&!after(a)&&!from?.contains(a)),links=as.map(a=>postLink(a.href)).filter(Boolean),rank=u=>/\/posts\/|permalink|story/.test(u)?0:/videos|reel|watch/.test(u)?1:2;
  const here=postLink(location.href),link=(here&&!post.matches(UNIT)?here:"")||links.sort((a,b)=>rank(a)-rank(b))[0]||"";
  let date="",time="";for(const a of as.filter(a=>postLink(a.href)||/[?&]__cft__/.test(a.href))){const s=shown(a).find(dateOf);if(s){date=dateOf(s);time=timeOf(s);break}}
  // Resting the mouse on the time of a post makes Facebook show the full date.
@@ -169,7 +201,7 @@ function read(post){
  // Who can see it, from the label of the small icon beside the date.
  const mark=all("[aria-label],svg title").map(e=>clean(e.getAttribute("aria-label")||e.textContent)).filter(s=>/^shared with|শেয়ার করা হয়েছে|এর সাথে শেয়ার|^(public|friends|your friends|only me|custom|পাবলিক|বন্ধুরা|শুধু আমি)$/i.test(s)).join(" ");
  const open=!mark?"unknown":/public|পাবলিক|সবাই|সর্বজনীন/i.test(mark)?"public":"private";
- const N="([\\d০-৯][\\d০-৯.,]*\\s*[KMB]?)",count={},lines=(post.innerText||"").split("\n").map(clean),took=(k,v)=>{if(v&&!count[k])count[k]=v.trim()};
+ const N="([\\d০-৯][\\d০-৯.,]*\\s*[KMB]?)",count={},lines=(crowd?"":post.innerText||"").split("\n").map(clean),took=(k,v)=>{if(v&&!count[k])count[k]=v.trim()};
  const skip=new Set([...msgs.flatMap(m=>text(m).split("\n").map(clean)),...inner.flatMap(a=>text(a).split("\n").map(clean))]);
  lines.forEach((l,i)=>{
   if(/^(all reactions|সব প্রতিক্রিয়া|সকল প্রতিক্রিয়া):?$/i.test(l))took("like",new RegExp(`^${N}$`,"i").exec(lines[i+1]||"")?.[1]);if(skip.has(l))return;
@@ -300,7 +332,7 @@ label{display:grid;gap:4px;min-width:0}label>span{color:var(--m);font-size:13px}
 .x{border:0;background:none;color:var(--m);cursor:pointer;border-radius:8px;width:30px;height:30px;font-size:18px;line-height:1;flex:none}.pics .x{position:absolute;top:3px;right:3px;width:24px;height:24px;background:#000b;color:#fff;font-size:15px}
 .chk{display:flex;gap:9px;align-items:center;cursor:pointer}.chk input{width:17px;height:17px;flex:none;accent-color:#ff7a33;margin:0}.chk>span{color:var(--t);font-size:14px}.notes .pics{margin-top:5px}summary{cursor:pointer;font-weight:500}.notes>div{display:flex;gap:6px;justify-content:space-between;align-items:start;padding:5px 0;overflow-wrap:anywhere;white-space:pre-wrap}.notes b{font-weight:600}
 ul{margin:0;padding:10px 12px 10px 28px;background:var(--f);border-radius:12px;display:grid;gap:5px;font-size:13px}ul:empty{display:none}.mute{color:var(--m);font-size:13px;margin:0}.err{color:var(--a);margin:0}.err:empty{display:none}
-footer{padding:12px 18px 14px;border-top:1px solid var(--l);display:grid;gap:8px}.row{display:flex;gap:8px}.go{flex:1;border:0;background:var(--s);color:var(--st);border-radius:11px;height:42px;font-weight:600;cursor:pointer}.go:disabled{opacity:.55;cursor:default}.soft{border:0;background:var(--f);color:var(--t);border-radius:11px;height:42px;padding:0 14px;cursor:pointer}.tiny{border:0;background:none;color:var(--m);font-size:12.5px;text-decoration:underline;cursor:pointer;padding:2px;justify-self:start}[hidden]{display:none!important}`);
+footer{padding:12px 18px 14px;border-top:1px solid var(--l);display:grid;gap:8px}.row{display:flex;gap:8px}.go{flex:1;border:0;background:var(--s);color:var(--st);border-radius:11px;height:42px;font-weight:600;cursor:pointer}.go:disabled{opacity:.55;cursor:default}.soft{border:0;background:var(--f);color:var(--t);border-radius:11px;height:42px;padding:0 14px;cursor:pointer}.del{color:var(--a)}.del:disabled{opacity:.55;cursor:default}.panel .soft{white-space:nowrap}.tiny{border:0;background:none;color:var(--m);font-size:12.5px;text-decoration:underline;cursor:pointer;padding:2px;justify-self:start}[hidden]{display:none!important}`);
 root.adoptedStyleSheets=[css];
 const ring=h("div",{className:"ring",hidden:true}),pill=h("div",{className:"pill",role:"status",hidden:true});root.append(ring,pill);
 const show=()=>{host.classList.toggle("dark",document.documentElement.classList.contains("__fb-dark-mode")||document.documentElement.hasAttribute("dark")||X&&/^rgba?\((\d|[1-4]\d),/.test(getComputedStyle(document.body).backgroundColor));if(!host.isConnected)document.documentElement.append(host)};
@@ -484,10 +516,23 @@ function openPanel(post){
    h("div",{className:"two"},field("date",say("Date","তারিখ"),{type:"date"}),field("time",say("Time","সময়"),{type:"time"})),
    field("topic",say("Topic (optional)","টপিক (ঐচ্ছিক)"),{list:"tp"}),h("datalist",{id:"tp"},topics.map(t=>h("option",{value:t}))),
    s.nums=h("p",{className:"mute"})),
-  h("footer",{},s.err=h("p",{className:"err",role:"alert"}),h("div",{className:"row"},s.go=h("button",{type:"button",className:"go",onclick:()=>save(true)},say("Save","সেভ")),h("button",{type:"button",className:"soft",onclick:()=>pick()},say("Pick another","অন্যটি বাছুন"))),
+  h("footer",{},s.err=h("p",{className:"err",role:"alert"}),h("div",{className:"row"},s.go=h("button",{type:"button",className:"go",onclick:()=>save(true)},say("Save","সেভ")),h("button",{type:"button",className:"soft",onclick:()=>pick()},say("Pick another","অন্যটি বাছুন")),s.del=h("button",{type:"button",className:"soft del",title:say("Wrong post? Throw it away","ভুল পোস্ট? ফেলে দিন"),onclick:discard},say("Delete","মুছুন"))),
    h("div",{className:"row"},h("button",{type:"button",className:"tiny",onclick:()=>save(false)},say("Open in Dossier to add more","আরও তথ্য দিতে Dossier-এ খুলুন")),h("button",{type:"button",className:"tiny",onclick:report},say("Something missing?","কিছু বাদ পড়েছে?")))));
  root.append(s.panel);show();take(r);findMeta(post).then(m=>{if(S!==s)return;if(m.link&&!/\/posts\/|permalink|story/.test(s.v.link||""))s.meta=s.v.link=m.link;if(m.date&&!s.own.has("date")&&!s.own.has("time")){s.date.value=m.date;s.time.value=m.time;s.own.add("date").add("time")}hints()});s.go.focus();s.tick=setInterval(watch,900);
 }
+// The wrong post was clicked. Nothing of it stays: not what was read, nor the comments chosen for it. A post saved from this page a moment ago is taken back too. One saved earlier is left alone.
+async function discard(){
+ const s=S;if(!s||s.busy)return;const a=homes.get(s.key)?.a,mine=!!a?.id&&!a.gone&&a.state!=="old",old=!mine&&known(s.el);s.err.textContent="";
+ if(mine){
+  s.busy=s.del.disabled=s.go.disabled=true;const x=await send({do:"after",op:"undo",id:a.id,post:a.post});
+  if(!x?.ok){if(S===s){s.busy=s.del.disabled=s.go.disabled=false;s.err.textContent=x?.busy?say("Close the open window in Dossier first.","আগে Dossier-এর খোলা উইন্ডোটি বন্ধ করুন।"):say("That did not work. Open Dossier and try there.","কাজ হয়নি। Dossier খুলে সেখানে চেষ্টা করুন।")}return}
+  forget(a);
+ }else if(!old){picks.delete(s.key);memo(s.key);drawKeep()}
+ if(S===s)closePanel();
+ old?tell(say("Closed. This post was saved earlier and is still in Dossier.","বন্ধ হয়েছে। পোস্টটি আগে সেভ করা, তাই Dossier-এ আছে।"),h("button",{type:"button",onclick:()=>{pill.hidden=true;tidy();send({do:"open"})}},say("Open Dossier","Dossier খুলুন")),8000):tell(mine?say("Deleted. The post is not saved.","মুছে ফেলা হয়েছে। পোস্টটি সেভ নেই।"):say("Deleted. Nothing was saved.","মুছে ফেলা হয়েছে। কিছুই সেভ হয়নি।"),null,4000);
+}
+// After a saved post was taken back: its button says Save again.
+function forget(a){a.gone=true;if(C?.a===a)endNotes(true);picks.delete(a.key);homes.delete(a.key);memo(a.key);drawKeep();if(a.job)a.job.stop=true;for(const e of a.els||[])saved.delete(e);fabKnown=!!fabPost&&known(fabPost);label()}
 function closePanel(){if(!S)return;S.stop=true;clearInterval(S.tick);S.panel.remove();S=null;hideKeep()}
 function take(r){
  const s=S;s.r=r;
@@ -501,6 +546,7 @@ function watch(){
  const big=[...document.querySelectorAll(BIG)].filter(seen);s.addPic.hidden=!big.some(i=>!s.seen.has(i.currentSrc||i.src));
  if(!s.el.isConnected||s.el===document.body)return;
  // Facebook reuses parts of the page while scrolling. If another post is there now, leave what was read alone.
+ if(!X&&!Y){const f=sign(s.el).slice(0,20);s.first??=f;if(f!==s.first)return}
  const r=read(s.el);if(s.r.post.who&&r.post.who!==s.r.post.who||!s.meta&&s.v.link&&r.post.link&&/\/posts\/|permalink|story|videos|reel/.test(s.v.link)&&r.post.link!==s.v.link)return;take(r);
 }
 async function addPics(l){
@@ -516,6 +562,7 @@ function drawNotes(){
 function hints(){
  const s=S,r=s.r,l=[];
  if(r.open==="unknown")l.push(say("Could not tell if this post is public. Save it only if it is.","পোস্টটি পাবলিক কি না বোঝা যায়নি। পাবলিক হলে তবেই সেভ করুন।"));
+ if(!X&&!Y&&many(s.el))l.push(say("Another post may be mixed in. Check the text and pictures.","অন্য পোস্টের কিছু মিশে থাকতে পারে। লেখা ও ছবি দেখে নিন।"));
  if(r.more&&!s.own.has("text"))l.push(Y?say("Part of the description is hidden. Click “…more” under the video.","বর্ণনার কিছু অংশ লুকানো। ভিডিওর নিচে “…more”-এ ক্লিক করুন।"):say("Part of the text is hidden. Click “See more” on the post.","লেখার কিছু অংশ লুকানো। পোস্টে “আরও দেখুন”-এ ক্লিক করুন।"));
  if(!s.date.value)l.push(say("No date yet. Rest the mouse on the time of the post, or type it.","তারিখ পাওয়া যায়নি। পোস্টের সময়ের ওপর মাউস রাখুন, অথবা লিখে দিন।"));
  if(r.left)l.push(say(`${r.left} more pictures. Open one on the post, then add it here.`,`আরও ${r.left}টি ছবি আছে। পোস্টে একটি খুলে এখানে যোগ করুন।`));
@@ -526,7 +573,7 @@ function hints(){
 }
 // What happened, and what can still be done about it without leaving Facebook.
 function told(a,lack,noVid,unsure){
- const head=a.state==="old"?a.video?say("Already saved. The video was added.","আগেই সেভ করা ছিল। ভিডিওটি যোগ হয়েছে।"):a.added?say(`Already saved. New comments added: ${a.added}.`,`আগেই সেভ করা ছিল। নতুন ${a.added}টি কমেন্ট যোগ হয়েছে।`):say("You already saved this post.","এই পোস্ট আগেই সেভ করা আছে।"):
+ const head=a.state==="old"?a.other?say("Already saved, but with other words or pictures.","আগে সেভ করা, কিন্তু অন্য লেখা বা ছবিসহ।"):a.video?say("Already saved. The video was added.","আগেই সেভ করা ছিল। ভিডিওটি যোগ হয়েছে।"):a.added?say(`Already saved. New comments added: ${a.added}.`,`আগেই সেভ করা ছিল। নতুন ${a.added}টি কমেন্ট যোগ হয়েছে।`):say("You already saved this post.","এই পোস্ট আগেই সেভ করা আছে।"):
   a.state==="saved"?a.board?say(`Saved in “${a.board}”.`,`“${a.board}”-এ সেভ হয়েছে।`):say("Saved to Dossier.","Dossier-এ সেভ হয়েছে।"):
   a.state==="busy"?say("Kept here. A window is open in Dossier; the post goes in when you close it.","রাখা হয়েছে। Dossier-এ একটি উইন্ডো খোলা আছে, বন্ধ করলে পোস্টটি ঢুকবে।"):say("Kept here. It goes into Dossier when you open it.","রাখা হয়েছে। Dossier খুললে সেখানে চলে যাবে।");
  const done=a.state==="saved"||a.state==="old";
@@ -538,7 +585,7 @@ function told(a,lack,noVid,unsure){
  const draw=()=>chips.replaceChildren(...[...new Set([topic,...topics].filter(Boolean))].slice(0,5).map(t=>h("button",{type:"button",dir:"auto","aria-pressed":String(t===topic),onclick:()=>set(t===topic?"":t)},t)));
  const set=async t=>{if(await after("topic",t)){topic=t;input.value="";if(t)topics=[t,...topics.filter(x=>x!==t)];draw()}};draw();
  const go=h("button",{type:"button",className:"soft",onclick:()=>{closeCard();send({do:"open",show:done?a.post:0})}},done?say("See it","দেখুন"):say("Open Dossier","Dossier খুলুন"));
- const undo=a.state==="old"?null:h("button",{type:"button",className:"soft",onclick:async()=>{undo.disabled=true;if(await after("undo")){a.gone=true;if(C?.a===a)endNotes(true);picks.delete(a.key);homes.delete(a.key);drawKeep();if(a.job)a.job.stop=true;for(const e of a.els||[])saved.delete(e);closeCard();fabKnown=!!fabPost&&known(fabPost);label();tell(say("Taken back. The post is not saved.","বাতিল হয়েছে। পোস্টটি সেভ নেই।"),null,4000)}else undo.disabled=false}},say("Undo","বাতিল"));
+ const undo=a.state==="old"?!a.other?null:h("button",{type:"button",className:"go",onclick:async e=>{const b=e.currentTarget;b.disabled=true;if(await after("fix")){closeCard();tell(say("Put right. The post now has these words and pictures.","ঠিক হয়েছে। পোস্টে এখন এই লেখা ও ছবি আছে।"),null,5000)}else b.disabled=false}},say("Put it right","ঠিক করুন")):h("button",{type:"button",className:"soft",onclick:async()=>{undo.disabled=true;if(await after("undo")){forget(a);closeCard();tell(say("Taken back. The post is not saved.","বাতিল হয়েছে। পোস্টটি সেভ নেই।"),null,4000)}else undo.disabled=false}},say("Undo","বাতিল"));
  const move=done&&cases.length>1?h("select",{"aria-label":say("Case","কেস"),onchange:async()=>{const o=move.selectedOptions[0];if(films.has(a.job)){move.value=String(a.case);err.textContent=say("Wait until the video is here, then move it.","ভিডিও আসা পর্যন্ত অপেক্ষা করুন, তারপর সরান।");return}move.disabled=true;if(C?.a===a)await endNotes(true);if(await after("move",+move.value)){homes.delete(a.key);title.textContent=say(`Moved to “${o.text}”.`,`“${o.text}”-এ সরানো হয়েছে।`);body.remove();move.remove();undo?.remove();go.remove();page?.remove()}else{move.value=String(a.case);move.disabled=false}}},cases.map(x=>h("option",{value:String(x.id),selected:x.id===a.case},x.name||say("My research board","আমার বোর্ড")))):null;
  const body=h("div",{style:"display:grid;gap:8px"},h("p",{className:"mute"},say("Topic","টপিক")),chips,input,h("datalist",{id:"tp2"},topics.map(t=>h("option",{value:t}))));
  const away=X&&!!a.data.com&&!/^[0০]$/.test(a.data.com)&&!!a.data.link&&!onPage(a.data.link),page=away&&yt.notes!=="none"?h("button",{type:"button",className:"soft",onclick:()=>{
@@ -560,11 +607,11 @@ async function save(direct){
  const s=S;if(!s||s.busy)return;s.err.textContent="";
  if(!s.who.value.trim()){s.err.textContent=say("Add who posted this.","কে পোস্ট করেছে লিখুন।");return s.who.focus()}
  if(!s.text.value.trim()&&!s.pics.length&&!s.films.length){s.err.textContent=say("Add some text or a picture first.","আগে কিছু লেখা বা ছবি দিন।");return s.text.focus()}
- s.busy=true;s.go.disabled=true;s.go.textContent=say("Saving…","সেভ হচ্ছে…");await Promise.all(s.pics.map(p=>p.wait));
+ s.busy=true;s.go.disabled=s.del.disabled=true;s.go.textContent=say("Saving…","সেভ হচ্ছে…");await Promise.all(s.pics.map(p=>p.wait));
  const films=s.films.filter(f=>(!Y||yt.video)&&(f.keep||s.pics.some(p=>p.v===f.v))),images=await putImages(s.pics.map(p=>p.data).filter(Boolean)),[shot]=await putImages([s.el.isConnected&&await shotPost(s.el)].filter(Boolean));if(S!==s)return;s.go.textContent=say("Saving…","সেভ হচ্ছে…");
  const a=await send({do:"save",post:{site,direct,at:Date.now(),kind:s.kind,...s.v,who:s.who.value.trim(),text:s.text.value.trim(),date:s.date.value,time:s.time.value,topic:s.topic.value.trim(),mend:mendOf(s.el),comments:await withPics([...s.notes.values()]),images,shot,missed:s.missed||0}});
  if(S!==s)return;
- if(!a?.ok){s.busy=false;s.go.disabled=false;s.go.textContent=say("Save","সেভ");s.err.textContent=say("Could not save. Copy anything you typed, reload this page and try again.","সেভ হয়নি। কিছু লিখে থাকলে কপি করে রাখুন, পেজ রিলোড করে আবার চেষ্টা করুন।");return}
+ if(!a?.ok){s.busy=false;s.go.disabled=s.del.disabled=false;s.go.textContent=say("Save","সেভ");s.err.textContent=say("Could not save. Copy anything you typed, reload this page and try again.","সেভ হয়নি। কিছু লিখে থাকলে কপি করে রাখুন, পেজ রিলোড করে আবার চেষ্টা করুন।");return}
  closePanel();if(!direct)return tidy();
  const el=s.el;saved.set(el,sign(el));a.els=[el];a.data={who:s.who.value.trim(),text:s.text.value.trim(),link:s.v.link||"",com:s.v.com||"",comments:[...s.notes.values()]};a.cut=s.cut;a.key=s.key;told(a,[],false,false);if(films.length&&!a.film)bringVideos(films,{who:s.who.value.trim(),text:s.text.value.trim(),link:s.v.link||""},a);
 }
@@ -593,13 +640,13 @@ async function begin(){
  if(!el&&hint?.sel)el=getSelection().anchorNode?.parentElement;
  if(!el&&Y)el=document.querySelector("ytd-watch-flexy #primary,ytd-reel-video-renderer");
  if(!el&&X&&postLink(location.href))el=[...document.querySelectorAll("article a[href*='/status/']")].find(a=>postLink(a.href)===postLink(location.href));
- if(!el&&!X&&!Y){const m=[...document.querySelectorAll('[role="dialog"]')].filter(d=>seen(d)&&d.querySelector(MSG)).pop()||(postLink(location.href)?document.querySelector('[role="main"]'):null);el=m?.querySelector(MSG)||(VIEWER.test(location.pathname)?document.querySelector(BIG+",video"):null)}
+ if(!el&&!X&&!Y){const m=[...document.querySelectorAll('[role="dialog"]')].filter(d=>seen(d)&&(d.querySelector(MSG)||ends(d))).pop()||(postLink(location.href)?document.querySelector('[role="main"]'):null);el=m?.querySelector(MSG)||m?.matches('[role="dialog"]')&&[...m.querySelectorAll('[role="button"][aria-label]')].find(b=>mine(b)&&ONCE.some(r=>r.test(b.getAttribute("aria-label").trim())))||(VIEWER.test(location.pathname)?document.querySelector(BIG+",video"):null)}
  const post=el&&postAt(el);post?openPanel(post):pick();
 }
 window.dossierPick=begin;
 
 // The Save button on a post. It only finds where the post is; the post is read when the button is clicked.
-let fabKnown=false,fabSign="",twice=0,fabPost=null,fabWait=0,fabHide=0;const jobs=new Map,saved=new WeakMap,sign=p=>Y?postLink(location.href):clean((p.querySelector(MSG)||p.querySelector(NAME+",h2,h3,h4"))?.textContent).slice(0,60);
+let fabKnown=false,fabSign="",twice=0,fabPost=null,fabWait=0,fabHide=0;const jobs=new Map,saved=new WeakMap,sign=p=>Y?postLink(location.href):clean((p.querySelector(MSG)||!X&&opening(p)||p.querySelector(NAME+",h2,h3,h4"))?.textContent).slice(0,60);
 // The same keys the app makes from what it holds. The words are a second way, for when Facebook hides the link.
 const linkKey=u=>u.replace(/^https?:\/\/(www\.|m\.|web\.)?/i,"").replace(/\/$/,"").toLowerCase(),wordKey=(who,t)=>{const l=(t||"").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu,"").slice(0,40);return l.length<15?"":who.trim().toLowerCase()+"|"+l};
 function known(p){
@@ -618,7 +665,7 @@ function placeFab(){
 }
 function hover(x,y){
  if(!live()){fabOn=false;host.remove();return}if(!fabOn&&!S||picking)return;const t=document.elementFromPoint(x,y);hoverNote(t);if(S||!fabOn)return;if(t===host){clearTimeout(fabHide);fabHide=0;return}
- let p=fabPost&&fabPost!==document.body&&fabPost.contains(t)?fabPost:postAt(t);if(p&&!Y&&!p.querySelector(NAME+",h2,h3,h4"))p=null;
+ let p=fabPost&&fabPost!==document.body&&fabPost.contains(t)?fabPost:postAt(t);if(p&&!Y&&!p.querySelector(NAME+",h2,h3,h4")&&(X||!ends(p)))p=null;
  if(!p){if(fabPost&&!fabHide)fabHide=setTimeout(()=>{fabHide=0;hideFab()},500);return}
  clearTimeout(fabHide);fabHide=0;
  // A reply on X that can be kept has only that button, so it is not mistaken for a post of its own. On its own page it can be saved alone.
@@ -646,10 +693,13 @@ async function quick(post){
   let r=read(post);
   if(r.open==="private"){end();return tell(say("This post is not public, so it was not saved.","এই পোস্টটি পাবলিক নয়, তাই সেভ হয়নি।"),null,5000)}
   // The link and the full date appear only while the mouse is near them, so what was read first is kept.
-  if(r.more){const n=r.post.text.length,first=r.post,y=scrollY;r.more.forEach(b=>b.tagName!=="A"&&b.click());for(let i=0;i<15;i++){await new Promise(f=>setTimeout(f,100));r=read(post);if(!r.more)break}if(r.post.text.length<n)r.post.text=first.text;for(const k of["who","link","date","time"])r.post[k]||=first[k]
+  if(r.more){const n=r.post.text.length,was=r,first=r.post,y=scrollY,same=t=>t.replace(/\s+/g," ").slice(0,20);r.more.forEach(b=>b.tagName!=="A"&&b.click());for(let i=0;i<15;i++){await new Promise(f=>setTimeout(f,100));r=read(post);if(!r.more)break}// Facebook may have put another post in the same place meanwhile.
+   if(r.post.who!==first.who||n>30&&same(r.post.text)!==same(first.text))r={...was,more:null};if(r.post.text.length<n)r.post.text=first.text;for(const k of["who","link","date","time"])r.post[k]||=first[k]
    // YouTube's description is closed again, so the reader stays where they were.
    if(Y){const less=[...post.querySelectorAll("#description-inline-expander #collapse")].find(seen);if(less){less.click();r.more=null;for(let i=0;i<4;i++){scrollTo(0,y);await new Promise(f=>setTimeout(f,60))}}}}
   const m=await findMeta(post);if(m.date){r.post.date=m.date;r.post.time=m.time}if(m.link&&!/\/posts\/|permalink|story/.test(r.post.link))r.post.link=m.link;
+  // The edge of the post could not be told: the person looks first.
+  if(!X&&!Y&&many(post))return panel();
   const list=[...r.pics,...r.vids].slice(0,10);if(!r.post.who||!r.post.text&&!list.length)return panel();
   const [shot]=await putImages([await shotPost(post)].filter(Boolean));
   const vids=list.filter(isFilm).map(v=>({v,find:findVideo(v,post,r.post.link)}));await Promise.all(vids.map(x=>x.find));

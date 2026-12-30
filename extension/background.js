@@ -145,7 +145,9 @@ function metaInPage(mark){
  const post=document.querySelector(`[data-dossier-m="${mark}"]`);if(!post)return null;
  const find=(o,d,seen)=>{if(!o||typeof o!=="object"||d>5||seen.size>3000||seen.has(o)||o instanceof Node||o===window)return null;seen.add(o);try{const t=o.creation_time;if(Number.isInteger(t)&&t>1e9&&t<4e9){const u=[o.url,o.wwwURL,o.permalink_url].find(u=>typeof u==="string"&&/^https:\/\/(www|web|m)\.facebook\.com\//.test(u));return{time:t,url:u||""}}}catch(e){}
   for(const k of Object.keys(o)){if(/^(_owner|return|stateNode|alternate|sibling|child|_store|attached_story)$/.test(k))continue;let v;try{v=o[k]}catch(e){continue}if(v&&typeof v==="object"){const r=find(v,d+1,seen);if(r)return r}}return null};
- const links=[...post.querySelectorAll("a")].filter(a=>{const c=a.closest('[role="article"]');return!c||c===post||!c.hasAttribute("aria-label")}).slice(0,14);
+ // A second author means a shared post. Its day and address belong to the other post.
+ const N='[data-ad-rendering-role="profile_name"]',from=[...post.querySelectorAll(N)].filter(e=>!e.parentElement.closest(N)&&!e.closest('[role="article"][aria-label]'))[1];
+ const links=[...post.querySelectorAll("a")].filter(a=>{const c=a.closest('[role="article"]');return(!c||c===post||!c.hasAttribute("aria-label"))&&!(from&&(from.contains(a)||from.compareDocumentPosition(a)&4))}).slice(0,14);
  // A reel has no link on its time. Its date is kept beside the number of the reel, and only that one is used.
  const reel=/^\/reel\/(\d{6,})/.exec(location.pathname)?.[1];
  if(reel){
@@ -285,7 +287,7 @@ function jobsFor(m,from){
   // The copy of the app that was open last is the one that gets the posts.
   hello:async()=>{if(m.first)await inTurn(async()=>{const l=await waiting();if(l.some(p=>p.tries))await keep(l.map(p=>({...p,tries:0})))});await chrome.storage.session.set({app:{tab:from.tab.id}});await chrome.storage.local.set({home:from.url.split(/[?#]/)[0],lang:m.lang==="bn"?"bn":"en",topics:(m.topics||[]).map(String),cases:(m.cases||[]).map(c=>({id:+c.id,name:String(c.name||"")}))});const{marks={}}=await chrome.storage.local.get("marks"),ids=new Set((m.cases||[]).map(c=>String(c.id)));for(const k of Object.keys(marks))if(!ids.has(k))delete marks[k];marks[+m.case||0]=(m.saved||[]).map(String);await chrome.storage.local.set({marks});return{ok:true}},
   next:async()=>({post:(await waiting()).find(p=>(p.tries||0)<3)||null}),
-  done:()=>inTurn(async()=>{if(m.state||!results.has(m.id))results.set(m.id,{state:m.state||"saved",added:m.added,video:m.video,film:m.film,post:m.post,board:m.board,topic:m.topic,case:m.case});if(m.post)await placed(m.id,m.post);setTimeout(()=>results.delete(m.id),1e4);const l=await waiting();await keep(l.filter(p=>p.id!==m.id));await drop(attached(l.find(p=>p.id===m.id)));return{ok:true}})
+  done:()=>inTurn(async()=>{if(m.state||!results.has(m.id))results.set(m.id,{state:m.state||"saved",added:m.added,video:m.video,other:m.other,film:m.film,post:m.post,board:m.board,topic:m.topic,case:m.case});if(m.post)await placed(m.id,m.post);setTimeout(()=>results.delete(m.id),1e4);const l=await waiting();await keep(l.filter(p=>p.id!==m.id));await drop(attached(l.find(p=>p.id===m.id)));return{ok:true}})
  };
 }
 // Chrome may close the small window when it asks for leave. What the person had pressed is then done here.

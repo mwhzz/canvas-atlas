@@ -16,7 +16,9 @@ If you open Dossier from `index.html` on your computer instead of the live site,
 Move the mouse over a post on Facebook or X, or a video on YouTube. A **Save** button appears near its top right corner.
 
 - **Save** keeps the whole post in one click: text, pictures, video, date, counts and the comments that are open. You stay on the page.
-- **⋯** opens a panel where you can check and correct everything first. "See more", comments and pictures you open on the post are added while it is open.
+- **⋯** opens a panel where you can check and correct everything first. "See more", comments and pictures you open on the post are added while it is open. If it is the wrong post, press **Delete**: nothing of it is kept, and if you saved it from this page a moment ago, it is taken out of Dossier again.
+
+**A post saved with the wrong words or pictures:** press **Save** on it again. If what is in Dossier differs, choose **Put it right**. Its topic, labels and comments stay.
 
 **Choose the comments:** on Facebook, X and YouTube, rest the mouse on a comment or a reply and press **Keep**. Press it again to let it go, or use Alt+K; on a touch screen, tap the comment first. Kept comments stay marked when you come back to the page. A reply is shown under the comment it answers, or says whom it answers when that comment was not kept. The small window after saving, and the ⋯ button, also offer **All** and **None**; each site remembers its own choice. If replies saved earlier stand apart, open them on the page and press **Save** again.
 

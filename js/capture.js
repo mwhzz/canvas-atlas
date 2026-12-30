@@ -126,6 +126,7 @@ function takeOut(id){
 async function fromFacebook(m){
  if(m.op==="kept"){const o=extOld({...m.value,direct:true});return o?{ok:true,post:o.id,ids:o.comments.map(c=>c.pk||c.name+"\n"+c.text)}:{}}
  const id=+m.post,p=postOf(id);if(dlg.open)return{busy:true};if(!p)return{};
+ if(m.op==="fix")return await fixPost(id)?{ok:true}:{};
  if(m.op==="topic"){change(()=>{postOf(id).topic=String(m.value||"").slice(0,120)});return{ok:true}}
  if(m.op==="undo"){change(()=>takeOut(id));toast(p.platform==="facebook"?"The post from Facebook was taken back":p.platform==="x"?"The post from X was taken back":"The post was taken back",["Undo",undo]);return{ok:true}}
  if(m.op==="uncomment"){const v=m.value||{},has=c=>v.pk?c.pk===String(v.pk):c.name===v.name&&c.text===v.text;if(p.comments.some(has))change(()=>{const q=postOf(id);q.comments=q.comments.filter(c=>!has(c))});return{ok:true}}
@@ -148,7 +149,19 @@ function saveDirect(v,type){
  });
  toast({x:"Saved from X",youtube:"Saved from YouTube",github:"Saved from GitHub",web:v.files.some(f=>/^video\//.test(f.type))?"Video saved":"Page saved",report:"Documents saved",facebook:"Saved from Facebook"}[v.platform]||"Video saved",["Undo",undo]);return{state:"saved",post:made,board:db.name,topic:postOf(made).topic,case:caseId};
 }
+// A post saved earlier with the words of another one, as could happen before version 1.25 of the extension. It can be put right in one step: its topic, labels, comments and cards stay, and the old words stay in its history.
+const extFix=new Map,bareText=t=>String(t||"").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu,"");
+const isOther=(o,p)=>{if(p.more||siteOf(p)!=="facebook"||o.platform!=="facebook")return false;const a=bareText(o.text),b=bareText(p.text);if(b.length<15)return false;return!a||!(a.includes(b.slice(0,40))||b.includes(a.slice(0,40)))||a.length>b.length+15&&/sharedfrom|শেয়ারকরাহয়েছে/.test(a)&&!/sharedfrom|শেয়ারকরাহয়েছে/.test(b)};
+async function fixPost(id){
+ const p=extFix.get(id),o=postOf(id);if(!p||!o)return false;const files=[];for(const[i,d]of(Array.isArray(p.images)?p.images:[]).slice(0,10).entries())if(d instanceof Blob&&/^image\/(jpeg|png|webp|gif|avif)$/.test(d.type))files.push(new File([d],`facebook-${i+1}.${d.type.slice(6)}`,{type:d.type}));
+ const link=o.link||p.link,kept=await keepImages(files);kept.files.push(...await extVideos(p,link),...await extShot(p,link));kept.files.forEach(f=>f.from=link);if(!postOf(id))return false;
+ // Files the person added stay. Only what the extension put there makes room.
+ change(()=>{const q=postOf(id),mine=(q.files||[]).filter(f=>!/^facebook-(\d+|video-\d+|screenshot)\.\w+$/.test(f.name)),ids=new Set(mine.map(f=>f.id));q.old=[...(q.old||[]),{at:Date.now(),text:q.text,title:q.title,link:q.link,date:q.date}].slice(-30);
+  Object.assign(q,{text:String(p.text).slice(0,20000),media:[...kept.media,...q.media.filter(m=>ids.has(m.f))],files:[...kept.files,...mine],...(/^\d{4}-\d\d-\d\d$/.test(p.date)?{date:p.date,time:/^\d\d:\d\d$/.test(p.time)?p.time:""}:{}),...Object.fromEntries(["like","com","share","views"].filter(k=>p[k]).map(k=>[k,num(String(p[k]).slice(0,20))]))})});
+ extFix.delete(id);toast("The post was put right",["Undo",undo]);return true;
+}
 async function addToOld(o,p){
+ const other=isOther(o,p);if(other)extFix.set(o.id,p);else if(!p.more)extFix.delete(o.id);
  const vids=(o.files||[]).some(f=>/^video\//.test(f.type))?[]:await extVideos(p,o.link||p.link);if(!(o.files||[]).some(f=>SHOT.test(f.name)))vids.push(...await extShot(p,o.link||p.link));
  const say=c=>c.name+"\n"+(c.text.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu,"")||c.text),kind=c=>/\.\w{3,4}$/.test(c.pk),film=(o.files||[]).some(f=>/^video\//.test(f.type)),l=[],fix=[],byPk=new Map,byText=new Map;for(const c of o.comments){if(c.pk)byPk.set(c.pk,c);byText.set(say(c),c)}
  // mend: what stands on the page now. It only completes comments that are kept already; none of it is added.
@@ -162,7 +175,7 @@ async function addToOld(o,p){
  const longer=[];for(let i=l.length;i--;){const c=o.comments.find(x=>x.name===l[i].name&&x.text.length>100&&l[i].text.startsWith(x.text.replace(/…$/,"")));if(c)longer.push([c.id,l.splice(i,1)[0].text])}for(const[old,set]of fix)longer.push([old.id,set.text,set])
  const gap={};if(!o.date&&/^\d{4}-\d\d-\d\d$/.test(p.date))gap.date=p.date;if(!o.link&&/^https:\/\//.test(p.link))gap.link=cleanUrl(p.link);
  const docs=[];for(const d of(Array.isArray(p.docs)?p.docs:[]).slice(0,60))if(d instanceof Blob&&!(o.files||[]).some(f=>f.name===d.name&&f.size===d.size)){const k=await keepFile(d,o.link);if(k)docs.push(k)}vids.push(...docs);
- if(l.length||longer.length||vids.length||Object.keys(gap).length)change(()=>{const q=postOf(o.id);q.comments.push(...l);for(const[id,t,set]of longer){const c=q.comments.find(c=>c.id===id);if(c)Object.assign(c,set||{text:t})}if(vids.length)q.files=[...(q.files||[]),...vids];Object.assign(q,gap)});if(!p.more)toast(l.length?`${plural(l.length,"comment")} added`:order?"The comments were put in order":fix.length?"What was missing in the comments was added":vids.some(f=>/^video\//.test(f.type))?"The video was added to the saved post":vids.length?"The files were added to the saved post":"You already saved this one.");return{state:"old",post:o.id,added:l.length,film,video:vids.some(f=>/^video\//.test(f.type)),topic:o.topic,case:caseId};
+ if(l.length||longer.length||vids.length||Object.keys(gap).length)change(()=>{const q=postOf(o.id);q.comments.push(...l);for(const[id,t,set]of longer){const c=q.comments.find(c=>c.id===id);if(c)Object.assign(c,set||{text:t})}if(vids.length)q.files=[...(q.files||[]),...vids];Object.assign(q,gap)});if(other)toast("This post was saved earlier with other words or pictures.",["Put it right",()=>fixPost(o.id)]);else if(!p.more)toast(l.length?`${plural(l.length,"comment")} added`:order?"The comments were put in order":fix.length?"What was missing in the comments was added":vids.some(f=>/^video\//.test(f.type))?"The video was added to the saved post":vids.length?"The files were added to the saved post":"You already saved this one.");return{state:"old",post:o.id,other,added:l.length,film,video:vids.some(f=>/^video\//.test(f.type)),topic:o.topic,case:caseId};
 }
 addEventListener("message",async e=>{
  if(e.source!==window||!appReady)return;const m=e.data;
