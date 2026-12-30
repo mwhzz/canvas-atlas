@@ -1,7 +1,7 @@
 // Locked files on a phone, where a page cannot write to a file of one's choice: the file is taken in, worked on, and sent on.
 const S=require("./start.cjs"),{chromium}=S.playwright,{spawn}=require("child_process"),fs=require("fs");let bad=0;const ok=(n,c,x)=>{console.log(c?"ok  ":"FAIL",n,c?"":JSON.stringify(x)?.slice(0,700));if(!c)bad++};
 const PW="river-stone-42-lamp";
-(async()=>{const port=8764,srv=spawn("python",["-m","http.server",port,"--directory",S.root],{stdio:"ignore"});await new Promise(r=>setTimeout(r,800));const all=[];
+(async()=>{const port=8772,srv=spawn("python",["-m","http.server",port,"--directory",S.root],{stdio:"ignore"});await new Promise(r=>setTimeout(r,800));const all=[];
 const device=async phone=>{const c=await chromium.launchPersistentContext(fs.mkdtempSync(S.out+"/pk"),{channel:"chromium",headless:true,viewport:phone?{width:390,height:844}:{width:1300,height:820},...(phone?{hasTouch:true,isMobile:true}:{}),locale:"en-US",serviceWorkers:"block",acceptDownloads:true}),p=c.pages()[0];p.setDefaultTimeout(20000);p.errs=[];p.on("pageerror",e=>p.errs.push(e.message));p.on("console",m=>m.type()==="warning"&&!/Manifest|Service Worker|Error: pass|backup OperationError/.test(m.text())&&p.errs.push(m.text()));p.on("dialog",d=>d.accept());
  await c.addInitScript(phone=>{if(phone){delete window.showSaveFilePicker;delete window.showOpenFilePicker;delete window.showDirectoryPicker;navigator.canShare=undefined;return}
   const disk=async()=>(await navigator.storage.getDirectory()).getDirectoryHandle("USB",{create:true});window.useFile="work.dossier";window.showSaveFilePicker=async()=>(await disk()).getFileHandle(useFile,{create:true});window.showOpenFilePicker=async()=>[await(await disk()).getFileHandle(useFile)];

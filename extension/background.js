@@ -3,6 +3,17 @@ importScripts("mux.js");
 const HOME="https://mwhzz.github.io/canvas-atlas/";
 const FB=/^https:\/\/(([\w-]+\.)?facebook|x|twitter|www\.youtube)\.com\//;
 
+// Is there a newer version? Asked at most every six hours, from the site and from where its files are kept. Only the number is read here.
+const HOMES=[HOME,"https://raw.githubusercontent.com/mwhzz/canvas-atlas/main/"],newer=(a,b)=>{const x=a.split(".").map(Number),y=b.split(".").map(Number);for(let i=0;i<4;i++)if((x[i]||0)!==(y[i]||0))return(x[i]||0)>(y[i]||0);return false};
+async function fresh(now){
+ const have=chrome.runtime.getManifest().version,{news}=await chrome.storage.local.get("news"),out=n=>n.version&&newer(n.version,have)?{ok:true,version:n.version,from:n.from}:{ok:!!n.ok};if(!now&&news&&Date.now()-news.at<(news.ok?216e5:6e5))return out(news);
+ // With Dossier in a folder on the computer nothing asks the internet by itself.
+ if(!now&&/^file:/.test((await chrome.storage.local.get("home")).home||""))return{};
+ const l=(await Promise.all(HOMES.map(async from=>{try{const r=await fetch(from+"extension/manifest.json?t="+Date.now(),{cache:"no-store",signal:AbortSignal.timeout(8000)}),v=r.ok&&(await r.json()).version;return/^\d+(\.\d+){1,3}$/.test(v)?{version:v,from}:null}catch(e){return null}}))).filter(Boolean),best=l.reduce((a,b)=>!a||newer(b.version,a.version)?b:a,null),n={at:Date.now(),ok:!!best,...best};
+ await chrome.storage.local.set({news:n});return out(n);
+}
+// With a password lock on Dossier, the names of its cases, its topics and which posts it has are kept only in memory, never on the disk.
+const NAMES=["topics","cases","marks"];chrome.storage.session.setAccessLevel?.({accessLevel:"TRUSTED_AND_UNTRUSTED_CONTEXTS"}).catch(()=>{});
 const isOn=async()=>(await chrome.storage.local.get("button")).button!==false;
 async function start(tab,hint){
  if(!FB.test(tab?.url||"")||!await isOn()){try{await chrome.action.openPopup()}catch(e){}return}
@@ -16,13 +27,15 @@ async function showOn(){
  await chrome.action.setBadgeBackgroundColor({color:on||n?"#ff7a33":"#77777c"});await chrome.action.setBadgeText({text:[...grabs.values()].some(g=>g.state==="run")?"↓":n?String(n):on?"":"OFF"});if(!on){inHear=inHear.then(async()=>{heard={};await chrome.storage.session.remove("heard")}).catch(()=>{})}
 }
 chrome.storage.onChanged.addListener((c,area)=>{if(area==="local"&&c.button)showOn()});
-chrome.runtime.onStartup.addListener(()=>showOn());
+chrome.runtime.onStartup.addListener(()=>{showOn();fresh().catch(()=>{})});
 chrome.runtime.onInstalled.addListener(()=>chrome.contextMenus.removeAll(()=>chrome.contextMenus.create({id:"save",title:/^bn/i.test(chrome.i18n.getUILanguage())?"পোস্টটি Dossier-এ সেভ করুন":"Save this post to Dossier",contexts:["page","image","link","selection","video"],documentUrlPatterns:["https://*.facebook.com/*","https://x.com/*","https://twitter.com/*","https://www.youtube.com/*"]},()=>showOn())));
 chrome.contextMenus.onClicked.addListener((i,t)=>start(t,{src:i.srcUrl||"",link:i.linkUrl||"",sel:!!i.selectionText}));
 
 // After installing or updating, pages that are already open work without a reload.
 chrome.runtime.onInstalled.addListener(async d=>{
  if(d.reason==="install")chrome.tabs.create({url:chrome.runtime.getURL("setup.html")});
+ // The page of the update closes when the extension restarts. It comes back once to say that it worked.
+ if(d.reason==="update"&&(await chrome.storage.local.get("updated")).updated)chrome.tabs.create({url:chrome.runtime.getURL("setup.html#update")});
  const all=await chrome.permissions.contains({origins:["<all_urls>"]});if(!all)await chrome.storage.local.set({shots:false});
  for(const c of chrome.runtime.getManifest().content_scripts)for(const t of await chrome.tabs.query({url:c.matches.filter(m=>m.startsWith("https"))}))chrome.scripting.executeScript({target:{tabId:t.id},files:c.js}).catch(()=>{});
  await showOn();
@@ -95,7 +108,7 @@ async function grab(id,m){
    for(const[n,b]of o.blobs.entries())if(b)/^video\/(mp4|webm)$/.test(b.type)?videos.push({id:await put(b)}):docs.push({id:await put(b),name:o.files[n].name});
    st.big=o.blobs.some(b=>!b);let images=[];try{const u=new URL(i.thumbnail),r=await fetch(u),b=await r.blob();if(r.ok&&/^image\/(jpeg|png|webp)$/.test(b.type)&&b.size<8e6)images=[{id:await put(b)}]}catch(e){}
    const d=/^(\d{4})(\d\d)(\d\d)$/.exec(i.upload_date||""),t=i.timestamp?new Date(i.timestamp*1000):null,two=n=>String(n).padStart(2,"0"),n=v=>v==null?"":String(v);
-   const r=await save({direct:true,site:"auto",kind:"company",who:i.channel||i.uploader||new URL(m.url).hostname.replace(/^www\./,""),profile:i.uploader_url||i.channel_url||"",title:i.title||"",text:i.description||"",link:/^https:/.test(i.webpage_url)?i.webpage_url:m.url,date:t?`${t.getFullYear()}-${two(t.getMonth()+1)}-${two(t.getDate())}`:d?d.slice(1).join("-"):"",time:t?two(t.getHours())+":"+two(t.getMinutes()):"",like:n(i.like_count),com:n(i.comment_count),views:n(i.view_count),videos,docs,images,at:Date.now()});st.kept=r.state==="waiting"?"later":"yes";
+   const r=await save({direct:true,site:"auto",kind:"company",who:i.channel||i.uploader||new URL(m.url).hostname.replace(/^www\./,""),profile:i.uploader_url||i.channel_url||"",title:i.title||"",text:i.description||"",link:/^https:/.test(i.webpage_url)?i.webpage_url:m.url,date:t?`${t.getFullYear()}-${two(t.getMonth()+1)}-${two(t.getDate())}`:d?d.slice(1).join("-"):"",time:t?two(t.getHours())+":"+two(t.getMinutes()):"",like:n(i.like_count),com:n(i.comment_count),views:n(i.view_count),videos,docs,images,at:Date.now()}).then(later);st.kept=r.state==="waiting"?"later":"yes";
   }
   st.state="done";
  }catch(e){st.state=e.message==="stopped"?"stopped":"error";st.error=e.message}
@@ -159,6 +172,13 @@ function metaInPage(mark){
  for(const a of links){const k=Object.keys(a).find(k=>k.startsWith("__reactFiber$"));let f=k&&a[k];for(let i=0;f&&i<30&&f.stateNode!==post;i++,f=f.return){const seen=new Set;let r=find(f.memoizedProps,0,seen);if(!r&&typeof f.type==="function")for(let q=f.memoizedState,n=0;q&&typeof q==="object"&&n<40&&!r;n++,q=q.next)r=find(q.memoizedState,0,seen);if(r)return r}}
  return null;
 }
+// On YouTube, inside the page: what the page already holds about the video with this number. After a change of video without a reload only the player has it, and what belongs to another video is never used.
+function filmOnY(id){
+ const l=[];for(const f of[()=>document.querySelector("#movie_player").getPlayerResponse(),()=>document.querySelector("#shorts-player").getPlayerResponse(),()=>document.querySelector("ytd-watch-flexy").playerData,()=>window.ytInitialPlayerResponse])try{l.push(f())}catch(e){}
+ const its=l.filter(r=>r?.videoDetails?.videoId===id),d=its[0]?.videoDetails,m=its.map(r=>r.microformat?.playerMicroformatRenderer).find(Boolean)||{},b=m.liveBroadcastDetails||{};if(!d)return null;
+ const s=v=>typeof v==="string"?v:"",live=d.isUpcoming?"soon":d.isLive||b.isLiveNow?"now":"",from=s(b.startTimestamp);
+ return{id,title:s(d.title),text:s(d.shortDescription),who:s(d.author),profile:s(m.ownerProfileUrl).replace(/^http:/,"https:")||(/^UC[\w-]+$/.test(d.channelId)?"https://www.youtube.com/channel/"+d.channelId:""),day:from&&new Date(from)<=new Date?from:s(m.publishDate)||s(m.uploadDate),views:s(d.viewCount),len:+d.lengthSeconds||0,live,closed:d.isPrivate===true};
+}
 // Runs inside the page, where the address of the video that is on the screen is already known. Asks Facebook for nothing.
 function findInPage(mark,given){
  const el=document.querySelector(`[data-dossier-v="${mark}"]`);if(!el)return{};
@@ -188,7 +208,12 @@ function findInPage(mark,given){
 }
 
 // Tells an open copy of the app that something is waiting. False when none is open.
-async function nudge(){const{app}=await chrome.storage.session.get("app");if(!app)return false;try{await chrome.tabs.sendMessage(app.tab,{to:"dossier",go:1});return app.tab}catch(e){return false}}
+// The one used last is asked first, then the others that are open.
+async function nudge(){const{app,apps=[]}=await chrome.storage.session.get(["app","apps"]);for(const tab of new Set([app?.tab,...apps].filter(Boolean)))try{await chrome.tabs.sendMessage(tab,{to:"dossier",go:1});if(tab!==app?.tab)await chrome.storage.session.set({app:{tab}});return tab}catch(e){}return false}
+// A post that one tab is taking is not given to another, unless that tab is closed or does not answer for a minute.
+const lent=new Map;chrome.tabs.onRemoved.addListener(async id=>{let had=false;for(const[k,v]of lent)if(v.tab===id){lent.delete(k);had=true}if(had)nudge()});
+// In the small window a post that Dossier could not take yet is one that waits.
+const later=r=>/^(busy|stuck)$/.test(r.state)?{...r,state:"waiting"}:r;
 async function toApp(show){
  const id=await nudge();if(id&&show)chrome.tabs.sendMessage(id,{to:"dossier",show}).catch(()=>{});if(id)try{const t=await chrome.tabs.update(id,{active:true});await chrome.windows.update(t.windowId,{focused:true});return}catch(e){}
  const{home}=await chrome.storage.local.get("home");await chrome.tabs.create({url:home||HOME});
@@ -222,7 +247,7 @@ async function getDocs(m){
   }catch(e){bad++}
  }
  if(m.way==="down")return{ok:l.length-bad,bad};if(!got.length)return{ok:0,bad};
- const r=await save({direct:true,site:"report",kind:"company",who:m.host,title:m.title,link:m.page,text:"",date:"",docs:got,at:Date.now()});return{ok:got.length,bad,state:r.state,post:r.post};
+ const r=await save({direct:true,site:"report",kind:"company",who:m.host,title:m.title,link:m.page,text:"",date:"",docs:got,at:Date.now()}).then(later);return{ok:got.length,bad,state:r.state,post:r.post};
 }
 async function getRepo(m){
  if(![m.o,m.r].every(x=>/^[\w.-]+$/.test(x||"")))return{};const base=`https://github.com/${m.o}/${m.r}`,ref=/^[\w.-]+$/.test(m.ref||"")?"refs/heads/"+m.ref:"HEAD",zip=`${base}/archive/${ref}.zip`,name=safeName(`${m.r}${m.ref?"-"+m.ref:""}.zip`);
@@ -233,7 +258,7 @@ async function getRepo(m){
  let big=false,got=false;try{const ac=new AbortController,r=await fetch(zip,{credentials:"include",signal:ac.signal});if(!r.ok||!/zip/.test(r.headers.get("content-type")||""))throw 0;const l=[],rd=r.body.getReader();let n=0;for(;;){const{done,value}=await rd.read();if(done)break;l.push(value);n+=value.length;if(n>MAX){big=true;ac.abort();throw 0}}await put(new Blob(l,{type:"application/zip"}),name);got=true}catch(e){}
  const text=info?[info.description,[info.language,info.license?.spdx_id&&info.license.spdx_id!=="NOASSERTION"?info.license.spdx_id:"",info.pushed_at?"updated "+info.pushed_at.slice(0,10):""].filter(Boolean).join(", "),(info.topics||[]).slice(0,8).map(t=>"#"+t).join(" ")].filter(Boolean).join("\n\n"):String(m.about||"");
  if(!info&&!docs.length)return{ok:false};
- const r=await save({direct:true,site:"auto",kind:info?.owner?.type==="User"?"person":"company",who:info?.owner?.login||m.o,profile:"https://github.com/"+m.o,title:`${m.o}/${m.r}`,text,link:base,date:(info?.created_at||"").slice(0,10),like:info?String(info.stargazers_count):"",share:info?String(info.forks_count):"",docs,images:[],at:Date.now()});return{ok:true,zip:got,big,state:r.state,post:r.post};
+ const r=await save({direct:true,site:"auto",kind:info?.owner?.type==="User"?"person":"company",who:info?.owner?.login||m.o,profile:"https://github.com/"+m.o,title:`${m.o}/${m.r}`,text,link:base,date:(info?.created_at||"").slice(0,10),like:info?String(info.stargazers_count):"",share:info?String(info.forks_count):"",docs,images:[],at:Date.now()}).then(later);return{ok:true,zip:got,big,state:r.state,post:r.post};
 }
 chrome.runtime.onMessage.addListener((m,from,reply)=>{
  if(from.id!==chrome.runtime.id)return;
@@ -242,7 +267,9 @@ chrome.runtime.onMessage.addListener((m,from,reply)=>{
 });
 function jobsFor(m,from){
  return{
-  save:()=>save(m.post),
+  save:()=>{fresh().catch(()=>{});return save(m.post)},
+  fresh:()=>fresh(m.now===true),
+  update:async()=>{await chrome.tabs.create({url:chrome.runtime.getURL("setup.html#update")});return{ok:true}},
   open:async()=>{await toApp(m.show);return{ok:true}},
   count:async()=>({n:(await waiting()).length}),
   findVideo:async()=>{const[r]=await chrome.scripting.executeScript({target:{tabId:from.tab.id,frameIds:[from.frameId]},world:"MAIN",func:m.x?findOnX:findInPage,args:m.x?[m.mark]:[m.mark,m.id||""]});await inHear;const v=r?.result||{};return{id:v.id,ways:await waysTo(from.tab.id,v,+m.len)}},
@@ -253,24 +280,27 @@ function jobsFor(m,from){
   stopVideo:async()=>{loads.get(m.id)?.stop();return{}},
   putImage:async()=>{const b=await(await fetch(m.data)).blob(),id=crypto.randomUUID();if(!/^image\//.test(b.type))return{};await files("readwrite",s=>s.put(b,id));return{id}},
   // Dossier has a window open, or could not take the post. A post that failed goes to the back so it does not hold up the others.
-  busy:async()=>{results.set(m.id,{state:"busy"});setTimeout(()=>results.delete(m.id),1e4);return{}},
+  busy:async()=>{lent.delete(m.id);results.set(m.id,{state:"busy"});setTimeout(()=>results.delete(m.id),1e4);return{}},
   took:async()=>{taking.add(m.id);setTimeout(()=>taking.delete(m.id),6e4);return{}},
-  bad:()=>inTurn(async()=>{const l=await waiting(),p=l.find(p=>p.id===m.id);if(p)await keep([...l.filter(x=>x!==p),{...p,tries:(p.tries||0)+1}]);return{}}),
+  bad:()=>inTurn(async()=>{const l=await waiting(),p=l.find(p=>p.id===m.id);lent.delete(m.id);if(p){const tries=(p.tries||0)+1;await keep([...l.filter(x=>x!==p),{...p,tries}]);if(tries>2){taking.delete(m.id);results.set(m.id,{state:"stuck"});setTimeout(()=>results.delete(m.id),1e4)}}return{}}),
   piece:async()=>{const b=await files("readonly",s=>s.get(m.id));if(!b)return{};const a=new Uint8Array(await b.slice(m.at,m.at+3e6).arrayBuffer());let s="";for(let i=0;i<a.length;i+=32768)s+=String.fromCharCode(...a.subarray(i,i+32768));return{data:btoa(s),size:b.size,type:b.type}},
+  // A file of a backup in Telegram, for Dossier itself. Telegram may not let a page read it. Only that one address is asked, and the file is forgotten once it was handed over.
+  tgfile:async()=>{if(!(from.url||"").startsWith(HOME)&&!/^file:/.test(from.url||"")||!/^https:\/\/api\.telegram\.org\/file\/bot\d+:[\w-]+\/[\w-]+(\/[\w-]+)*(\.\w+)?$/.test(m.url))return{};const r=await fetch(m.url,{credentials:"omit",cache:"no-store",redirect:"error"});if(!r.ok)return{};const b=await r.blob(),id="tg-"+crypto.randomUUID();if(b.size>21e6)return{};await files("readwrite",s=>s.put(b,id));setTimeout(()=>files("readwrite",s=>s.delete(id)).catch(()=>{}),12e4);return{id}},
+  tgdone:async()=>{if(/^tg-/.test(m.id))await files("readwrite",s=>s.delete(m.id));return{ok:true}},
   // A picture the page itself may not hand over. Only from the picture servers of Facebook and X.
-  image:async()=>{const u=new URL(m.url);if(u.protocol!=="https:"||!/\.fbcdn\.net$|^pbs\.twimg\.com$|^i\.ytimg\.com$/.test(u.hostname))return{};const r=await fetch(u,{credentials:"omit",cache:"force-cache"}),b=await r.blob();if(!r.ok||!/^image\//.test(b.type)||b.size>8e6)return{};const a=new Uint8Array(await b.arrayBuffer());let s="";for(let i=0;i<a.length;i+=32768)s+=String.fromCharCode(...a.subarray(i,i+32768));return{url:`data:${b.type};base64,${btoa(s)}`}},
+  image:async()=>{const u=new URL(m.url);if(u.protocol!=="https:"||!/\.fbcdn\.net$|^pbs\.twimg\.com$|^i\.ytimg\.com$/.test(u.hostname))return{};const r=await fetch(u,{credentials:"omit",cache:"force-cache",signal:AbortSignal.timeout(12e3)}),b=await r.blob();if(!r.ok||!/^image\//.test(b.type)||b.size>8e6)return{};const a=new Uint8Array(await b.arrayBuffer());let s="";for(let i=0;i<a.length;i+=32768)s+=String.fromCharCode(...a.subarray(i,i+32768));return{url:`data:${b.type};base64,${btoa(s)}`}},
   // Only while that page is the one on the screen, so another tab is never pictured.
   shot:async()=>{const on=async()=>(await chrome.tabs.get(from.tab.id)).active;if(!await on())return{};const url=await chrome.tabs.captureVisibleTab(from.tab.windowId,{format:"png"});return await on()?{url}:{}},
-  findMeta:async()=>{const[r]=await chrome.scripting.executeScript({target:{tabId:from.tab.id,frameIds:[from.frameId]},world:"MAIN",func:metaInPage,args:[m.mark]});return r?.result||{}},
+  findMeta:async()=>{const[r]=await chrome.scripting.executeScript({target:{tabId:from.tab.id,frameIds:[from.frameId]},world:"MAIN",func:m.film?filmOnY:metaInPage,args:[m.film||m.mark]});return r?.result||{}},
   // The person pressed the button in the small window while a post was in front of them.
   pickHere:async()=>{const[t]=await chrome.tabs.query({active:true,lastFocusedWindow:true});await start(t);return{}},
   // Documents the person ticked in the small window. They go to Downloads, or into Dossier.
   docs:()=>m.way==="down"?getDocs(m):track(m.job,m.title||m.host,()=>getDocs(m)),
   // One page, read when the person pressed Save in the small window. The picture is what was on the screen.
   page:async()=>{
-   const o=m.page,put=async u=>{const b=await(await fetch(u)).blob();if(!/^image\//.test(b.type)||b.size>2e7)return null;const id=crypto.randomUUID();await files("readwrite",s=>s.put(b,id));return{id}};
-   const pic=o.pic?await put(o.pic).catch(()=>null):null,shot=m.shot?await put(m.shot).catch(()=>null):null,again=!pic&&m.shot?await put(m.shot).catch(()=>null):null;
-   return save({direct:true,site:"auto",kind:"company",who:o.site,title:o.title,text:o.text,link:o.link,date:o.date||"",images:[pic||again].filter(Boolean),...(shot?{shot}:{}),at:Date.now()});
+   const o=m.page,put=async u=>{const b=await(await fetch(u,{credentials:"omit",signal:AbortSignal.timeout(15000)})).blob();if(!/^image\//.test(b.type)||b.size>2e7)return null;const id=crypto.randomUUID();await files("readwrite",s=>s.put(b,id));return{id}};
+   const pic=o.pic||/^https?:/.test(o.img||"")?await put(o.pic||o.img).catch(()=>null):null,shot=m.shot?await put(m.shot).catch(()=>null):null,again=!pic&&m.shot?await put(m.shot).catch(()=>null):null;
+   return save({direct:true,site:"auto",kind:"company",who:o.site,title:o.title,text:o.text,link:o.link,date:o.date||"",time:o.time||"",like:o.like||"",com:o.com||"",images:[pic||again].filter(Boolean),...(shot?{shot}:{}),at:Date.now()}).then(later);
   },
   // A GitHub project: its details from GitHub's public address for programs, its README, and all its files in one zip.
   repo:()=>m.way==="down"?getRepo(m):track(m.job,m.o+"/"+m.r,()=>getRepo(m)),
@@ -285,9 +315,9 @@ function jobsFor(m,from){
   after:()=>after(m),
   kept:async()=>{const{app}=await chrome.storage.session.get("app");return app&&await chrome.tabs.sendMessage(app.tab,{to:"dossier",call:{op:"kept",value:m.post}}).catch(()=>null)||{}},
   // The copy of the app that was open last is the one that gets the posts.
-  hello:async()=>{if(m.first)await inTurn(async()=>{const l=await waiting();if(l.some(p=>p.tries))await keep(l.map(p=>({...p,tries:0})))});await chrome.storage.session.set({app:{tab:from.tab.id}});await chrome.storage.local.set({home:from.url.split(/[?#]/)[0],lang:m.lang==="bn"?"bn":"en",topics:(m.topics||[]).map(String),cases:(m.cases||[]).map(c=>({id:+c.id,name:String(c.name||"")}))});const{marks={}}=await chrome.storage.local.get("marks"),ids=new Set((m.cases||[]).map(c=>String(c.id)));for(const k of Object.keys(marks))if(!ids.has(k))delete marks[k];marks[+m.case||0]=(m.saved||[]).map(String);await chrome.storage.local.set({marks});return{ok:true}},
-  next:async()=>({post:(await waiting()).find(p=>(p.tries||0)<3)||null}),
-  done:()=>inTurn(async()=>{if(m.state||!results.has(m.id))results.set(m.id,{state:m.state||"saved",added:m.added,video:m.video,other:m.other,film:m.film,post:m.post,board:m.board,topic:m.topic,case:m.case});if(m.post)await placed(m.id,m.post);setTimeout(()=>results.delete(m.id),1e4);const l=await waiting();await keep(l.filter(p=>p.id!==m.id));await drop(attached(l.find(p=>p.id===m.id)));return{ok:true}})
+  hello:async()=>{if(m.first)await inTurn(async()=>{const l=await waiting();if(l.some(p=>p.tries))await keep(l.map(p=>({...p,tries:0})))});const{apps=[]}=await chrome.storage.session.get("apps");await chrome.storage.session.set({app:{tab:from.tab.id},apps:[from.tab.id,...apps.filter(t=>t!==from.tab.id)].slice(0,12)});await chrome.storage.local.set({home:from.url.split(/[?#]/)[0],lang:m.lang==="bn"?"bn":"en"});const[a,b]=await Promise.all(["local","session"].map(k=>chrome.storage[k].get("marks"))),marks={...a.marks,...b.marks},ids=new Set((m.cases||[]).map(c=>String(c.id)));for(const k of Object.keys(marks))if(!ids.has(k))delete marks[k];marks[+m.case||0]=(m.saved||[]).map(String);await chrome.storage[m.locked?"local":"session"].remove(NAMES);await chrome.storage[m.locked?"session":"local"].set({marks,topics:(m.topics||[]).map(String),cases:(m.cases||[]).map(c=>({id:+c.id,name:String(c.name||"")}))}).catch(()=>{});return{ok:true}},
+  next:()=>inTurn(async()=>{const tab=from.tab?.id,p=(await waiting()).find(p=>{const v=lent.get(p.id);return(p.tries||0)<3&&!(v&&v.tab!==tab&&Date.now()-v.at<6e4)});if(p)lent.set(p.id,{tab,at:Date.now()});return{post:p||null}}),
+  done:()=>inTurn(async()=>{lent.delete(m.id);if(m.state||!results.has(m.id))results.set(m.id,{state:m.state||"saved",added:m.added,video:m.video,other:m.other,film:m.film,post:m.post,board:m.board,topic:m.topic,case:m.case});if(m.post)await placed(m.id,m.post);setTimeout(()=>results.delete(m.id),1e4);const l=await waiting();await keep(l.filter(p=>p.id!==m.id));await drop(attached(l.find(p=>p.id===m.id)));return{ok:true}})
  };
 }
 // Chrome may close the small window when it asks for leave. What the person had pressed is then done here.

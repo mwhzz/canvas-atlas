@@ -1,6 +1,6 @@
 # Dossier
 
-A research workspace that works offline and keeps everything on your own computer.
+A research workspace that works offline and keeps your work on your own computer.
 
 The first time you open it, choose what you do. The app shows only what that work needs, and you can switch the rest on in Settings.
 
@@ -60,10 +60,10 @@ Not sure where to start? Open **Example projects** from the Case page. There are
 
 **Report:** print it, save it as PDF, or save it for Word and go on writing there.
 
-**One case, one locked file:** choose **Lock this case in a file** in the menu of the case. All of it (posts, pictures, videos, sound, documents, canvas) moves into a single encrypted `.dossier` file on any disk, with a password of its own. It grows when you add, shrinks when you delete, and is the one thing you send to others. On a computer it works with Chrome or Edge. On a phone, and in Firefox and Safari, the app works on a locked copy in the browser, and **Send file** hands it on when you are done. Opened on the other device, the two are joined.
+**One case, one locked file:** choose **Lock this case** in **Settings, Backup and lock**, under **More ways to keep it safe**. All of it (posts, pictures, videos, sound, documents, canvas) moves into a single encrypted `.dossier` file on any disk, with a password of its own. It grows when you add, shrinks when you delete, and is the one thing you send to others. On a computer it works with Chrome or Edge. On a phone, and in Firefox and Safari, the app works on a locked copy in the browser, and **Send file** hands it on when you are done. Opened on the other device, the two are joined.
 
-- Without the password nothing in it can be read, not even names or how many posts there are. Only its size shows, that it is a Dossier file, and for how many people it was locked.
-- The content is encrypted with AES-256-GCM under a random key. The password locks that key through Argon2id with 256 MB of memory for each guess. AES-256 is considered safe against quantum computers. A weak password can be guessed, so use the one the app makes for you.
+- Without the password nothing in it can be read, not even names or how many posts there are. Its file name is not secret: the app proposes the name of the case, so choose another one if that says too much. Otherwise only its size shows, that it is a Dossier file, and for how many people it was locked.
+- The content is encrypted with AES-256-GCM under a random key. The password locks that key through Argon2id with 256 MB of memory for each guess. A device with little memory uses 64 MB, and one that cannot do that either uses PBKDF2 with 600,000 rounds, which is easier to guess against. The app says so when that happens. AES-256 is considered safe against quantum computers. A weak password can be guessed, so use the one the app makes for you.
 - **For chosen people, without telling them the password:** each person makes a key once (**Settings, Backup and lock, My key**) and gives the others their card, a small public file. Compare the code on the card by phone. Then choose the person under **Who can open this file**, and they open it with the password of their own key. The lock is X25519 and ML-KEM-768 together (X-Wing), then HKDF-SHA-256 and AES-256-GCM, so both would have to be broken.
 - **Signed:** with a key, every save is signed with ML-DSA-65, over the list of contents with a hash of every piece. A file changed in your name is refused. A card is signed once with SLH-DSA-SHA2-192s, which rests only on a hash function. Without a key a file is simply not signed, and the app says so.
 - Taking a person out gives the file a new key and a new password. Copies they already have still open for them.
@@ -75,7 +75,14 @@ Not sure where to start? Open **Example projects** from the Case page. There are
 - Every save writes the file anew and swaps it in at the end, so a pulled disk never leaves it half written. It therefore needs free room for a second copy, and a very large file takes a while to save.
 - Things you download with the plain Download buttons, and posts the extension holds until Dossier is opened, are outside this file.
 
-**Several people, one project:** each person works alone, without internet, and downloads a Backup. On one computer choose **Open or join backups** in the menu of the case, pick all the files at once and press **Put together**. The same post becomes one with the comments, pictures and files of everyone; each new post shows whose it is. Where two people wrote different things, both are kept and you choose. The same file can be added again later: only what is new comes in, and one Undo takes it all back.
+**Several people, one project:** each person works alone, without internet, and downloads a Backup. On one computer choose **Open or join** in **Settings, Backup and lock**, pick all the files at once and press **Put together**. The same post becomes one with the comments, pictures and files of everyone; each new post shows whose it is. Where two people wrote different things, both are kept and you choose. The same file can be added again later: only what is new comes in, and one Undo takes it all back.
+
+**Backups in Telegram:** in **Settings, Backup and lock, Telegram**, connect a bot of your own ([BotFather](https://t.me/BotFather) makes one in a minute) and a private group with only you in it, or just your own chat with the bot. From then on every case that changed goes there by itself, about every half hour while you work, with its pictures, videos and files. **Save now** does it at once. **Open** lists what is there and opens one here, also on another computer. Backup files you downloaded earlier can be sent there too.
+
+- Only locked files go there. The app makes a code of 256 random bits, and it is never sent. Each piece is locked with AES-256-GCM under a key of its own (HKDF-SHA-512). There is no password in it that could be guessed, and no public key that a quantum computer could break. The tests open everything that was sent with OpenSSL.
+- Without the code nobody can open the backups. Keep it on paper or a pen drive, never in Telegram.
+- Telegram still sees that there are files of Dossier, when they came, and roughly how large they are. A file of more than 19 MB travels alone, so its own size can be guessed.
+- The code stays in this browser. The token does too, but it goes to Telegram with every question, because that is how a bot signs in. Set a **Password lock before you connect**: what was once written without a lock can leave traces on the disk, also after locking or disconnecting.
 
 **One zip for a computer without internet:** `python tools/pack-offline.py` makes `dist/Dossier-offline.zip` (about 300 MB, Windows 10 and 11, 64 bit). It holds the app, a map of the whole world, the streets and buildings of Bangladesh, the browser extension, and the video engine with its own Python, yt-dlp, FFmpeg and Deno, so nothing is downloaded where it is opened. `DOCUMENTATION.html` in it (Bangla) explains every step and lists each part with its version, license, source and SHA-256. The parts are pinned in `tools/offline/parts.json`; they are fetched from their makers once and kept in `dist/parts`. Work saved on the website and in the folder are kept apart; a Backup carries it over.
 
@@ -83,11 +90,11 @@ Not sure where to start? Open **Example projects** from the Case page. There are
 
 After the first visit the live app also opens without internet.
 
-Your work is saved in your browser and nowhere else. Use **Backup** to keep a copy, or choose **My folder** in Settings (Chrome and Edge). Everything is then kept in that folder, on a pen drive or any disk, as ordinary files: posts as text sorted by topic, pictures, videos, people and the canvas. The app itself goes along, so `Open Dossier.html` starts it from the pen drive without internet. The folder also opens in Obsidian. What you change there comes back with **Read changes** in Settings: changed and new notes, people, and posts put into the folder of another topic. For files deleted there it asks first. You can lock it with a password, but a forgotten password cannot be recovered.
+Your work is saved in your browser. It goes elsewhere only when you choose that: a backup, a folder, Telegram. When you paste a link from YouTube, TikTok, X or GitHub, Dossier asks that site for the title, so the site sees the link. Use **Backup** to keep a copy, or choose **My folder** in Settings (Chrome and Edge). Everything is then kept in that folder, on a pen drive or any disk, as ordinary files: posts as text sorted by topic, pictures, videos, people and the canvas. The app itself goes along, so `Open Dossier.html` starts it from the pen drive without internet. The folder also opens in Obsidian. What you change there comes back with **Read changes** in Settings: changed and new notes, people, and posts put into the folder of another topic. For files deleted there it asks first. You can lock the work in the browser with a password, but a forgotten password cannot be recovered. Files that were put in the folder before that stay readable; delete those yourself. What was saved before the lock can leave traces on the disk, so set it before you begin. Not locked at all: reports, lists for Excel, the names of people in **My key**, and posts that wait in the extension.
 
 ## Save from Facebook
 
-Every post gets a Save button. One click keeps its text, pictures, video and open comments, without leaving Facebook. On X, scroll through the comments after saving and they are all added. See [extension/README.md](extension/README.md) to add it to Chrome or Edge.
+Every post gets a Save button. One click keeps its text, pictures and video, and the comments you choose, without leaving Facebook. On X, scroll through the comments after saving and they are all added. See [extension/README.md](extension/README.md) to add it to Chrome or Edge. When there is a new version, the extension updates itself with one click.
 
 ## Detailed maps
 

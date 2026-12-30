@@ -10,10 +10,11 @@ function showCase(d,id){
  save();keepCases();go(page);render();if(db.notes.length)home();
 }
 // A first case that was never changed has nothing on disk yet, so it is written before leaving it.
-async function leaveCase(){if(!await kvGet(caseKey()).catch(()=>1))save();await flush();await saving}
+// A post that is just being taken in still belongs to the case that is open.
+async function leaveCase(){while(taking)await new Promise(r=>setTimeout(r,40));if(!await kvGet(caseKey()).catch(()=>1))save();await flush();await saving}
 async function openCase(id){
- if(id===caseId)return;if(dlg.open)dlg.close();await leaveCase();let d,s;
- try{s=await kvGet(caseKey(id));d=normalize(JSON.parse(s));keepOlder(caseKey(id),s)}catch(e){return toast("That case could not be opened. Nothing was changed.")}showCase(d,id);toast(`Opened ${db.name}`);
+ if(id===caseId)return;if(dlg.open)dlg.close();let d,s;
+ try{do{await leaveCase();s=await kvGet(caseKey(id))}while(taking);d=normalize(JSON.parse(s));keepOlder(caseKey(id),s)}catch(e){return toast("That case could not be opened. Nothing was changed.")}showCase(d,id);toast(`Opened ${db.name}`);
 }
 async function newCase(d){if(mySpace){toast("This file holds one case. Go back to your own work for another one.");return false}await leaveCase();const id=uid();cases.list.push({id,name:d.name,n:0});showCase({...EMPTY(),...d},id);toast(`${d.name} is open`)}
 function newCaseForm(){
@@ -30,8 +31,8 @@ async function dropCase(id){
  });
 }
 function caseList(){
- openDialog(`<h2>Cases</h2><div class="alist cases">${cases.list.map(c=>`<div><button type="button" class="wrow" data-case="${c.id}"${c.id===caseId?' aria-current="true"':""}><b dir="auto">${esc(c.id===caseId?db.name:c.name)}</b><small>${c.id===caseId?"Open now":plural(c.n||0,"item")}</small></button>${cases.list.length>1?`<button type="button" class="ghost sq" data-gone="${c.id}" aria-label="Delete ${esc(c.name)}">${icon("close")}</button>`:""}</div>`).join("")}${mySpace?`<div><button type="button" class="wrow" data-box=""><b>My own work</b><small>In this browser</small></button></div>`:""}${Object.values(spaces().files).filter(f=>f.space!==mySpace).map(f=>`<div><button type="button" class="wrow" data-box="${esc(f.space)}"><b dir="auto">${esc(f.name)}</b><small>Locked file</small></button></div>`).join("")}</div><footer>${canBox()?`<button type="button" class="ghost bxo">Open a locked file</button>`:""}<button type="button" class="soft" data-close>Close</button><button type="button" class="solid nc">New case</button></footer>`,()=>{});
- dlg.querySelector(".nc").onclick=newCaseForm;const bo=dlg.querySelector(".bxo");if(bo)bo.onclick=()=>boxOpen();dlg.querySelector(".alist").onclick=e=>{const b=e.target.closest("[data-box]");if(b)return boxGo(b.dataset.box);const o=e.target.closest("[data-case]"),x=e.target.closest("[data-gone]");if(o){dlg.close();openCase(+o.dataset.case)}else if(x)dropCase(+x.dataset.gone)};
+ openDialog(`<h2>Cases</h2><div class="alist cases">${cases.list.map(c=>`<div><button type="button" class="wrow" data-case="${c.id}"${c.id===caseId?' aria-current="true"':""}><b dir="auto">${esc(caseName(c.id===caseId?db.name:c.name))}</b><small>${c.id===caseId?"Open now":plural(c.n||0,"item")}</small></button>${cases.list.length>1?`<button type="button" class="ghost sq" data-gone="${c.id}" aria-label="Delete ${esc(c.name)}">${icon("close")}</button>`:""}</div>`).join("")}${mySpace?`<div><button type="button" class="wrow" data-box=""><b>My own work</b><small>In this browser</small></button></div>`:""}${Object.values(spaces().files).filter(f=>f.space!==mySpace).map(f=>`<div><button type="button" class="wrow" data-box="${esc(f.space)}"><b dir="auto">${esc(f.name)}</b><small>Locked file</small></button></div>`).join("")}</div><footer>${canBox()?`<button type="button" class="ghost bxo">Open a locked file</button>`:""}${cases.list.length>1?`<button type="button" class="ghost jc">Join cases</button>`:""}<button type="button" class="soft" data-close>Close</button><button type="button" class="solid nc">New case</button></footer>`,()=>{});
+ dlg.querySelector(".nc").onclick=newCaseForm;const jc=dlg.querySelector(".jc");if(jc)jc.onclick=joinCases;const bo=dlg.querySelector(".bxo");if(bo)bo.onclick=()=>boxOpen();dlg.querySelector(".alist").onclick=e=>{const b=e.target.closest("[data-box]");if(b)return boxGo(b.dataset.box);const o=e.target.closest("[data-case]"),x=e.target.closest("[data-gone]");if(o){dlg.close();openCase(+o.dataset.case)}else if(x)dropCase(+x.dataset.gone)};
 }
 // Removes pictures and files that no case uses any more. It waits while files are being saved, because a restored backup brings back old files before its case is written. If any case cannot be read, nothing is removed.
 async function sweep(){

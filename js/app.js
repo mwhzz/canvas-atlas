@@ -31,7 +31,8 @@ function showMenu(x,y,items){
  m.innerHTML=items.map((i,n)=>i?`<button role="menuitem" class="${i[2]||""}" data-m="${n}">${esc(i[0])}</button>`:"<hr>").join("");
  m.hidden=false;m.style.left=Math.max(8,Math.min(x,innerWidth-m.offsetWidth-8))+"px";m.style.top=Math.max(8,Math.min(y,innerHeight-m.offsetHeight-8))+"px";m.querySelector("button").focus({preventScroll:true});
 }
-const under=(el,items)=>{const r=el.getBoundingClientRect();showMenu(r.left,r.bottom+6,items)};
+// Below its button, or above it where there is no room below.
+const under=(el,items)=>{const r=el.getBoundingClientRect(),m=$("menu");showMenu(r.left,r.bottom+6,items);if(r.bottom+6+m.offsetHeight>innerHeight-8&&r.top>m.offsetHeight+14)m.style.top=r.top-m.offsetHeight-6+"px"};
 function hideMenu(){$("menu").hidden=true}
 $("menu").onclick=e=>{const b=e.target.closest("[data-m]");if(b){hideMenu();menuFns[b.dataset.m]()}};
 $("menu").onkeydown=e=>{const d={ArrowDown:1,ArrowUp:-1}[e.key];if(!d)return;e.preventDefault();const b=[...$("menu").querySelectorAll("button")];b[(b.indexOf(document.activeElement)+d+b.length)%b.length].focus()};
@@ -41,7 +42,7 @@ function toast(msg,act){
  const t=toastEl,home1=viewEl.open?viewEl:dlg.open?dlg:document.body;if(t.parentNode!==home1)home1.append(t);
  t.innerHTML=`<span>${esc(msg)}</span>${act?`<button>${esc(act[0])}</button>`:""}`;t.hidden=false;t.style.animation="none";t.offsetWidth;t.style.animation="";
  if(act)t.querySelector("button").onclick=()=>{t.hidden=true;act[1]()};
- clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,act?6000:2800);
+ clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,act?6000:Math.max(2800,msg.length*65));
 }
 const tipFor=e=>{const el=e.target.closest?.("[data-tip]"),t=$("tip");t.hidden=!el;if(!el)return;t.textContent=el.dataset.tip;const r=el.getBoundingClientRect();
  t.style.left=Math.max(8,Math.min(r.left+r.width/2-t.offsetWidth/2,innerWidth-t.offsetWidth-8))+"px";t.style.top=Math.max(8,r.top-t.offsetHeight-8)+"px"};
@@ -87,11 +88,11 @@ const ACT={
  allTime(){range=0;drawPanel()},
  clearFilters(){range=0;showPosts({})},
  rangeMenu:e=>under(e,RANGES.map(([n,l])=>[l,()=>{range=n;drawPanel()},n===range?"cur":""])),
- zoomMenu(e){const r=e.getBoundingClientRect();showMenu(r.left,r.top-170,[["Fit everything",fit],0,...[.5,1,1.5].map(z=>[z*100+"%",()=>{glide();zoomTo(z)}])])},
+ zoomMenu:e=>under(e,[["Fit everything",fit],0,...[.5,1,1.5].map(z=>[z*100+"%",()=>{glide();zoomTo(z)}])]),
  savedBy:()=>boxPeople(),boxSend:()=>boxSend(),
  boardMenu:e=>under(e,[...(has("cases")||cases.list.length>1||mySpace||Object.keys(spaces().files).length?[["All cases",caseList]]:[]),...(has("cases")?[["New case",newCaseForm],0]:[]),["Rename",()=>ask({title:"Rename",label:"Name",ok:"Rename",value:db.name},v=>change(()=>db.name=v))],
-  ...(boxOn()?[...(fold1.pocket?[["Send this file",()=>boxSend()]]:[]),["Who can open this file",boxPeople],["Older versions",olderList],["Close this file",boxClose]]:canBox()?[["Older versions",olderList],["Lock this case in a file",()=>boxNew(true)]]:[["Older versions",olderList]]),["Download backup",backup],["Open or join backups",()=>$("restoreFile").click()],...(cases.list.length>1?[["Join cases",joinCases]]:[]),...(openDiffs().length?[["See differences",diffList]]:[]),vault?["Password lock",()=>lockMenu(e)]:["Lock with a password",lockForm],0,
-  ["Settings",settings],["Example projects",()=>ACT.example()],0,
+  ...(boxOn()?[...(fold1.pocket?[["Send this file",()=>boxSend()]]:[]),["Who can open this file",boxPeople],["Older versions",olderList],["Close this file",boxClose]]:[["Older versions",olderList]]),...(openDiffs().length?[["See differences",diffList]]:[]),0,...(vault?[["Lock now",lockNow]]:[]),["Backup and lock",()=>settings("safe")],
+  ["Settings",()=>settings("work")],["Example projects",()=>ACT.example()],0,
   [has("cases")?"Empty this case":"Empty library",()=>sure(has("cases")?"Empty this case?":"Empty this library?","Its profiles, posts and cards will be removed. You can undo this until you close the page.",has("cases")?"Empty case":"Empty library",()=>{change(()=>{db={...EMPTY(),name:db.name};sel=null;lib.who=0});toast("Emptied",["Undo",undo])}),"bad"]]),
  nodeMenu(e,id){const n=nodeOf(id),p=n.pid&&postOf(n.pid);pick(id);
   under(e,[...(p?[["Open with comments",()=>openPost(p.id)],["Edit post",()=>postForm(p.id)],["See profile",()=>openProfile(p.profile)]]:[]),...(n.who?[["See profile",()=>openProfile(n.who)],["Edit profile",()=>profileForm(n.who)],["Bring in all posts",()=>putOnCanvas(index().of.get(n.who).slice(0,40).map(p=>p.id),"who",[n.who])]]:[]),...(p&&safeUrl(p.link)?[["Open link",()=>open(p.link,"_blank","noopener")]]:[]),

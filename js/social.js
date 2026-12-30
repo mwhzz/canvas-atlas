@@ -14,14 +14,16 @@ PLAT.report={n:"Report",alias:"report call interview document field রিপো
 const logo=k=>`<span class="lg lg-${k}" title="${PLAT[k].n}">${g(PLAT[k].svg)}</span>`;
 
 // What a link tells us without opening it.
-const NOT_NAME=/^(share|watch|groups|reel|reels|p|photo|photos|story\.php|permalink\.php|profile\.php|photo\.php|stories|shorts|playlist|i|t|tv|hashtag|explore|events|marketplace|search|v|video|videos|live|channel|c|user|embed|feed|posts|home)?$/i;
+const NOT_NAME=/^(share|watch|groups|reel|reels|p|photo|photos|story\.php|permalink\.php|profile\.php|photo\.php|stories|shorts|playlist|people|pages|post|results|intent|login|i|t|tv|hashtag|explore|events|marketplace|search|v|video|videos|live|channel|c|user|embed|feed|posts|home)?$/i;
 function parseLink(u){
  const none={platform:"web",handle:"",profileUrl:"",isProfile:false};
  try{
   const x=new URL(u),k=Object.keys(PLAT).find(k=>PLAT[k].host.test(x.hostname));let s=x.pathname.split("/").filter(Boolean).map(decodeURIComponent);
   if(!k)return none;
   let base="";if(k==="linkedin"){if(/^(company|in|school)$/.test(s[0]))base=s.shift();else s=[]}
-  if(x.hostname.endsWith("youtu.be")||x.hostname.endsWith("fb.watch"))s=[];
+  // People and pages without a name of their own are told apart by their number.
+  if(k==="facebook"){const i=s[0]==="profile.php"?x.searchParams.get("id"):/^(people|pages)$/.test(s[0])?s[2]:"";if(/^\d+$/.test(i||""))s=[i]}
+  if(/^v[mt]\.tiktok/.test(x.hostname)||x.hostname.endsWith("youtu.be")||x.hostname.endsWith("fb.watch"))s=[];
   const h=NOT_NAME.test(s[0]||"")?"":s[0].replace(/^@/,"");
   return{platform:k,handle:h,profileUrl:!h?"":base?`https://www.linkedin.com/${base}/${h}`:PLAT[k].url(h),isProfile:!!h&&s.length===1};
  }catch(e){return none}

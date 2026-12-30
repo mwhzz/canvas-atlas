@@ -20,6 +20,8 @@ async function mapPart(req){
 self.addEventListener("fetch",e=>{
  const r=e.request,u=new URL(r.url);if(r.method!=="GET"||u.origin!==location.origin||!r.url.startsWith(self.registration.scope))return;
  if(MAP.test(u.pathname))return e.respondWith(mapPart(r));if(r.headers.has("range")||u.pathname.endsWith(".pmtiles"))return;
- e.respondWith((async()=>{const c=await caches.open(BOX),key=r.mode==="navigate"?self.registration.scope:r,old=()=>c.match(key,{ignoreSearch:true}),net=fetch(r).then(x=>{if(x.ok&&x.status===200)c.put(key,x.clone());return x});net.catch(()=>{});
+ e.respondWith((async()=>{const c=await caches.open(BOX),key=r.mode==="navigate"?self.registration.scope:r,old=()=>c.match(key,{ignoreSearch:true}),
+  // Words that another app on a phone shares with Dossier stand in the address. They stay here: only the bare page is asked for.
+  net=fetch(r.mode==="navigate"&&u.search?key:r).then(x=>{if(x.ok&&x.status===200)c.put(key,x.clone());return x});net.catch(()=>{});
   try{return await(await old()?Promise.race([net,late(4000)]):net)}catch(x){return await old()||net}})());
 });

@@ -4,10 +4,10 @@ const hush=()=>dlg.querySelectorAll("audio,video").forEach(m=>m.pause());
 function openDialog(html,submit,cls=""){
  hush();if(dlg.contains(toastEl))document.body.append(toastEl);dlg.className=cls;dlg.touched=false;dlg.onfiles=dlg.onlink=null;dlg.innerHTML=`<form method="dialog" novalidate>${html}${/aria-label="Close"/.test(html)?"":`<button type="button" class="ghost sq dx" data-close aria-label="Close" title="Close">${icon("close")}</button>`}</form>`;hydrate(dlg);
  dlg.querySelector("form").onsubmit=e=>{e.preventDefault();const again=e.submitter?.dataset.again;if(submit(Object.fromEntries(new FormData(e.target)))!==false){dlg.close();if(again)postForm(0,{who:last.who,topic:last.topic,platform:last.platform,auto:true})}};
- if(!dlg.open)dlg.showModal();if(!toastEl.hidden)setTimeout(()=>{if(dlg.open&&!toastEl.hidden&&!viewEl.open)dlg.append(toastEl)},240);
+ if(!dlg.open){dlg.showModal();if(cls==="post-dlg")[dlg,dlg.querySelector(".pv")].forEach(e=>e.scrollTop=0)}if(!toastEl.hidden)setTimeout(()=>{if(dlg.open&&!toastEl.hidden&&!viewEl.open)dlg.append(toastEl)},240);
 }
 dlg.addEventListener("input",()=>{dlg.touched=true;const e=dlg.querySelector(".err");if(e)e.hidden=true});
-dlg.addEventListener("close",()=>{if(!dlg.open){at=null;hush();if(dlg.contains(toastEl))document.body.append(toastEl)}});
+dlg.addEventListener("close",()=>{if(!dlg.open){at=null;hush();if(dlg.contains(toastEl))document.body.append(toastEl);if(behind){behind=false;render()}}});
 dlg.addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();dlg.querySelector("footer .solid")?.click()}});
 dlg.addEventListener("click",e=>{if(e.target===dlg&&dlg.className==="post-dlg"||e.target.closest("[data-close]"))dlg.close()});
 const FOOT=(ok,extra="")=>`<footer><button type="button" class="soft" data-close>Cancel</button><button class="solid">${ok}</button>${extra}</footer>`;
@@ -32,7 +32,7 @@ const recent=()=>uniq([...db.posts].sort((a,b)=>b.id-a.id).slice(0,40).map(p=>p.
 function postForm(id,preset={}){
  const byName=byPoster;let files=[...((id?postOf(id):preset).files||[])];
  const p=id?postOf(id):{date:isoToday(),media:[],text:"",...preset},own=p.profile?profOf(p.profile)?.name:p.who||"";
- let media=[...(p.media||[])],plat=p.platform||(own&&byName(own)?.accounts[0]?.platform)||last.platform||"facebook",link=id?p.link:"",info=parseLink(link),bulk=[],seq=0,meta={},cmts=id?[]:[...(preset.comments||[])];
+ let media=[...(p.media||[])],plat=p.platform||(own&&byName(own)?.accounts[0]?.platform)||last.platform||"facebook",link=id?p.link:"",info=parseLink(link),bulk=[],seq=0,busy=0,wait=null,meta={},cmts=id?[]:[...(preset.comments||[])];
  const f=(k,l,a="")=>`<label>${l}<input name="${k}" value="${esc(p[k]||"")}" autocomplete="off" ${a}></label>`;
  openDialog(`<div class="qf"><h2>${id?"Edit post":"Save a post"}</h2>
  <div class="qbox"><div class="smart"><textarea name="text" rows="3" aria-label="Post link or text" autofocus>${esc(p.text)}</textarea><div class="got"></div>
@@ -48,6 +48,7 @@ function postForm(id,preset={}){
  <label class="yt">Video title<input name="title" value="${esc(p.title)}" autocomplete="off"></label>
  <div class="two">${f("date","Date",'type="date"')}${f("time","Time",'type="time"')}</div>${factFields(p)}<div><label class="bd">District in Bangladesh<select name="area">${opts(DISTRICTS.map(d=>d[0]).sort(),p.area,"Not set")}</select></label></div></div></details>
  ${FOOT(id?"Save changes":"Save",id?"":'<button class="ghost again" data-again="1">Save and add another</button>')}</div><div class="live" aria-hidden="true"></div>`,d=>{
+  if(busy){wait=q(".again:focus")||q("footer .solid");hint("Saving the original…");return false}
   absorb();Object.keys(d).forEach(k=>d[k]=form.elements[k]?.value.trim()??d[k]);d.platform=plat;d.type=q(".newp [name=type]:checked").value;
   const jobs=bulk.length?bulk.filter(b=>!b.dup):[{link,info,meta,who:d.who}];
   if(bulk.length&&!jobs.length){toast("All of these are already saved");return false}
@@ -94,7 +95,7 @@ function postForm(id,preset={}){
  const got=()=>{q(".got").innerHTML=(link?`<span class="lchip">${logo(info.platform)}${safeUrl(link)?`<a class="tl" href="${esc(link)}" target="_blank" rel="noopener noreferrer" title="Open the page">${esc(host(link))}</a>`:`<span>${esc(host(link))}</span>`}<button type="button" data-unlink aria-label="Remove link">${icon("close")}</button></span>`:"")+media.map((m,i)=>`<figure>${img(m)}<button type="button" data-i="${i}" aria-label="Remove image">${icon("close")}</button></figure>`).join("")+files.filter(f=>!media.some(m=>m.f===f.id)).map(f=>`<span class="lchip">${icon("folder")}<span>${esc(f.name)}</span><button type="button" data-file1="${f.id}" aria-label="Remove file">${icon("close")}</button></span>`).join("")+(cmts.length?`<details class="cmts"${q(".cmts")?.open?" open":""}><summary>${plural(cmts.length,"comment")}</summary>${cmts.map((c,i)=>`<div><span dir="auto"><b>${esc(c.name)}</b> ${esc(c.text)}</span><button type="button" class="ghost sq" data-cm="${i}" aria-label="Delete comment">${icon("close")}</button></div>`).join("")}</details>`:"");hydrate(q(".got"))};
  const setPlat=k=>{plat=k;el("platform").value=k};
  const hint=(t,dup)=>{q(".hint").innerHTML=esc(t)+(dup?` <button type="button" class="soft" data-act="openPost" data-id="${dup.id}">Open it</button>`:"")};
- const add=async l=>{const mine=form,r=await keepImages(l.filter(f=>f.type.startsWith("image/")));for(const f of l.filter(f=>!f.type.startsWith("image/"))){const k=await keepFile(f,link);if(k)r.files.push(k)}if(mine.isConnected){media.push(...r.media);files.push(...r.files);got();sync();if(!document.activeElement?.matches("input,textarea,select"))write()}};dlg.onfiles=add;dlg.onlink=u=>{if(!link&&!bulk.length)setLink(u)};
+ const add=async l=>{const mine=form;busy++;dlg.touched=true;try{await add1(l,mine)}finally{busy--;if(wait&&!busy){const b=wait;wait=null;hint("");if(mine.isConnected&&dlg.open)mine.requestSubmit(b)}}},add1=async(l,mine)=>{const r=await keepImages(l.filter(f=>f.type.startsWith("image/")));for(const f of l.filter(f=>!f.type.startsWith("image/"))){const k=await keepFile(f,link);if(k)r.files.push(k)}if(mine.isConnected){media.push(...r.media);files.push(...r.files);got();sync();if(!document.activeElement?.matches("input,textarea,select"))write()}};dlg.onfiles=add;dlg.onlink=u=>{if(!link&&!bulk.length)setLink(u)};
  const topicNow=()=>{if(!id&&auto("topic")){el("topic").value=guessTopic([el("text").value,el("title").value,...bulk.map(b=>b.meta?.text||"")].join(" "),byName(el("who").value));el("topic").dataset.auto=1}};
  async function setLink(u){
   link=u;info=parseLink(u);meta={};const me=++seq,dup=savedAs(u);setPlat(info.platform);const w=byHandle(info);if(w||info.handle)fill("who",w?w.name:info.handle);
@@ -108,13 +109,13 @@ function postForm(id,preset={}){
   const fresh=bulk.filter(b=>!b.dup).length;q(".bulk").innerHTML=`<p>${plural(bulk.length,"link")} found${fresh<bulk.length?`, ${bulk.length-fresh} already saved`:""}</p>`+bulk.map((b,i)=>`<div class="${b.dup?"dup":""}">${logo(b.info.platform)}<span><b>${esc(b.who||"No name in this link")}</b><small>${esc(b.dup?"Already saved":b.meta?.title||b.meta?.text||host(b.link))}</small></span><button type="button" class="ghost sq" data-b="${i}" aria-label="Remove">${icon("close")}</button></div>`).join("");
  }
  async function setBulk(l){
-  bulk=l.map(u=>{const info=parseLink(u);return{link:u,info,who:byHandle(info)?.name||info.handle,dup:!!savedAs(u)}});drawBulk();topicNow();sync();const mine=bulk;let n=0;
+  bulk=l.filter((u,i)=>l.findIndex(x=>postKey(x)===postKey(u))===i).map(u=>{const info=parseLink(u);return{link:u,info,who:byHandle(info)?.name||info.handle,dup:!!savedAs(u)}});drawBulk();topicNow();sync();const mine=bulk;let n=0;
   const work=async()=>{while(n<mine.length){const b=mine[n++];if(b.dup)continue;const m=await readLink(b.link);if(!form.isConnected||bulk!==mine)return;if(m){b.meta=m;const k=byHandle({platform:b.info.platform,handle:m.handle||b.info.handle});b.who=k?.name||m.author||b.who;drawBulk();topicNow();sync()}}};
   [1,2,3,4].forEach(work);
  }
  // Pulls links and counts out of the box and leaves the words.
  function absorb(){
-  if(bulk.length)return;const box=el("text"),raw=box.value,all=uniq((raw.match(URL_RE)||[]).map(cleanUrl)),bare=!raw.replace(URL_RE,"").trim(),take=bare?all:all.filter(u=>parseLink(u).platform!=="web");
+  const box=el("text");if(bulk.length||id&&p.text||link&&box.value===box.defaultValue)return;const raw=box.value,all=uniq((raw.match(URL_RE)||[]).map(cleanUrl)),bare=!raw.replace(URL_RE,"").trim(),take=bare?all:all.filter(u=>parseLink(u).platform!=="web");
   if(!id&&take.length>1&&raw.replace(URL_RE,"").trim().split(/\s+/).filter(Boolean).length<take.length*2){box.value="";return void setBulk(take)}
   let rest=raw;if(take.length&&!(link&&!bare)){rest=raw.replace(URL_RE,m=>cleanUrl(m)===take[0]?"":m).trim()}
   const r=readText(rest);if(r.text!==raw.trim())box.value=r.text;
@@ -160,7 +161,7 @@ function postForm(id,preset={}){
 const KINDS={company:{f:"What they do",e:"Fashion brand"},person:{f:"What they do",e:"Fashion designer"},unit:{f:"What it is",e:"Reconnaissance company"},phone:{n:"Phone number",e1:"+880 1712 345678",f:"Kind",e:"Mobile, office"},email:{n:"Email address",e1:"name@example.com",f:"Kind",e:"Work, personal"},website:{n:"Website address",e1:"example.com",f:"What it is",e:"Online shop"},vehicle:{n:"Number plate or name",f:"Make and colour",e:"White Toyota Axio"},place:{n:"Name",f:"Kind of place",e:"Factory"},event:{n:"What happened",f:"Kind of event",e:"Meeting"},other:{n:"Name",f:"What it is",e:"Bank account"}};
 function profileForm(id,preset={},then){
  const p=id?profOf(id):{accounts:[],...preset};let av=p.avatar||null,pos=p.lat!=null?{lat:p.lat,lon:p.lon}:null;const acc=p.accounts.map(a=>({...a}));if(!acc.length)acc.push({platform:"facebook",handle:"",url:"",followers:0});
- openDialog(`<h2>${id?"Edit":"New"} <span class="tn"></span></h2>
+ openDialog(`<h2>${id?tx('Edit <span class="tn"></span>','<span class="tn"></span> বদলান'):'New <span class="tn"></span>'}</h2>
  ${typeSeg(p.type,true)}
  <div class="phead"><button type="button" class="pick" aria-label="Choose a photo"></button><div><label><span class="nl">Name</span><input name="name" value="${esc(p.name)}" autocomplete="off" dir="auto" autofocus></label><p class="err" hidden>Enter a name.</p></div></div>
  <div class="two" data-for="event other vehicle"><label>Date<input name="date" type="date" value="${esc(p.date||"")}"></label><label>Time<input name="time" type="time" value="${esc(p.time||"")}"></label></div>

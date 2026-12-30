@@ -1,7 +1,7 @@
 {
  "manifest_version": 3,
  "name": "Save to Dossier",
- "version": "1.25.0",
+ "version": "1.26.0",
  "description": "Saves posts from Facebook, X and YouTube, GitHub projects, and any page with its videos and documents, to Dossier.",
  "icons": {
   "16": "icon-16.png",
@@ -73,7 +73,8 @@
   "https://twitter.com/*",
   "https://*.twimg.com/*",
   "https://www.youtube.com/*",
-  "https://i.ytimg.com/*"
+  "https://i.ytimg.com/*",
+  "https://api.telegram.org/file/*"
  ],
  "optional_host_permissions": [
   "<all_urls>",

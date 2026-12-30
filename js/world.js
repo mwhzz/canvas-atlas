@@ -5,8 +5,8 @@ const mx=lon=>(lon+180)/360*W,my=lat=>{const s=Math.sin(Math.max(-85,Math.min(85
 const lonOf=x=>((x/W*360)%360+360)%360-180,latOf=y=>Math.atan(Math.sinh(Math.PI*(1-2*y/W)))/DEG;
 // The last view of each case, and the case on screen now.
 let wviews={},wcase=null;
-let wd=null,wlines=null,wv={x:mx(88),y:my(22),z:2.6},wq="",wsel=null,wput=null,wbn=false,whits=[],wraf=0;
-try{const v=JSON.parse(localStorage.getItem("canvasAtlasWorld"));if([v?.x,v?.y,v?.z].every(Number.isFinite))wv={x:v.x,y:v.y,z:v.z};wbn=!!v?.bn;if(v?.cases)wviews=v.cases}catch(e){}
+let wd=null,wlines=null,wv={x:mx(88),y:my(22),z:2.6},wq="",wsel=null,wput=null,wbn=lang==="bn",whits=[],wraf=0;
+try{const v=JSON.parse(localStorage.getItem("canvasAtlasWorld"));if([v?.x,v?.y,v?.z].every(Number.isFinite))wv={x:v.x,y:v.y,z:v.z};if(v&&"bn"in v)wbn=!!v.bn;if(v?.cases)wviews=v.cases}catch(e){}
 const wEl=$("world"),wscale=()=>256*2**wv.z/W;
 const loadScript=src=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>{s.remove();no()};document.head.append(s)});
 

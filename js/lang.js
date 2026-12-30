@@ -1,7 +1,7 @@
 // The interface in English or Bangla. The app is written in English; in Bangla each text is swapped as it appears.
 // Anything a person wrote (dir="auto"), code and text boxes are left alone.
 let lang=(()=>{try{const l=localStorage.getItem("canvasAtlasLang");if(l)return l==="bn"?"bn":"en"}catch(e){}return/^bn\b/i.test(navigator.language||"")?"bn":"en"})();
-const LOC=()=>lang==="bn"?"bn-u-nu-latn":"en",tx=(en,bn)=>lang==="bn"?bn:en;
+const LOC=()=>lang==="bn"?"bn-u-nu-latn":"en",tx=(en,bn)=>lang==="bn"?bn:en,caseName=n=>n==="My research board"?tx(n,"আমার গবেষণা বোর্ড"):n;
 if(lang==="bn")document.write('<script src="js/bangla.js"><\/script>');
 let bnBook=null;
 function wordBook(){

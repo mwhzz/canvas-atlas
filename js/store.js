@@ -3,11 +3,12 @@
 const KEY="trendBook2",OLD_KEY="trendKhata1",PREF="trendBookView";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
-// Reads 1200, "1,200", "1.2K" and Bangla digits.
+// Reads 1200, "1,200", "1.2K", "1,2 mil", "১.২ হাজার" and Bangla digits.
+const TIMES={k:1e3,thousand:1e3,tsd:1e3,"হাজার":1e3,lakh:1e5,lac:1e5,"লাখ":1e5,"লক্ষ":1e5,m:1e6,mn:1e6,mio:1e6,mln:1e6,mill:1e6,million:1e6,"কোটি":1e7,crore:1e7,b:1e9,bn:1e9,billion:1e9};
 function num(v){
  if(typeof v==="number")return v>0&&isFinite(v)?v:0;
- const m=/^\s*([\d.,]+)\s*([kmb]?)/i.exec(String(v??"").replace(/[০-৯]/g,c=>c.charCodeAt(0)-0x9e6));if(!m)return 0;
- return Math.round((parseFloat(m[1].replace(/,/g,""))||0)*({k:1e3,m:1e6,b:1e9}[m[2].toLowerCase()]||1));
+ const m=/^\s*([\d.,]+)\s*([\p{L}\p{M}]*)/u.exec(String(v??"").normalize("NFC").slice(0,60).replace(/[০-৯]/g,c=>c.charCodeAt(0)-0x9e6));if(!m)return 0;
+ const w=m[2].toLowerCase(),k=w==="mil"?/,\d{1,2}$/.test(m[1])?1e3:1e6:TIMES[w]||1,s=k>1&&/^\d+,\d{1,2}$/.test(m[1])?m[1].replace(",","."):k===1&&/^\d{1,3}(\.\d{3})+$/.test(m[1])?m[1].replace(/\./g,""):m[1].replace(/,/g,"");return Math.round((parseFloat(s)||0)*k);
 }
 const likes=p=>num(p.like)+num(p.com)+num(p.share);
 // When no post here has likes, comments or shares, posts are compared by views.
@@ -92,13 +93,14 @@ async function shrinkAll(files,max){const out=[];for(const f of files)try{out.pu
 function normalize(d){
  if(!d||![d.posts,d.notes,d.links].every(Array.isArray))throw new Error("Not a board");
  Object.entries(d.media||{}).forEach(([id,s])=>{if(!+id||typeof s!=="string")return;if(DATA_IMG.test(s))putMedia(dataBlob(s),1,1,+id);else if(DATA_ANY.test(s))mediaSet(+id,dataBlob(s)).catch(failed)});
- const str=v=>String(v??""),arr=v=>Array.isArray(v)?v:[];
+ // A date is put on the page as it is, so nothing that could be code may be in it.
+ const str=v=>String(v??""),day=v=>str(v).replace(/[<>&"'`]/g,"").slice(0,40),arr=v=>Array.isArray(v)?v:[];
  const ref=m=>typeof m==="string"?(DATA_IMG.test(m)?putMedia(dataBlob(m)):null):m&&+m.id?{id:+m.id,w:+m.w||1,h:+m.h||1,...(+m.f?{f:+m.f}:{}),...(/^[A-Za-z0-9+/]{256}$/.test(m.p)?{p:m.p}:{})}:null;
  // What is known about any item: how sure, how good the source is, why, when and where.
  const pos=o=>o.lat!=null&&o.lon!=null&&Math.abs(o.lat)<=90&&Math.abs(o.lon)<=180?{lat:+o.lat,lon:+o.lon}:{},time=v=>/^\d\d:\d\d$/.test(v)?v:"",facts=o=>({trust:TRUST[o.trust]?o.trust:"",source:SOURCE[o.source]?o.source:"",why:str(o.why),time:time(o.time),...pos(o)});
  const file=f=>f&&+f.id?{id:+f.id,name:str(f.name),type:str(f.type),size:+f.size||0,sha:/^[0-9a-f]{64}$/.test(f.sha)?f.sha:"",at:+f.at||0,from:str(f.from),...(+f.captured?{captured:+f.captured}:{}),...(+f.no?{no:+f.no}:{}),...(arr(f.log).length?{log:arr(f.log).map(l=>({at:+l?.at||0,act:str(l?.act),who:str(l?.who),note:str(l?.note),...(/^[0-9a-f]{64}$/.test(l?.h)?{h:l.h}:{}),...(typeof l?.same==="boolean"?{same:l.same}:{})}))}:{}),...(f.meta&&typeof f.meta==="object"?{meta:{taken:str(f.meta.taken),camera:str(f.meta.camera),...pos(f.meta)}}:{})}:null;
  const plat=v=>PLAT[v]?v:"web";
- const profiles=arr(d.profiles).map(p=>({id:+p.id||uid(),name:str(p.name),type:TYPE[p.type]?p.type:"company",...facts(p),date:str(p.date),color:/^#[0-9a-f]{6}$/i.test(p.color)?p.color:"",who:+p.who||0,...(num(p.r)>0?{r:num(p.r)}:{}),field:str(p.field),country:str(p.country),bio:str(p.bio),avatar:ref(p.avatar),
+ const profiles=arr(d.profiles).map(p=>({id:+p.id||uid(),name:str(p.name),type:TYPE[p.type]?p.type:"company",...facts(p),date:day(p.date),color:/^#[0-9a-f]{6}$/i.test(p.color)?p.color:"",who:+p.who||0,...(num(p.r)>0?{r:num(p.r)}:{}),field:str(p.field),country:str(p.country),bio:str(p.bio),avatar:ref(p.avatar),
   accounts:arr(p.accounts).map(a=>({platform:plat(a.platform),handle:str(a.handle),url:safeUrl(a.url),followers:num(a.followers)}))}));
  // Pins from the first world map are places now.
  arr(d.places).forEach(p=>{if(p&&pos(p).lat!=null)profiles.push({id:+p.id||uid(),name:str(p.name),type:"place",...facts(p),date:"",color:/^#[0-9a-f]{6}$/i.test(p.color)?p.color:"",who:+p.who||0,field:"",country:"",bio:str(p.note),avatar:null,accounts:[]})});
@@ -111,8 +113,8 @@ function normalize(d){
    if(!q.accounts.some(a=>a.platform===platform))q.accounts.push({platform,handle:l.handle,url:l.profileUrl,followers:0});
    who=q.id;
   }
-  return{id:+p.id||uid(),profile:who,platform,title:str(p.title),text:str(p.text),topic:str(p.topic),area,date:str(p.date),link:str(p.link),like:num(p.like),com:num(p.com),share:num(p.share),views:num(p.views),
-   ...facts(p),...(cleanLabels(p.tags).length?{tags:cleanLabels(p.tags)}:{}),...(p.by?{by:str(p.by)}:{}),saved:+p.saved||0,sha:/^[0-9a-f]{64}$/.test(p.sha)?p.sha:"",old:arr(p.old).slice(-30).map(o=>({at:+o.at||0,text:str(o.text),title:str(o.title),link:str(o.link),date:str(o.date)})),files:arr(p.files).map(file).filter(Boolean),media:arr(p.media).map(ref).filter(Boolean),comments:arr(p.comments).map(c=>({id:+c.id||uid(),name:str(c.name),text:str(c.text),like:num(c.like),...(c.pk?{pk:str(c.pk)}:{}),...(c.re?{re:str(c.re)}:{}),...(c.rn?{rn:str(c.rn)}:{}),...(arr(c.media).length?{media:arr(c.media).map(ref).filter(Boolean)}:{})}))}});
+  return{id:+p.id||uid(),profile:who,platform,title:str(p.title),text:str(p.text),topic:str(p.topic),area,date:day(p.date),link:str(p.link),like:num(p.like),com:num(p.com),share:num(p.share),views:num(p.views),
+   ...facts(p),...(cleanLabels(p.tags).length?{tags:cleanLabels(p.tags)}:{}),...(p.by?{by:str(p.by)}:{}),saved:+p.saved||0,sha:/^[0-9a-f]{64}$/.test(p.sha)?p.sha:"",old:arr(p.old).slice(-30).map(o=>({at:+o.at||0,text:str(o.text),title:str(o.title),link:str(o.link),date:day(o.date)})),files:arr(p.files).map(file).filter(Boolean),media:arr(p.media).map(ref).filter(Boolean),comments:arr(p.comments).map(c=>({id:+c.id||uid(),name:str(c.name),text:str(c.text),like:num(c.like),...(c.pk?{pk:str(c.pk)}:{}),...(c.re?{re:str(c.re)}:{}),...(c.rn?{rn:str(c.rn)}:{}),...(arr(c.media).length?{media:arr(c.media).map(ref).filter(Boolean)}:{})}))}});
  const pids=new Set(posts.map(p=>p.id));
  const notes=d.notes.map(n=>{const o={id:+n.id||uid(),x:+n.x||0,y:+n.y||0};
   if(n.pid)o.pid=+n.pid;else if(n.who)o.who=+n.who;else if(n.topic)o.topic=str(n.topic);
@@ -131,7 +133,7 @@ async function copy(t){try{await navigator.clipboard.writeText(t)}catch(e){const
 
 let db=EMPTY(),past=[],future=[];
 async function load(){
- let s;try{const w=await lockInfo();if(w)await lockScreen(w);await readCases();caseId=cases.now;s=await kvGet(caseKey())}catch(e){failed()}
+ let s;try{const w=await lockInfo();lockSalt=saltOf(w);if(w)await lockScreen(w);await readCases();caseId=cases.now;s=await kvGet(caseKey())}catch(e){failed()}
  // First run: bring over a board from the older version. The old copy is left alone.
  if(!s&&!mySpace){try{s=localStorage.getItem(KEY)||localStorage.getItem(OLD_KEY)}catch(e){}if(s)dirty=true}
  if(s)try{const d=JSON.parse(s);await keepOldWork(d.research);db=normalize(d);keepOlder(caseKey(),s)}catch(e){console.warn("Could not load the saved board",e)}
@@ -139,8 +141,9 @@ async function load(){
 }
 // Another tab saved.
 if(channel)channel.onmessage=async({data:m})=>{
- if(m.lock)return location.reload();if(m.cases)return void readCases().then(()=>cases.now=caseId);if(dirty||dlg.open||document.activeElement?.matches("textarea"))return;
- try{const s=m.saved===caseKey()&&await kvGet(caseKey());if(dirty||!s)return;db=JSON.parse(s);idx=null;past=[];future=[];render()}catch(e){}};
+ if(m.lock==="soon")return void flush();if(m.lock){lockShut=true;return boxReload()}if(m.cases)return void readCases().then(()=>cases.now=caseId);const k=caseKey();if(dirty||m.saved!==k)return;
+ // Taken in at once, also behind an open window, or the next save here would write over what the other tab saved. Only the drawing waits.
+ try{const s=await kvGet(k);if(dirty||!s||k!==caseKey())return;db=JSON.parse(s);idx=null;past=[];future=[];if(dlg.open||document.activeElement?.matches("textarea")){behind=true;if(noteBefore)noteBefore=s}else render()}catch(e){}};let behind=false;
 
 function remember(s=JSON.stringify(db)){
  past.push(s);let size=past.reduce((a,x)=>a+x.length,0);while(past.length>1&&(past.length>40||size>6e7))size-=past.shift().length;future=[];

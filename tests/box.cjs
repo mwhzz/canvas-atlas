@@ -16,7 +16,7 @@ const A=await computer();await go(A);await A.evaluate(async()=>{loadSample();awa
  const fs=[await f("secret-video.mp4","video/mp4",9e6),await f("voice.mp3","audio/mpeg",2e5),await f("paper.pdf","application/pdf",5e4,"%PDF PLAINMARK-DOC")];change(()=>{db.name="Hidden case";db.posts[0].files=fs;db.posts[0].text="PLAINMARK-TEXT গোপন লেখা"});await flush();await saving});
 const one=await sum(A);
 // Making it
-await A.evaluate(()=>settings("safe"));if(process.env.SHOT)await A.screenshot({path:S.out+"/box-0.png"});await A.locator('[data-do="boxnew"]').click();await A.fill("dialog[open] [name=p]","short");await A.locator("dialog[open] footer .solid").click();ok("a short password is refused",await A.locator("dialog[open] .err").isVisible(),0);
+await A.evaluate(()=>settings("safe"));if(process.env.SHOT)await A.screenshot({path:S.out+"/box-0.png"});await A.locator(".smore summary").click();await A.locator('[data-do="boxnew"]').click();await A.fill("dialog[open] [name=p]","short");await A.locator("dialog[open] footer .solid").click();ok("a short password is refused",await A.locator("dialog[open] .err").isVisible(),0);
 await A.locator(".bxs").click();const strong=await A.inputValue("dialog[open] [name=p]");ok("it can make a strong password",/^(\w{5}-){4}\w{5}$/.test(strong),strong);if(process.env.SHOT)await A.screenshot({path:S.out+"/box-1.png"});
 await A.fill("dialog[open] [name=p]",PW);await A.fill("dialog[open] [name=q]",PW);await A.locator("dialog[open] footer .solid").click();await opened(A);
 ok("the disk has exactly one file",JSON.stringify(await A.evaluate(()=>usb()))==='["work.dossier"]',await A.evaluate(()=>usb()));let f1=await bytes(A);

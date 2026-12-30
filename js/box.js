@@ -22,7 +22,7 @@ async function boxHead(f){
 const boxSlots=async(f,h)=>h.to?new Uint8Array(await f.slice(h.to[0],h.to[0]+h.to[1]).arrayBuffer()):new Uint8Array(0),slotList=b=>{try{const l=JSON.parse(new TextDecoder().decode(b));return Array.isArray(l)?l.slice(0,500):[]}catch(e){return[]}};
 const boxWrap=async(h,f)=>({n:h.n,salt:await unb64(h.salt),iv:await unb64(h.iv),key:await unb64(h.key),id:h.id,to:slotList(await boxSlots(f,h))});
 async function boxIndex(f,h,key){
- const b=await crypto.subtle.decrypt({name:"AES-GCM",iv:await unb64(h.ix[2]),additionalData:boxTie(h.id,"list",h.key,0)},key,await f.slice(h.ix[0],h.ix[0]+h.ix[1]).arrayBuffer()),ix=JSON.parse(new TextDecoder().decode(b));ix.by=null;
+ const b=await crypto.subtle.decrypt({name:"AES-GCM",iv:await unb64(h.ix[2]),additionalData:boxTie(h.id,"list",h.key,0)},key,await f.slice(h.ix[0],h.ix[0]+h.ix[1]).arrayBuffer()),ix=JSON.parse(new TextDecoder().decode(b));ix.by=null;if(ix.signed&&!h.sg)throw new Error("sign");
  if(h.sg)try{const s=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:await unb64(h.sg[2]),additionalData:boxTie(h.id,"sign",h.key,0)},key,await f.slice(h.sg[0],h.sg[0]+h.sg[1]).arrayBuffer()))),c=await checkCard(s.card);if(!dossierPQ.dsa.verify(await unb64(s.sig),await signText(h.id,h.key,await boxSlots(f,h),b),await unb64(c.dsa)))throw 0;ix.by=c}catch(e){throw new Error("sign")}
  return ix;
 }
@@ -43,7 +43,7 @@ async function boxWrite(handle,old,lock,id,key,ix,want,to,sign){
    const b=await get?.();if(!b)continue;await push();const n=Math.max(1,Math.ceil(b.size/PIECE)),ivs=[],h=[],from=at;
    for(let i=0;i<n;i++){const iv=rnd(12),x=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:boxTie(id,name,i,n)},key,await b.slice(i*PIECE,(i+1)*PIECE).arrayBuffer());await w.write(x);at+=x.byteLength;ivs.push(await b64(iv));h.push(await b64(await hash256(x)))}parts[name]={at:from,size:b.size,type:b.type,ivs,h};
   }
-  await push();const lk=await b64(lock.key),iv=rnd(12);let toAt,sg;if(to?.length){await w.write(to);toAt=[at,to.length];at+=to.length}let t=JSON.stringify({...ix,parts});const more=4096-utf(t).length%4096;t+=" ".repeat(more);
+  await push();const lk=await b64(lock.key),iv=rnd(12);let toAt,sg;if(to?.length){await w.write(to);toAt=[at,to.length];at+=to.length}let t=JSON.stringify({...ix,...(sign?{signed:1}:{}),parts});const more=4096-utf(t).length%4096;t+=" ".repeat(more);
   const x=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:boxTie(id,"list",lk,0)},key,utf(t));await w.write(x);
   if(sign){const siv=rnd(12),s=await crypto.subtle.encrypt({name:"AES-GCM",iv:siv,additionalData:boxTie(id,"sign",lk,0)},key,utf(JSON.stringify({card:sign.card,sig:await signWith(sign,await signText(id,lk,to||new Uint8Array(0),utf(t)))})));await w.write(s);sg=[at+x.byteLength,s.byteLength,await b64(siv)]}
   const head=BOX+JSON.stringify({v:4,id,n:lock.n,salt:await b64(lock.salt),iv:await b64(lock.iv),key:lk,ix:[at,x.byteLength,await b64(iv)],...(toAt?{to:toAt}:{}),...(sg?{sg}:{})});
@@ -56,9 +56,10 @@ async function boxWrite(handle,old,lock,id,key,ix,want,to,sign){
  const f=await handle.getFile(),h=await boxHead(f);return{f,h,ix:await boxIndex(f,h,key)};
 }
 async function boxRead(){
- const f=await fold1.dir.getFile();if(!f.size)return null;const h=await boxHead(f),lk=await lockInfo();if(h.key!==await b64(lk.key))throw new Error("pass");return{f,h,ix:await boxIndex(f,h,vault.key)};
+ const f=await fold1.dir.getFile();if(!f.size)return null;const h=await boxHead(f),lk=await lockInfo();if(h.key!==await b64(lk.key)){fold1.older=!!fold1.olds?.includes(h.key);throw new Error("pass")}return{f,h,ix:await boxIndex(f,h,vault.key)};
 }
-async function boxMedia(id){if(!vault?.key||!boxNow)return null;try{return await boxPart(boxNow.f,boxNow.h,boxNow.ix,vault.key,"m:"+id)}catch(e){console.warn("Not in the file",e);return null}}
+// While the file is written anew, the old one cannot be read for a moment. Then it is tried again with the new one.
+async function boxMedia(id,n=0){if(!vault?.key||!boxNow)return null;const now=boxNow;try{return await boxPart(now.f,now.h,now.ix,vault.key,"m:"+id)}catch(e){if(e?.name==="NotReadableError"&&n<40&&(foldNote||boxNow!==now)){await new Promise(r=>setTimeout(r,250));return boxMedia(id,n+1)}console.warn("Not in the file",e);if(boxHurt(e)&&!boxMedia.told){boxMedia.told=true;toast("A picture or file in this locked file is damaged and cannot be shown.")}return null}}
 // Takes in what is new in the file, then writes the file when something here is new.
 async function syncBox(){
  await flush();await saving;if(!vault?.write)throw new Error("open");const S=fold1.sync,wait=new Set,had=bare(db),met=!!fold1.at;foldDue.clear();
@@ -67,7 +68,7 @@ async function syncBox(){
  if(fold1.fresh){const f=await fold1.dir.getFile();if(f.lastModified!==fold1.fresh.at||f.size!==fold1.fresh.size)delete fold1.fresh}
  old=boxNow=fold1.fresh?null:await boxRead();if(fold1.pocket&&fold1.sent===undefined)fold1.sent=old?.ix.rev;const ix=old?.ix||{v:1,cases:{},gone:{},now:"",parts:{}};let took=0,listed=false,joined=false,need=!old||!!fold1.resign;
  // People are only ever added under one key. Taking somebody out gives the file a new key, so two lists under the same key belong together.
- const folk=await folkHere(),there=ix.people||[],moreHere=folk.some(p=>!there.some(x=>x.root===p.root)),moreThere=there.filter(p=>!folk.some(x=>x.root===p.root));if(moreThere.length){for(const p of moreThere)try{folk.push(await checkCard(p))}catch(e){console.warn("Not a person",e)}await putFolk(folk)}if(moreHere)need=true;
+ const folk=await folkHere(),there=(ix.people||[]).filter(Boolean),moreHere=folk.some(p=>!there.some(x=>x.root===p.root)),moreThere=there.filter(p=>!folk.some(x=>x.root===p.root));if(moreThere.length){for(const p of moreThere)try{if(!folk.some(x=>x.root===p.root))folk.push(await checkCard(p))}catch(e){console.warn("Not a person",e)}await putFolk(folk)}if(moreHere)need=true;
  for(const[k,e]of Object.entries(ix.cases)){
   // The file is behind: it has a version this browser already went on from.
   if(!/^(board|case:\d+)$/.test(k)||S[k]&&(S[k].rev===e.rev||S[k].past?.includes(e.rev)))continue;if(k===caseKey()&&(dirty||dlg.open)){wait.add(k);continue}
@@ -105,7 +106,8 @@ async function syncBox(){
  const lk=await lockInfo(),to=slotList(await boxSlots(boxNow.f,boxNow.h));if(lk&&!lk.turning&&JSON.stringify(lk.to||[])!==JSON.stringify(to))await putLock({...lk,id:fold1.id,to});
  for(const k of drop){delete fold1.gone[k];delete S[k]}wait.forEach(k=>foldDue.add(k));fold1.at=Date.now();lastBackup(fold1.at);if(fold1.pocket){fold1.rev=boxNow.ix.rev;if(took)fold1.full=false}await putFold();
  if(took)render();if(joined)toast("This was changed in two places. Both are joined.",openDiffs().length?["See differences",diffList]:null);
- else if(took&&met&&boxNow.ix.by){const me=await readMe();if(!needed&&boxNow.ix.by.root!==me?.card.root)toast(`${boxNow.ix.by.name} changed this file. You have the newest version.`)}
+ else if(took&&met){const by=old?.ix.by,me=await readMe();if(!by){if(fold1.signed)toast("This file was changed, and nobody signed the change.")}else if(!needed&&by.root!==me?.card.root)toast((await readPeople()).some(p=>p.root===by.root)?`${by.name} changed this file. You have the newest version.`:`${by.name} changed this file. You have not checked this key.`)}
+ if(boxNow.ix.by&&!fold1.signed){fold1.signed=1;await putFold()}
  paintSaver();setTimeout(boxFill,500);return took;
 }
 // Pictures and files are brought into this browser as well, encrypted, so nothing is missing when the disk is taken out.
@@ -120,17 +122,20 @@ async function boxSettle(){
 addEventListener("beforeunload",e=>{if(boxOn()&&!boxOn.go&&foldState==="on"&&(dirty||foldDue.size||foldNote))e.preventDefault()});
 const boxReload=()=>{boxOn.go=true;location.reload()};
 
+// The number of a file comes from outside, so the list has no built-in names: "constructor" is a file like any other.
 // Each file that is opened has a place of its own in this browser, so the work of others never mixes with one's own by itself.
-const spaces=v=>{try{if(v)localStorage.setItem("dossierSpaces",JSON.stringify(v));const s=JSON.parse(localStorage.getItem("dossierSpaces")||"{}");return{now:s.now||"",files:s.files||{}}}catch(e){return{now:"",files:{}}}};
+const spaces=v=>{try{if(v)localStorage.setItem("dossierSpaces",JSON.stringify(v));const s=JSON.parse(localStorage.getItem("dossierSpaces")||"{}");return{now:s.now||"",files:Object.assign(Object.create(null),s.files)}}catch(e){return{now:"",files:Object.create(null)}}};
 const inSpace=(name,fn)=>new Promise((ok,no)=>{const r=indexedDB.open(name?"canvasAtlas-"+name:"canvasAtlas",1);r.onupgradeneeded=()=>{r.result.createObjectStore("kv");r.result.createObjectStore("media")};r.onerror=()=>no(r.error);r.onsuccess=()=>{const d=r.result,t=d.transaction("kv","readwrite");fn(t.objectStore("kv"));t.oncomplete=()=>{d.close();ok()};t.onerror=t.onabort=()=>{d.close();no(t.error)}}});
 const BOX_TYPE=[{description:"Dossier",accept:{"application/x-dossier":[".dossier"]}}];
 const makeStrong=()=>{const A="abcdefghjkmnpqrstuvwxyz23456789",o=[];while(o.length<25){const b=rnd(1)[0];if(b<248)o.push(A[b%31])}return o.join("").replace(/(.{5})(?=.)/g,"$1-")};
-const boxSay=e=>e?.message==="sign"?"The signature in this file is wrong. Somebody changed it. Nothing was taken from it.":e?.name==="QuotaExceededError"?"There is not enough room on the disk. It needs room for a second copy while saving.":e?.name==="OperationError"?"This file is damaged. Nothing was taken from it.":"The file could not be written";
+// The file was read, but what is in it is not what was written.
+const boxHurt=e=>/^(OperationError|SyntaxError)$/.test(e?.name)||/^(sign|cut|Changed|Not a locked file)$/.test(e?.message);
+const boxSay=e=>e?.message==="sign"?"The signature in this file is wrong. Somebody changed it. Nothing was taken from it.":e?.name==="QuotaExceededError"?"There is not enough room on the disk. It needs room for a second copy while saving.":boxHurt(e)?"This file is damaged. Nothing was taken from it.":"The file could not be written";
 // from: the case that is open now moves into the file. Otherwise a new, empty case begins there.
 function boxNew(from,name=""){
  if(!canBox())return toast("This browser is too old for locked files.");const old=from&&(fold1||lastBackup());
  openDialog(`<h2>${from?"Lock this case in a file":"New case in a locked file"}</h2><p>One case, one encrypted file. Posts, pictures, videos and documents are all inside, and only the password opens it. You can send that file to others.</p>${from?`<p>The case moves into the file. The open copy in this browser is removed.${old?" Backups you made earlier stay readable, so delete those yourself.":""}</p>`:`<label>Case name<input name="name" value="${esc(name)}" autocomplete="off" dir="auto"></label>`}<p><b>Nobody can recover this password, not even the maker of this app.</b> Write it down.</p>${PASS2("Password").replace("at least 10","at least 12")}<button type="button" class="ghost bxs">Make a strong one for me</button><div class="bxk"></div>${FOOT(pocketOnly()?"Lock it":"Choose where to keep it")}`,d=>{
-  const e=dlg.querySelector(".err"),no=t=>{e.textContent=t;e.hidden=false;return false},title=from?db.name:d.name.trim();if(!title)return no("Write a name for the case.");if(d.p.length<12)return no("Use at least 12 characters.");if(d.p!==d.q)return no("The two passwords are not the same.");
+  const e=dlg.querySelector(".err"),no=t=>{e.textContent=t;e.hidden=false;return false},title=from?db.name:d.name.trim();if(!title)return no("Write a name for the case.");if(d.p.length<12)return no("Use at least 12 characters.");if(easyPass(d.p))return no(EASY);if(d.p!==d.q)return no("The two passwords are not the same.");
   // The window for choosing a place only opens right after a click, so it comes first.
   let picked;try{picked=pocketOnly()?pocketNew():showSaveFilePicker({suggestedName:fileSlug(title)+".dossier",types:BOX_TYPE})}catch(x){return no("This browser did not allow a file")}
   (async()=>{let h;try{h=await picked}catch(x){return x.name==="AbortError"?0:no("This browser did not allow a file")}
@@ -158,6 +163,7 @@ async function boxLeave(k,refs){
  if(plainFold()&&foldState==="on"){await syncFolder();for(const x of[1,2])while(foldBusy)await new Promise(r=>setTimeout(r,60))}
  clearTimeout(timer);dirty=false;past=[];future=[];await kvSet(k,null);cases.list=cases.list.filter(c=>c.id!==id);if(!cases.list.length)cases.list=[{id:id?0:uid(),name:"",n:0}];caseId=cases.now=cases.list[0].id;await keepCases();
  const t=await kvGet(caseKey());db=t?normalize(JSON.parse(t)):EMPTY();idx=null;dirty=false;const go=[...refs].filter(m=>!used.has(m));if(go.length)await idb("media","readwrite",o=>{go.forEach(m=>o.delete(m))});
+ if(k==="board")try{localStorage.removeItem(KEY);localStorage.removeItem(OLD_KEY)}catch(e){}
  // The plain files of this case in "My folder" go too, with their daily copies.
  if(plainFold()){(fold1.gone??={})[k]=1;await putFold();if(foldState==="on"){await syncFolder();try{const w=await walk(fold1.dir,SYS+"/history/x");const l=[];if(w)for await(const n of w.d.keys())if(n.startsWith(k.replace(/\W/g,"-")+"--"))l.push(n);for(const n of l)await w.d.removeEntry(n)}catch(e){console.warn("Daily copies",e)}}}
 }
